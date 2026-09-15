@@ -16,6 +16,16 @@ import time
 import xml.etree.ElementTree as ET
 
 from vln_robot.contracts import Action, Observation, Transition
+from vln_robot.provenance import file_identity
+
+
+def _distributed_navmesh_simulator(habitat_sim, config):
+    """Reject Simulator's automatic fallback before it rebuilds a navmesh."""
+    class GuardedSimulator(habitat_sim.Simulator):
+        def recompute_navmesh(self, *_args, **_kwargs):
+            raise RuntimeError('Distributed navmesh is missing, invalid, or incompatible; automatic recomputation is disabled')
+
+    return GuardedSimulator(config)
 
 
 def _renderer_identity():
@@ -79,7 +89,7 @@ class HabitatBackend:
         self.forward_step, self.turn_angle = float(forward_step), float(turn_angle)
         self.depth_min_m, self.depth_max_m = float(depth_min_m), float(depth_max_m)
         self.gpu_device_id, self.max_steps = int(gpu_device_id), int(max_steps)
-        self.scenes_root = Path(scenes_root).expanduser() if scenes_root else None
+        self.scenes_root = Path(scenes_root).expanduser().resolve() if scenes_root else None
         self.require_nvidia, self.expected_physical_gpu = require_nvidia, expected_physical_gpu
         focal = self.width / (2 * np.tan(np.deg2rad(self.hfov / 2)))
         self._intrinsic = np.array([[focal, 0, (self.width - 1) / 2, 0],
@@ -87,19 +97,31 @@ class HabitatBackend:
                                     [0, 0, 1, 0], [0, 0, 0, 1]], dtype=np.float64)
         self._sim = None
         self._telemetry = {}
+        self.asset_provenance = {'status': 'scene_not_loaded'}
 
     def reset(self, episode, seed):
         self.close()
+        self._telemetry = {}
+        self.asset_provenance = {'status': 'scene_not_loaded'}
+        self._done = True
         hs, np = self._hs, self._np
         scene_text = os.path.expandvars(episode.scene_id)
         if '$' in scene_text:
             raise ValueError('An environment variable in scene_id is unresolved')
         scene = Path(scene_text).expanduser()
-        if not scene.is_absolute() and self.scenes_root:
-            scene = self.scenes_root / scene
+        if not scene.is_absolute():
+            if self.scenes_root is None:
+                raise ValueError('Relative scene_id requires an explicit scenes_root')
+            scene = (self.scenes_root / scene).resolve()
+            if not scene.is_relative_to(self.scenes_root):
+                raise ValueError('Relative scene_id escapes scenes_root')
         scene = scene.resolve()
         if not scene.is_file() or not scene.with_suffix('.navmesh').is_file():
             raise FileNotFoundError(f'Both scene geometry and the distributed navmesh are required: {scene}')
+        self.asset_provenance = {
+            'status': 'recorded', 'scope': 'scene geometry and distributed navmesh bytes before reset; external scene dependencies are not enumerated',
+            'geometry': file_identity(scene),
+            'navmesh': file_identity(scene.with_suffix('.navmesh'))}
         cfg = hs.SimulatorConfiguration()
         cfg.scene_id, cfg.gpu_device_id, cfg.enable_physics = str(scene), self.gpu_device_id, False
         agent_cfg = hs.agent.AgentConfiguration()
@@ -120,7 +142,7 @@ class HabitatBackend:
         }
         start = time.perf_counter()
         try:
-            self._sim = hs.Simulator(hs.Configuration(cfg, [agent_cfg]))
+            self._sim = _distributed_navmesh_simulator(hs, hs.Configuration(cfg, [agent_cfg]))
             if not self._sim.pathfinder.is_loaded:
                 raise RuntimeError('Distributed navmesh failed to load; this backend never regenerates it')
             self._sim.seed(seed)
@@ -149,7 +171,8 @@ class HabitatBackend:
                                'collisions': 0, 'termination_reason': None,
                                'scene_load_seconds': time.perf_counter() - start,
                                'renderer': renderer, 'graphics_devices': graphics,
-                               'navmesh_recomputed': False}
+                               'navmesh_recomputed': False,
+                               'in_memory_navmesh_recompute_guard': True}
             return self._observation(self._sim.get_sensor_observations())
         except Exception:
             self.close()
@@ -206,6 +229,13 @@ class HabitatBackend:
 
     def metrics(self):
         return dict(self._telemetry)
+
+    def end_episode(self, reason):
+        """Observe runner termination, including its independent step limit."""
+        self._done = True
+        self._telemetry['runner_termination_reason'] = reason
+        if self._telemetry.get('termination_reason') is None:
+            self._telemetry['termination_reason'] = reason
 
     def close(self):
         if self._sim is not None:

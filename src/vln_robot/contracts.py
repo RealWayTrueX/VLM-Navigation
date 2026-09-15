@@ -31,6 +31,7 @@ class Task:
 
 @dataclass
 class Observation:
+    """Backend reset returns step 0; each action, including STOP, adds one."""
     sensors: Dict[str, Any]
     step: int = 0
 
@@ -48,6 +49,14 @@ class Dataset(Protocol):
 
 
 class Backend(Protocol):
+    """Synchronous actions with an optional ``end_episode(reason)`` hook.
+
+    If provided, the hook is called once per attempted episode, before metrics
+    on normal completion, or during cleanup after an error/interruption. Reasons
+    are stop, backend_terminated, backend_truncated, max_steps, technical_error,
+    and interrupted. It must tolerate a failed/partial reset and must not execute
+    an additional navigation action. ``close`` still releases run-wide resources.
+    """
     def reset(self, episode: Episode, seed: int) -> Observation: ...
     def step(self, action: Action) -> Transition: ...
     def metrics(self) -> Dict[str, Any]: ...

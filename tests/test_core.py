@@ -229,7 +229,7 @@ class CoreTest(unittest.TestCase):
             self.assertTrue(episode.scene_id.startswith(str(self.base / 'scenes')))
             self.assertIn('goals', episode.reference)
             config = copy.deepcopy(self.config)
-            config['dataset'] = {'type': 'r2r', 'options': {'path': str(path)}}
+            config['dataset'] = {'type': 'r2r', 'options': {'path': str(path), 'scenes_root': str(self.base / 'scenes')}}
             config['policy']['options']['actions'] = ['forward', 'forward', 'stop']
             output = self.base / ('r2r-run' + suffix)
             summary = run_config(config, output)

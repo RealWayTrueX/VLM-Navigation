@@ -24,6 +24,7 @@ class GridBackend:
         self.default_goal = goal_position or [len(self.layout[0]) - 2, len(self.layout) - 2]
         self.closed = False
         self.active = False
+        self._ended = True
 
     @staticmethod
     def _cell(position):
@@ -51,6 +52,7 @@ class GridBackend:
     def reset(self, episode: Episode, seed: int) -> Observation:
         if self.closed:
             raise RuntimeError('Cannot reset a closed grid backend')
+        self.active, self._ended = False, True
         self.position = self._cell(episode.start_position or self.default_start)
         goal = episode.reference.get('goal_position')
         if goal is None and episode.reference.get('goals'):
@@ -65,12 +67,14 @@ class GridBackend:
             self.heading = int(round(-yaw / (math.pi / 2))) % 4
         self.steps = self.distance = self.collisions = 0
         self.stopped = False
+        self.termination_reason = None
         self.reached_goal = self.position == self.goal
         self.active = True
+        self._ended = False
         return self._observation()
 
     def step(self, action: Action) -> Transition:
-        if not self.active or self.stopped:
+        if not self.active or self.stopped or self._ended:
             raise RuntimeError('Grid needs an active episode before stepping')
         action = Action(action)
         if action == Action.STOP:
@@ -99,7 +103,14 @@ class GridBackend:
                 'reached_goal': self.reached_goal,
                 'distance_to_goal': sum(abs(a - b) for a, b in zip(self.position, self.goal)),
                 'path_length': self.distance, 'collisions': self.collisions,
+                'termination_reason': self.termination_reason,
                 'synthetic': True, 'benchmark': False}
+
+    def end_episode(self, reason):
+        self.termination_reason = reason
+        # Keep completed-episode metrics available until reset/close.
+        self.stopped = getattr(self, 'stopped', False) or reason == 'stop'
+        self._ended = True
 
     def close(self):
         self.closed = True

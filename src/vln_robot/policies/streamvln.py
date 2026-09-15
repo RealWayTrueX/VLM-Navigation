@@ -20,6 +20,22 @@ import sys
 import time
 
 from vln_robot.contracts import Action
+from vln_robot.provenance import model_directory_identity
+
+
+def _model_assets(source):
+    """Record available on-disk assets without initiating another download."""
+    root = Path(str(source)).expanduser()
+    if not root.is_dir():
+        from huggingface_hub import snapshot_download
+        try:
+            root = Path(snapshot_download(repo_id=str(source), local_files_only=True))
+        except (OSError, ValueError) as exc:
+            return {'status': 'unresolved', 'source': str(source),
+                    'error_type': type(exc).__name__,
+                    'scope': 'no local cache snapshot could be identified'}
+    return {'status': 'recorded', 'source': str(source),
+            **model_directory_identity(root)}
 
 
 class StreamVLNPolicy:
@@ -96,6 +112,13 @@ class StreamVLNPolicy:
                            'num_future_steps': self.num_future_steps,
                            'generation': {'do_sample': False, 'num_beams': 1, 'max_new_tokens': 10000,
                                           'use_cache': True, 'return_dict_in_generate': True}}
+        tower = self.model.get_vision_tower()
+        vision_source = getattr(tower, 'vision_tower_name', None)
+        self.asset_provenance = {
+            'scope': 'on-disk checkpoint and vision cache identities after model load; assets must remain immutable during a run',
+            'checkpoint': _model_assets(model_path),
+            'vision': (_model_assets(vision_source) if vision_source else
+                       {'status': 'unresolved', 'scope': 'vision asset source was not exposed'})}
         self._active = False
         self.last_diagnostics = {}
         self._stats = {}

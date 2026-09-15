@@ -2,6 +2,9 @@
 
 Parsing an annotation does not reproduce an official benchmark. The generic
 runner always reports benchmark=false; formal scoring stays in the legacy flow.
+Relative scene IDs require an explicit scenes_root and must remain within it.
+Constructor paths are anchored once; the CLI resolves them against its config
+directory before construction. Absolute scene IDs do not require a scene root.
 """
 import copy
 import gzip
@@ -14,8 +17,8 @@ from .json_dataset import expand_environment, validate_episodes
 
 class R2RDataset:
     def __init__(self, path: str, scenes_root: Optional[str] = None):
-        self.path = Path(path)
-        self.scenes_root = Path(scenes_root) if scenes_root else None
+        self.path = Path(path).expanduser().resolve()
+        self.scenes_root = Path(scenes_root).expanduser().resolve() if scenes_root else None
 
     def load(self) -> List[Episode]:
         opener = gzip.open if self.path.suffix == '.gz' else open
@@ -28,8 +31,14 @@ class R2RDataset:
             raw_instruction = row.get('instruction')
             instruction = raw_instruction.get('instruction_text') if isinstance(raw_instruction, dict) else raw_instruction
             scene = expand_environment(str(row['scene_id']))
-            if self.scenes_root is not None and not Path(scene).is_absolute():
-                scene = str(self.scenes_root / scene.removeprefix('data/scene_datasets/'))
+            scene_path = Path(scene).expanduser()
+            if not scene_path.is_absolute():
+                if self.scenes_root is None:
+                    raise ValueError('Relative scene_id requires explicit scenes_root: ' + scene)
+                scene_path = (self.scenes_root / scene.removeprefix('data/scene_datasets/')).resolve()
+                if not scene_path.is_relative_to(self.scenes_root):
+                    raise ValueError('Relative scene_id escapes scenes_root: ' + scene)
+            scene = str(scene_path.resolve())
             reference = {key: copy.deepcopy(row[key]) for key in
                          ('goals', 'reference_path', 'shortest_paths', 'trajectory_id') if key in row}
             episodes.append(Episode(

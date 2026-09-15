@@ -50,7 +50,12 @@ def main(argv=None):
             config = load_config(args.config)
             result = validate_config(config) if args.command == 'validate' else run_config(config, args.output_dir)
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
+        if isinstance(result, dict) and result.get('status') == 'interrupted':
+            return 130
         return 1 if isinstance(result, dict) and result.get('status') == 'technical_error' else 0
+    except KeyboardInterrupt:
+        print('Interrupted', file=sys.stderr)
+        return 130
     except (OSError, ValueError, TypeError, KeyError, ImportError, AttributeError) as exc:
         print(type(exc).__name__ + ': ' + str(exc), file=sys.stderr)
         return 2

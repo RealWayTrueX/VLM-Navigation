@@ -15,6 +15,8 @@ from .registry import component_classpath, create_component
 
 
 SEED_PROTOCOL = 'SHA256 of compact UTF-8 JSON [base_seed, episode_id]; first 4 bytes, big-endian'
+ASSET_PROVENANCE_SCOPE = ('Adapter-reported on-disk assets, not runtime-memory attestation; '
+                          'component_assets is the setup snapshot; each episode records backend_assets after reset')
 
 
 def stable_episode_seed(base_seed: int, episode: Episode) -> int:
@@ -105,18 +107,59 @@ def _write_json(path, value):
 
 
 def _append(stream, value):
-    stream.write(json.dumps(_json_value(value), ensure_ascii=False, allow_nan=False) + '\n')
-    stream.flush()
+    payload = json.dumps(_json_value(value), ensure_ascii=False, allow_nan=False) + '\n'
+    offset = stream.tell()
+    try:
+        stream.write(payload)
+        stream.flush()
+    except KeyboardInterrupt:
+        # Keep earlier JSONL records readable if Ctrl+C interrupts this write.
+        stream.seek(offset)
+        stream.truncate()
+        stream.flush()
+        raise
 
 
-def _observation(value):
+def _observation(value, expected_step):
     if not isinstance(value, Observation) or not isinstance(value.sensors, dict):
         raise TypeError('Backend must return an Observation with a sensors dictionary')
     if type(value.step) is not int or value.step < 0:
         raise ValueError('Observation.step must be a nonnegative integer')
+    if value.step != expected_step:
+        raise ValueError('Expected Observation.step {}, got {}'.format(expected_step, value.step))
     if any(not isinstance(key, str) for key in value.sensors):
         raise TypeError('Observation sensor names must be strings')
     return value
+
+
+def _end_episode(backend, reason):
+    hook = getattr(backend, 'end_episode', None)
+    if hook is not None:
+        if not callable(hook):
+            raise TypeError('Optional Backend.end_episode must be callable')
+        hook(reason)
+
+
+def _interrupted_record(stream, offset, row, records):
+    """Keep a fully written record; replace only an absent/incomplete last row."""
+    stream.flush()
+    with Path(stream.name).open('r', encoding='utf-8') as saved:
+        saved.seek(offset)
+        tail = saved.read()
+    try:
+        written = json.loads(tail) if tail.endswith('\n') else None
+    except (ValueError, TypeError):
+        written = None
+    if not isinstance(written, dict) or written.get('episode_id') != row['episode_id']:
+        stream.seek(offset)
+        stream.truncate()
+        row['status'] = 'interrupted'
+        row.setdefault('interruption_phase', 'recording')
+        _append(stream, row)
+        written = row
+    os.fsync(stream.fileno())
+    if not records or records[-1]['episode_id'] != written['episode_id']:
+        records.append(written)
 
 
 def _optional_diagnostics(component, name):
@@ -127,6 +170,10 @@ def _optional_diagnostics(component, name):
     if not isinstance(result, dict):
         raise TypeError('Optional ' + name + ' must be a dictionary')
     return _json_value(result)
+
+
+def _asset_provenance(component):
+    return _optional_diagnostics(component, 'asset_provenance') or {'status': 'not_reported'}
 
 
 def validate_config(config: Dict[str, Any], load_dataset: bool = True) -> Dict[str, Any]:
@@ -178,23 +225,31 @@ def run_config(config: Dict[str, Any], output_dir) -> Dict[str, Any]:
     episodes = []
     records = []
     lifecycle_errors = []
+    interruptions = []
+    active_row = None
+    phase = 'setup'
     synthetic = None
     component_sources = {}
+    component_assets = {}
     data_provenance = {}
     with (output / 'episodes.jsonl').open('w', encoding='utf-8') as results, \
          (output / 'events.jsonl').open('w', encoding='utf-8') as events:
         try:
             dataset = create_component('dataset', config['dataset'])
             component_sources['dataset'] = _component_source(dataset)
+            component_assets['dataset'] = _asset_provenance(dataset)
             episodes = validate_episodes(list(dataset.load()))
             data_provenance = _dataset_provenance(dataset, episodes)
             backend = create_component('backend', config['backend'])
             component_sources['backend'] = _component_source(backend)
+            component_assets['backend'] = _asset_provenance(backend)
             synthetic = getattr(backend, 'synthetic', None)
             policy = create_component('policy', config['policy'])
             component_sources['policy'] = _component_source(policy)
+            component_assets['policy'] = _asset_provenance(policy)
             _write_json(output / 'provenance.json', {'config_fingerprint': signature,
                         'component_sources': component_sources,
+                        'component_assets': component_assets, 'asset_provenance_scope': ASSET_PROVENANCE_SCOPE,
                         'data_provenance': data_provenance, 'seed_protocol': SEED_PROTOCOL,
                         'config_fingerprint_scope': 'configuration only; dataset/source identities recorded separately',
                         'benchmark': False})
@@ -208,9 +263,14 @@ def run_config(config: Dict[str, Any], output_dir) -> Dict[str, Any]:
                 phase = 'backend_reset'
                 requested_action = None
                 episode_started = time.perf_counter()
+                end_notified = False
+                record_offset = results.tell()
+                active_row = row
                 try:
                     # The backend receives the full episode; the policy never does.
-                    observation = _observation(backend.reset(copy.deepcopy(episode), seed))
+                    observation = _observation(backend.reset(copy.deepcopy(episode), seed), 0)
+                    phase = 'backend_asset_provenance'
+                    row['backend_assets'] = _asset_provenance(backend)
                     phase = 'policy_reset'
                     policy.reset(Task(episode.episode_id, episode.instruction), seed)
                     _append(events, {'episode_id': episode.episode_id, 'event': 'reset',
@@ -226,7 +286,7 @@ def run_config(config: Dict[str, Any], output_dir) -> Dict[str, Any]:
                         transition = backend.step(requested_action)
                         if not isinstance(transition, Transition):
                             raise TypeError('Backend.step() must return Transition')
-                        observation = _observation(transition.observation)
+                        observation = _observation(transition.observation, action_index + 1)
                         if type(transition.terminated) is not bool or type(transition.truncated) is not bool:
                             raise TypeError('Transition termination flags must be booleans')
                         row['actions'].append(requested_action.value)
@@ -255,6 +315,9 @@ def run_config(config: Dict[str, Any], output_dir) -> Dict[str, Any]:
                         if row['terminated'] or row['truncated']:
                             row['termination_reason'] = reason
                             break
+                    phase = 'end_episode'
+                    end_notified = True
+                    _end_episode(backend, row['termination_reason'])
                     phase = 'metrics'
                     metrics = backend.metrics()
                     if not isinstance(metrics, dict):
@@ -262,16 +325,57 @@ def run_config(config: Dict[str, Any], output_dir) -> Dict[str, Any]:
                     row['metrics'] = _json_value(metrics)
                     row['policy_stats'] = _optional_diagnostics(policy, 'stats')
                     row['status'] = 'completed'
+                except KeyboardInterrupt as exc:
+                    row.update(status='interrupted', interruption_phase=phase,
+                               requested_action=requested_action.value if requested_action else None)
+                    interruptions.append({'status': 'interrupted', 'phase': phase,
+                                          'episode_id': episode.episode_id,
+                                          'error_type': type(exc).__name__})
                 except Exception as exc:
                     row.update(status='technical_error', error_type=type(exc).__name__,
                                error_message=str(exc), error_phase=phase,
                                requested_action=requested_action.value if requested_action else None)
+                finally:
+                    if not end_notified:
+                        end_notified = True
+                        try:
+                            _end_episode(backend, row.get('status', 'interrupted'))
+                        except KeyboardInterrupt as exc:
+                            interruptions.append({'status': 'interrupted', 'phase': 'end_episode',
+                                                  'episode_id': episode.episode_id,
+                                                  'error_type': type(exc).__name__})
+                        except Exception as exc:
+                            error = {'status': 'technical_error', 'phase': 'end_episode',
+                                     'episode_id': episode.episode_id,
+                                     'error_type': type(exc).__name__, 'error_message': str(exc)}
+                            lifecycle_errors.append(error)
+                            row.setdefault('cleanup_errors', []).append(error)
                 row['elapsed_seconds'] = time.perf_counter() - episode_started
+                phase = 'recording'
                 _append(results, row)
                 os.fsync(results.fileno())
                 records.append(row)
+                active_row = None
+                if interruptions:
+                    break
                 if row['status'] == 'technical_error' and settings.get('fail_fast', False):
                     break
+        except KeyboardInterrupt as exc:
+            interruptions.append({'status': 'interrupted', 'phase': phase,
+                                  'error_type': type(exc).__name__})
+            if active_row is not None:
+                active_row['elapsed_seconds'] = time.perf_counter() - episode_started
+                if not end_notified:
+                    end_notified = True
+                    try:
+                        _end_episode(backend, 'interrupted')
+                    except (Exception, KeyboardInterrupt) as cleanup_exc:
+                        error = {'status': 'interrupted' if isinstance(cleanup_exc, KeyboardInterrupt) else 'technical_error',
+                                 'phase': 'end_episode', 'episode_id': active_row['episode_id'],
+                                 'error_type': type(cleanup_exc).__name__, 'error_message': str(cleanup_exc)}
+                        (interruptions if isinstance(cleanup_exc, KeyboardInterrupt) else lifecycle_errors).append(error)
+                        active_row.setdefault('cleanup_errors', []).append(error)
+                _interrupted_record(results, record_offset, active_row, records)
         except Exception as exc:
             lifecycle_errors.append({'status': 'technical_error', 'phase': 'setup_or_recording',
                                      'error_type': type(exc).__name__, 'error_message': str(exc)})
@@ -281,22 +385,28 @@ def run_config(config: Dict[str, Any], output_dir) -> Dict[str, Any]:
                 if component is not None:
                     try:
                         component.close()
+                    except KeyboardInterrupt as exc:
+                        interruptions.append({'status': 'interrupted', 'phase': name + '_close',
+                                              'error_type': type(exc).__name__})
                     except Exception as exc:
                         error = {'status': 'technical_error', 'phase': name + '_close',
                                  'error_type': type(exc).__name__, 'error_message': str(exc)}
                         lifecycle_errors.append(error)
                         _append(events, dict(error, benchmark=False))
     completed = [row for row in records if row['status'] == 'completed']
-    failures = len(records) - len(completed)
+    failures = sum(row['status'] == 'technical_error' for row in records)
+    interrupted = sum(row['status'] == 'interrupted' for row in records)
     summary = {'label': label, 'benchmark': False, 'synthetic': synthetic,
                'scope': 'generic navigation diagnostic; not an official R2R benchmark',
-               'status': 'technical_error' if failures or lifecycle_errors else 'completed',
+               'status': 'interrupted' if interruptions else 'technical_error' if failures or lifecycle_errors else 'completed',
                'expected': len(episodes), 'attempted': len(records),
                'completed': len(completed), 'technical_error': failures,
+               'interrupted': interrupted, 'interruptions': interruptions,
                'missing': len(episodes) - len(records), 'lifecycle_errors': lifecycle_errors,
                'coverage': len(completed) / len(episodes) if episodes else 0.0,
                'elapsed_seconds': time.perf_counter() - started,
                'config_fingerprint': signature, 'component_sources': component_sources,
+               'component_assets': component_assets, 'asset_provenance_scope': ASSET_PROVENANCE_SCOPE,
                'data_provenance': data_provenance, 'seed_protocol': SEED_PROTOCOL,
                'config_fingerprint_scope': 'configuration only; dataset/source identities recorded separately',
                'output_dir': str(output.resolve())}
