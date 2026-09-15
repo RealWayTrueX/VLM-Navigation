@@ -22,6 +22,7 @@ class PublicationChecks(unittest.TestCase):
 
     def test_forced_additions_and_external_links_are_rejected(self):
         self.assertIn('private_or_runtime_file', publication.inspect_blob('doc/internal/team.md', b'private'))
+        self.assertIn('private_or_runtime_file', publication.inspect_blob('doc/private/access.py', b'private'))
         self.assertIn('symlink_or_embedded_repository', publication.inspect_blob('src/link', b'', '120000'))
         self.assertIn('file_over_1_MiB', publication.inspect_blob('doc/huge.md', b'x' * (publication.MAX_BYTES + 1)))
         for suffix in ('local.json', 'local.yaml', 'local.yml'):

@@ -17,7 +17,7 @@ ROOT_FILES = {'.gitignore', '.gitattributes', 'README.md', 'CONTRIBUTING.md',
               'SECURITY.md', 'THIRD_PARTY.md', 'pyproject.toml'}
 ROOT_DIRS = {'src', 'scripts', 'tests', 'configs', 'examples', 'integrations',
              'doc', '.github', '.githooks'}
-PRIVATE_PARTS = {'.local', 'internal', 'secrets', 'credentials', 'data', 'weights',
+PRIVATE_PARTS = {'.local', 'internal', 'private', 'secrets', 'credentials', 'data', 'weights',
                  'cache', 'envs', 'outputs', 'logs', 'tmp', 'vendor', '__pycache__',
                  'node_modules', '.venv'}
 PRIVATE_SUFFIXES = {'.pem', '.key', '.safetensors', '.pt', '.pth', '.ckpt', '.bin',

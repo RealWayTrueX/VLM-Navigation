@@ -30,6 +30,7 @@
 **/*local.yml
 **/secrets/
 **/credentials/
+**/private/
 **/*.pem
 **/*.key
 **/id_rsa*

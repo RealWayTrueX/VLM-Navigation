@@ -67,17 +67,67 @@ if [[ $foreground == 1 ]]; then
   # Also retain failures that occur before torchrun starts (e.g. resume rejection).
   launch_finish() { local code=$?; printf '%s\n' "$code" > "$run_dir/launcher_exitcode"; }
   trap launch_finish EXIT
+  if [[ -n ${VLN_LAUNCH_READY_FILE:-} ]]; then
+    # The parent must stay alive until setsid and activation have completed.
+    # A PID returned by '&' alone does not prove that the child detached.
+    read -r ready_pgid ready_sid < <(ps -o pgid= -o sid= -p "$$")
+    [[ "$ready_pgid" == "$$" && "$ready_sid" == "$$" ]] || {
+      echo 'Background supervisor did not enter its own session' >&2; exit 2;
+    }
+    printf '%s %s %s\n' "$$" "$ready_pgid" "$ready_sid" > "$VLN_LAUNCH_READY_FILE.tmp"
+    mv "$VLN_LAUNCH_READY_FILE.tmp" "$VLN_LAUNCH_READY_FILE"
+    unset VLN_LAUNCH_READY_FILE
+  fi
 fi
 python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" preflight \
   --project-root "$VLN_PROJECT_ROOT" --manifest "$manifest" --config "$config" --model "$model" \
   --report "$run_dir/preflight.json"
 [[ $preflight_only == 1 ]] && exit 0
 if [[ $foreground == 0 ]]; then
-  VLN_RUN_LOCK_HELD="$run_dir" nohup setsid bash "$VLN_LEGACY_CODE_ROOT/scripts/run_eval.sh" \
+  ready_file=$(mktemp "$run_dir/.launcher_ready.XXXXXXXX")
+  if [[ -f "$run_dir/launcher_exitcode" ]]; then
+    mv "$run_dir/launcher_exitcode" "$run_dir/launcher_exitcode.previous.$(date +%s%N)"
+  fi
+  VLN_RUN_LOCK_HELD="$run_dir" VLN_LAUNCH_READY_FILE="$ready_file" \
+    nohup setsid bash "$VLN_LEGACY_CODE_ROOT/scripts/run_eval.sh" \
     "${original_args[@]}" --foreground >"$run_dir/launcher.log" 2>&1 < /dev/null &
   child_pid=$!
-  echo "$child_pid" > "$run_dir/launcher.pid"
-  echo "Persistent supervisor PID=$child_pid; run=$run_dir; log=$run_dir/launcher.log"
+  ready=0
+  for ((attempt=0; attempt<300; attempt++)); do
+    if [[ -s "$ready_file" ]]; then ready=1; break; fi
+    if ! kill -0 "$child_pid" 2>/dev/null; then break; fi
+    sleep 0.1
+  done
+  if [[ $ready != 1 ]]; then
+    launch_code=124
+    if kill -0 "$child_pid" 2>/dev/null; then
+      kill -TERM "$child_pid" 2>/dev/null || true
+    else
+      launch_code=0
+      wait "$child_pid" || launch_code=$?
+      [[ $launch_code != 0 ]] || launch_code=2
+    fi
+    printf '%s\n' "$launch_code" > "$run_dir/launcher_exitcode"
+    rm -f "$ready_file" "$ready_file.tmp"
+    echo "Background startup failed (exit=$launch_code); inspect $run_dir/launcher.log" >&2
+    exit "$launch_code"
+  fi
+  read -r supervisor_pid supervisor_pgid supervisor_sid < "$ready_file"
+  rm -f "$ready_file"
+  printf '%s\n' "$supervisor_pid" > "$run_dir/launcher.pid"
+  printf '{"pid":%s,"pgid":%s,"sid":%s,"handshake":"detached_supervisor_ready"}\n' \
+    "$supervisor_pid" "$supervisor_pgid" "$supervisor_sid" > "$run_dir/launcher_ready.json"
+  if ! kill -0 "$supervisor_pid" 2>/dev/null; then
+    launch_code=$(cat "$run_dir/launcher_exitcode" 2>/dev/null || echo 2)
+    [[ "$launch_code" == 0 ]] || {
+      echo "Background supervisor exited during startup; inspect $run_dir/launcher.log" >&2
+      exit "$launch_code"
+    }
+    echo "Supervisor already exited successfully; inspect run artifacts: $run_dir"
+    exit 0
+  fi
+  echo "Detached supervisor ready PID=$supervisor_pid; run=$run_dir; log=$run_dir/launcher.log"
+  echo 'Startup acknowledgement is not evaluation completion; inspect exitcode and summary.json.'
   exit 0
 fi
 prepare_flags=()

@@ -70,7 +70,7 @@ CUDA_VISIBLE_DEVICES=1 python -m vln_robot run \
 ```
 
 GPU 编号按本机可用设备调整；示例使用可见设备 `cuda:0` / simulator GPU 0。
-公共场景无 R2R 目标计分。MP3D 访问申请尚未回复，正式 R2R 基准仍待场景就绪。
+公共场景无 R2R 目标计分。现已取得 MP3D 官方访问材料，正在准备所需场景并推进正式 R2R 评估。
 取得场景后，使用 [scripts/run_legacy.sh](scripts/run_legacy.sh) 执行固定基线分阶段评估。
 
 ## 接入其他环境或数据集
@@ -104,3 +104,11 @@ git diff --cached --stat
 `doc/internal/` 不会随 Git 同步，也没有因忽略规则而加密。
 机密成员协作方式见 [公开与内部协作边界](doc/collaboration.md)。
 项目许可尚待团队确定；第三方代码和补丁范围见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+
+### 仓库独立身份
+
+Git 作者名与邮箱用 `git config --local user.name` / `user.email` 配置，
+只写入当前仓库 `.git/config`。本项目可以使用与其他仓库不同的身份。
+提交作者配置不等同于 GitHub 登录：需要推送时另行配置该仓库的远程地址和认证。
+本机已隔离 HTTPS credential helper 继承，并启用按仓库路径区分凭据；
+后续认证不得把令牌写入远程 URL、脚本或公开文档。
