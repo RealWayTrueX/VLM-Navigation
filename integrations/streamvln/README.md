@@ -103,3 +103,7 @@ SR/SPL/Oracle Success，并可对视频执行 FFprobe 与完整 FFmpeg 解码检
 
 当前通用运行器均标为诊断实验。正式 R2R 成绩仍来自此固定入口，新适配器尚未完成真实 R2R 逐回合等价验证。
 公共场景闭环、核心单元测试或多 GPU 合成记录测试都不能充当 SR/SPL 复现结果。
+
+wrapper 的 `--model_max_length 4096` 是官方 tokenizer 参数，不是已验证的整个上下文硬上限。
+checkpoint 在单次多模态拼接阶段使用 32768 的切片值，跨调用缓存仍按上游逻辑管理。
+具体输入使用范围及可比性限制见[基线实测记录](../../doc/experiments/2026-09-16_r2r_baseline.md)。

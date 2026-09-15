@@ -70,8 +70,8 @@ CUDA_VISIBLE_DEVICES=1 python -m vln_robot run \
 ```
 
 GPU 编号按本机可用设备调整；示例使用可见设备 `cuda:0` / simulator GPU 0。
-公共场景无 R2R 目标计分。MP3D 所需 11 个场景已就绪，真实 R2R 单回合与 20 回合验收通过，
-200 和全量评估正在推进。使用 [scripts/run_legacy.sh](scripts/run_legacy.sh) 执行固定基线分阶段评估。
+公共场景无 R2R 目标计分。MP3D 所需 11 个场景已就绪，真实 R2R 单回合、20 与 200 回合验收通过，
+全量正在评估。使用 [scripts/run_legacy.sh](scripts/run_legacy.sh) 执行固定基线分阶段评估。
 
 ## 接入其他环境或数据集
 
