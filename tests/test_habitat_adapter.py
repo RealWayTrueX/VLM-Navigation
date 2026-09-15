@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 
@@ -128,8 +129,13 @@ class RealHabitatAdapterTests(unittest.TestCase):
                 errors[error_key] = max(errors[error_key], error)
         report = dict(errors, observation_count=len(reference), actions=ids,
                       reference='Actual locked Habitat-Lab Env', benchmark=False)
-        root = Path(os.environ['VLN_RUNTIME_ROOT']) / 'outputs/modular_habitat_sensor_parity'
-        root.mkdir(parents=True, exist_ok=True)
+        requested = os.environ.get('VLN_HABITAT_TEST_OUTPUT_DIR')
+        if requested:
+            root = Path(requested)
+            root.mkdir(parents=True, exist_ok=False)
+        else:
+            root = Path(tempfile.mkdtemp(prefix='modular_habitat_sensor_parity_',
+                        dir=Path(os.environ['VLN_RUNTIME_ROOT']) / 'outputs'))
         (root / 'comparison.json').write_text(json.dumps(report, indent=2) + '\n')
         for key, value in errors.items():
             self.assertLessEqual(value, 1e-6, key)
