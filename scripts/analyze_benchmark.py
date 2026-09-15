@@ -27,6 +27,8 @@ def read_verified_run(run):
     rows, problems = read_records(run, metadata['config_fingerprint'], keys)
     if problems:
         raise ValueError('Run contains unresolved record problems')
+    if any(row.get('run_id') != metadata['run_id'] for row in rows):
+        raise ValueError('Record run identity differs from saved run metadata')
     done = {}
     for row in rows:
         if not valid_completed(row, metadata['config_fingerprint']):
@@ -96,6 +98,11 @@ def category(row):
 
 def observations(row):
     actions, trajectory = row['actions'], row['trajectory']
+    for point in trajectory:
+        position = point.get('position')
+        if (not isinstance(position, list) or len(position) != 3 or
+                any(not isinstance(value, (int, float)) or not math.isfinite(value) for value in position)):
+            raise ValueError('Every trajectory position must contain three finite coordinates')
     near_stationary_forward = 0
     longest_turn = current_turn = 0
     previous = None
@@ -189,7 +196,7 @@ def main():
     demo_rows = rows if not args.demo_run_dir else verified_rows(args.demo_run_dir.resolve())[1]
     demos = choose_videos(demo_rows, args.demo_count)
     available = sum(bool(row.get('video_path') and Path(row['video_path']).is_file()) for row in demo_rows)
-    demo_report = {'selection': 'Existing videos, observed outcomes/failure indicators then scene diversity; no rerun',
+    demo_report = {'selection': 'Existing videos stratified by observed outcomes/failure indicators then scene diversity; not a random sample; no rerun',
                    'source_run_id': (args.demo_run_dir or args.run_dir).name,
                    'requested': args.demo_count, 'available': available, 'selected': len(demos),
                    'six_to_ten_video_count_satisfied': 6 <= len(demos) <= 10,

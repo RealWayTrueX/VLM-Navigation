@@ -18,15 +18,23 @@ from check_mp3d_scene import dump, relative_scene, sha256
 from eval_support import episode_key
 
 
+def trace_identity_matches(row, item):
+    try:
+        return (all(item.get(key) == row.get(key) for key in
+                    ('run_id', 'config_fingerprint', 'seed', 'rank', 'episode_key')) and
+                episode_key(item) == row['episode_key'])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def check_trace(row, records):
     """Check recorded generations, their complete action queues and poses."""
     errors, queue = [], []
     step = calls = invalid = 0
     mapping = {'STOP': 0, '↑': 1, '←': 2, '→': 3}
     for item in records:
-        if any(item.get(key) != row.get(key) for key in
-               ('run_id', 'config_fingerprint', 'seed', 'rank')):
-            errors.append('Trace identity differs from completed record')
+        if not trace_identity_matches(row, item):
+            errors.append('Trace run/seed/rank/scene/episode/instruction identity differs from completed record')
         if item['status'] == 'generation':
             calls += 1
             if queue or item['step'] != step:
@@ -62,6 +70,38 @@ def check_trace(row, records):
     return {'passed': not errors, 'errors': errors, 'action_records': step,
             'generation_records': calls, 'invalid_generations': invalid,
             'unused_actions_at_termination': queue}
+
+
+def check_trace_attempts(row, records):
+    """Keep prior attempts visible while matching the adopted completed row."""
+    attempts, boundary_error = [], False
+    for item in records:
+        if item.get('status') == 'generation' and item.get('step') == 0:
+            attempts.append([])
+        if not attempts:
+            boundary_error = True
+            attempts.append([])
+        attempts[-1].append(item)
+    checks = [check_trace(row, attempt) for attempt in attempts]
+    matching = [index for index, check in enumerate(checks) if check['passed']]
+    identity_error = any(not trace_identity_matches(row, item) for item in records)
+    later_nonmatching = [index for index, check in enumerate(checks)
+                         if matching and index > matching[0] and not check['passed']]
+    # Timings can vary for equivalent reruns; differing generated content is
+    # still reported as ambiguous even when it parses into the same actions.
+    signatures = {json.dumps([{key: value for key, value in item.items()
+                               if key != 'inference_seconds'} for item in attempts[index]],
+                             sort_keys=True, ensure_ascii=False) for index in matching}
+    ambiguous = boundary_error or len(signatures) > 1 or bool(later_nonmatching)
+    return {'passed': bool(matching) and not ambiguous and not identity_error,
+            'ambiguous': ambiguous, 'missing_initial_generation_boundary': boundary_error,
+            'identity_mismatch_in_any_attempt': identity_error,
+            'unexpected_later_nonmatching_attempt_indices': later_nonmatching,
+            'attempt_count': len(attempts), 'matching_attempt_indices': matching,
+            'equivalent_duplicate_matches': max(0, len(matching) - 1) if not ambiguous else 0,
+            'historical_nonmatching_attempt_count': sum(index < matching[0] for index, check in enumerate(checks)
+                                                       if matching and not check['passed']),
+            'attempt_checks': checks}
 
 
 def recompute(row, episode, finder):
@@ -130,6 +170,7 @@ def main():
     try:
         import habitat_sim
         manifest, rows = verified_rows(run)
+        metadata = json.loads((run / 'run_metadata.json').read_text())
         report['protocol'] = {'max_episode_steps': 500, 'distance_to': 'POINT',
                               'success_distance_m': 3.0, 'success_comparison': 'strictly less than; STOP required'}
         for rank in {row['rank'] for row in rows}:
@@ -147,11 +188,24 @@ def main():
         with gzip.open(annotation, 'rt') as stream:
             episodes = {episode_key(ep): ep for ep in json.load(stream)['episodes']}
         traces = defaultdict(list)
+        known_keys = {row['episode_key'] for row in rows}
         for trace in sorted(run.glob('trace_rank_*.jsonl')):
             with trace.open() as stream:
                 for line in stream:
                     item = json.loads(line)
+                    if item.get('episode_key') not in known_keys:
+                        raise ValueError('Trace contains an episode outside the audited manifest')
                     traces[item['episode_key']].append(item)
+        expected_videos = [row for row in rows if row.get('save_video')]
+        available_videos = [row for row in rows if row.get('video_path') and Path(row['video_path']).is_file()]
+        missing_videos = [row['episode_key'] for row in expected_videos
+                          if not row.get('video_path') or not Path(row['video_path']).is_file()]
+        report['video_coverage'] = {'requested_verification': bool(args.verify_videos or args.video_selection),
+                                    'expected_record_count': len(expected_videos),
+                                    'available_record_count': len(available_videos),
+                                    'missing_expected_episode_keys': missing_videos}
+        if (args.verify_videos or args.video_selection) and missing_videos:
+            raise ValueError('A run saved with video enabled has missing expected video files')
         selected = set()
         if args.video_selection:
             selection = json.loads(args.video_selection.read_text())
@@ -163,21 +217,29 @@ def main():
                 selected.add(item['episode_key'])
         if args.verify_videos:
             selected = {row['episode_key'] for row in rows if row.get('video_path')}
+        report['video_coverage']['selected_record_count'] = len(selected)
         scenes = defaultdict(list)
         for row in rows:
             scenes[str(relative_scene(row['scene_id']))].append(row)
         for scene, scene_rows in scenes.items():
             navmesh = runtime / 'data/scene_datasets' / Path(scene).with_suffix('.navmesh')
+            navmesh_hash = sha256(navmesh)
+            fixed_meshes = [item for item in metadata['identity']['scene_files']
+                            if Path(item['path']).suffix == '.navmesh' and
+                            str(relative_scene(Path(item['path']).with_suffix('.glb'))) == scene]
+            if len(fixed_meshes) != 1 or fixed_meshes[0].get('sha256') != navmesh_hash:
+                raise ValueError('Original navmesh SHA256 differs from the evaluated run identity')
             finder = habitat_sim.PathFinder()
             if not finder.load_nav_mesh(str(navmesh)) or not finder.is_loaded:
                 raise ValueError('Original navmesh failed to load: ' + str(navmesh))
-            report['scenes'].append({'scene_id': scene, 'navmesh_sha256': sha256(navmesh)})
+            report['scenes'].append({'scene_id': scene, 'navmesh_sha256': navmesh_hash,
+                                     'navmesh_matches_run_identity': True})
             for row in scene_rows:
                 result = {'episode_key': row['episode_key'], 'episode_id': row['episode_id'],
                           'scene_id': scene, 'recorded_metrics': row['metrics'],
                           'termination_reason': row['termination_reason'], 'steps': row['steps']}
                 result['metrics_check'] = recompute(row, episodes[row['episode_key']], finder)
-                result['trace_check'] = check_trace(row, traces[row['episode_key']])
+                result['trace_check'] = check_trace_attempts(row, traces[row['episode_key']])
                 result['passed'] = result['metrics_check']['passed'] and result['trace_check']['passed']
                 if row['episode_key'] in selected:
                     from export_demo import verify_video

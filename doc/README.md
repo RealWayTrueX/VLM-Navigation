@@ -7,12 +7,14 @@
 | 理解组件与执行流程 | [架构](architecture.md) |
 | 确认哪些内容可以提交 | [公开与内部协作边界](collaboration.md) |
 | 查看已有证据与未完成项目 | [研究状态](research_status.md) |
+| 查看真实 R2R 基线进展 | [基线实测](experiments/2026-09-16_r2r_baseline.md) |
 | 复查本次接口拆分和测试 | [模块化迁移验收](experiments/modular_migration.md) |
 | 认领或交接任务 | [工作流](workstreams/README.md) |
 | 设计实验、记录结果 | [实验目录与模板](experiments/README.md) |
 | 记录重要设计选择 | [设计决策 ADR](decisions/README.md) |
 | 记录会议与行动项 | [会议](meetings/README.md) |
 | 组织论文与报告 | [写作](papers/README.md) |
+| 引用实际使用的工作 | [基线引用与版本范围](papers/references.md) |
 | 更新个人工作进展 | [成员工作日志](worklogs/README.md) |
 | 提交代码或文档 | [贡献指南](../CONTRIBUTING.md) |
 | 处理敏感资料或漏洞 | [安全说明](../SECURITY.md) |
