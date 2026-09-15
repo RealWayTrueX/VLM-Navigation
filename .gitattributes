@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+# Preserve exact upstream context (including its original whitespace).
+*.patch -text -whitespace

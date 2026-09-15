@@ -1,0 +1,16 @@
+{
+  "dataset": {"type": "json", "options": {"path": "habitat_public_episodes.json"}},
+  "backend": {"type": "habitat", "options": {
+    "width": 640, "height": 480, "hfov": 79, "camera_height": 1.25,
+    "forward_step": 0.25, "turn_angle": 15, "depth_min_m": 0.0, "depth_max_m": 10.0,
+    "gpu_device_id": 0, "max_steps": 48, "require_nvidia": true
+  }},
+  "policy": {"type": "streamvln", "options": {
+    "model_path": "${VLN_MODEL_DIR}",
+    "upstream_root": "${VLN_STREAMVLN_ROOT}",
+    "upstream_support_root": "${VLN_LEGACY_CODE_ROOT}/scripts",
+    "device": "cuda:0", "num_frames": 32, "num_history": 8,
+    "num_future_steps": 4, "model_max_length": 4096, "local_files_only": true
+  }},
+  "run": {"max_steps": 48, "seed": 20260915, "label": "Public StreamVLN model-loop diagnostic; modified 48-step limit; not an R2R benchmark", "fail_fast": true}
+}

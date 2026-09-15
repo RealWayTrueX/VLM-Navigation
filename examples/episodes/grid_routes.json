@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "episodes": [
+    {
+      "episode_id": "grid-east-1",
+      "scene_id": "synthetic-grid-room",
+      "instruction": "Move forward four cells, then stop.",
+      "start_position": [1, 1],
+      "reference": {"goal_position": [5, 1]},
+      "metadata": {"synthetic": true, "purpose": "interface smoke test, not R2R"}
+    },
+    {
+      "episode_id": "grid-turn-2",
+      "scene_id": "synthetic-grid-room",
+      "instruction": "Turn right, move forward two cells, then stop.",
+      "start_position": [1, 1],
+      "reference": {"goal_position": [1, 3]},
+      "metadata": {"synthetic": true, "purpose": "interface smoke test, not R2R"}
+    }
+  ]
+}

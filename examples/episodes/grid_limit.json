@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "episodes": [
+    {
+      "episode_id": "grid-limit-1",
+      "scene_id": "synthetic-grid-room",
+      "instruction": "Keep turning to test the runner's step limit.",
+      "start_position": [1, 1],
+      "reference": {"goal_position": [5, 3]},
+      "metadata": {"synthetic": true, "purpose": "termination test, not R2R"}
+    }
+  ]
+}

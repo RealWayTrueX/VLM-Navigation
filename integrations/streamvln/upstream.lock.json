@@ -1,0 +1,11 @@
+{
+  "StreamVLN": {
+    "url": "https://github.com/InternRobotics/StreamVLN.git",
+    "commit": "e48f6ff7e9201d93aae003e8f64b04c00cec13bc",
+    "patch": "patches/streamvln.patch"
+  },
+  "habitat-lab": {
+    "url": "https://github.com/facebookresearch/habitat-lab.git",
+    "commit": "1639e1ae732ba1e84199a1a04b79c7243c3f8586"
+  }
+}

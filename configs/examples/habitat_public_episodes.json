@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "episodes": [
+    {
+      "episode_id": "public-installation-000",
+      "scene_id": "${VLN_RUNTIME_ROOT}/data/public/habitat-test-scenes_v1.0/skokloster-castle.glb",
+      "instruction": "Turn left, then move forward and stop.",
+      "start_position": [1.3462954759597778, 0.1541346311569214, 10.941486358642578],
+      "start_rotation": [0.0, 0.0, 0.0, 1.0],
+      "reference": {},
+      "metadata": {
+        "diagnostic": true,
+        "benchmark": false,
+        "instruction_source": "Hand-written public-scene diagnostic",
+        "start_source": "Recorded raw observation from the Habitat public installation scene"
+      }
+    }
+  ]
+}

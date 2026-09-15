@@ -1,0 +1,11 @@
+{
+  "dataset": {"type": "json", "options": {"path": "../../examples/episodes/grid_routes.json"}},
+  "backend": {"type": "grid", "options": {"default_heading": "east"}},
+  "policy": {"type": "scripted", "options": {
+    "actions_by_episode": {
+      "grid-east-1": ["forward", "forward", "forward", "forward", "stop"],
+      "grid-turn-2": ["right", "forward", "forward", "stop"]
+    }
+  }},
+  "run": {"max_steps": 48, "seed": 20260915, "label": "synthetic grid routes"}
+}

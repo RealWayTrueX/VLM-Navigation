@@ -1,0 +1,6 @@
+{
+  "dataset": {"type": "json", "options": {"path": "../../examples/episodes/grid_limit.json"}},
+  "backend": {"type": "grid", "options": {}},
+  "policy": {"type": "scripted", "options": {"actions": ["left"], "repeat": true}},
+  "run": {"max_steps": 6, "seed": 20260915, "label": "synthetic grid truncation"}
+}
