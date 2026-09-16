@@ -10,6 +10,9 @@
 
 | 要做的事 | 从这里开始 |
 | --- | --- |
+| 系统展示项目并交互查看失败案例 | [双语 HTML 全景](dashboard/README.zh-CN.md) |
+| 理解全部 804 个失败及后续实验 | [全量失败分析](experiments/2026-09-17_failure_analysis.zh-CN.md) |
+| 比较主流基线方法及版本 | [基线背景](experiments/2026-09-17_baseline_context.zh-CN.md) |
 | 理解组件与执行流程 | [架构](architecture.zh-CN.md) |
 | 确认哪些内容可以提交 | [公开与内部协作边界](collaboration.zh-CN.md) |
 | 查看已有证据与未完成项目 | [研究状态](research_status.zh-CN.md) |

@@ -11,6 +11,12 @@ require their own adapters.
 
 **Team documentation: [English](doc/README.md) / [Chinese](doc/README.zh-CN.md)** · [Research status](doc/research_status.md) · [Experiment report](doc/experiments/2026-09-16_r2r_baseline.md) · [Demo videos](doc/demos/2026-09-16/README.md) · [Contributing](CONTRIBUTING.md)
 
+**[Interactive bilingual research atlas](doc/dashboard/README.md)** — environment,
+model, measured results, versioned baseline comparisons, and all 804 failed
+episodes with filters, reviewed videos, and distance curves. Download the HTML
+and open it locally; see [failure analysis](doc/experiments/2026-09-17_failure_analysis.md)
+for the exact rules and evidence.
+
 Core tests, runs from a code-only export, and comparisons of actions and
 observations between the old and new entry points on a public scene have passed
 with the same seed. See the [modular migration report](doc/experiments/modular_migration.md)

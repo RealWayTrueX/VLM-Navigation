@@ -1,0 +1,633 @@
+{
+  "schema_version": 1,
+  "checked_date": "2026-09-17",
+  "scope": {
+    "en": "Selected primary-source R2R-CE val_unseen references, not a controlled leaderboard or an exhaustive SOTA survey. Only our StreamVLN row is locally evaluated.",
+    "zh": "选取原始来源中的 R2R-CE val_unseen 参考，不构成受控排行榜，也不声称穷尽最新最优方法。仅本项目 StreamVLN 成绩为本地实测。"
+  },
+  "metric_units": {
+    "sr_pct": "percent, 0-100",
+    "spl_pct": "100 × SPL ratio",
+    "os_pct": "percent, 0-100",
+    "ne_m": "metres",
+    "tl_m": "metres"
+  },
+  "sources": [
+    {
+      "id": "vlnce_paper",
+      "title": "Beyond the Nav-Graph (Krantz et al., ECCV 2020)",
+      "url": "https://arxiv.org/html/2004.02857v2",
+      "locator": "Sections 4.1-4.2; Table 3 rows 5 and 10, Val-Unseen"
+    },
+    {
+      "id": "vlnce_release",
+      "title": "VLN-CE official repository: baseline performance",
+      "url": "https://github.com/jacobkrantz/VLN-CE/blob/729d141b2ee10628061ada74dd3a5b9f70faeba5/README.md#baseline-performance",
+      "locator": "Baseline Performance: CMA_PM_DA_Aug, Val Unseen row and hardware/build note"
+    },
+    {
+      "id": "etpnav_paper",
+      "title": "ETPNav (An et al., arXiv 2023 / TPAMI 2024)",
+      "url": "https://arxiv.org/html/2304.03047v2",
+      "locator": "Table II: ETPNav (ours), Val-Unseen; Sections III and IV-A; Table IX"
+    },
+    {
+      "id": "navid_paper",
+      "title": "NaVid (Zhang et al., RSS 2024)",
+      "url": "https://arxiv.org/html/2402.15852v7",
+      "locator": "Table I: Ours, R2R Val-Unseen; Sections III-IV"
+    },
+    {
+      "id": "uninavid_paper",
+      "title": "Uni-NaVid (Zhang et al., RSS 2025)",
+      "url": "https://arxiv.org/html/2412.06224v2",
+      "locator": "Table II: Uni-NaVid, R2R Val-Unseen; Section IV-B, online visual token merging"
+    },
+    {
+      "id": "navid_release",
+      "title": "NaVid / Uni-NaVid official evaluation repository",
+      "url": "https://github.com/jzhzhang/NaVid-VLN-CE/blob/ce2f804a43fb23f1d52431ec24be1acf74c3f4f4/README.md",
+      "locator": "Sections 2-3: v1-3_preprocessed, val_unseen; Pretrained Weights table: R2R Val. rows"
+    },
+    {
+      "id": "streamvln_v1",
+      "title": "StreamVLN, arXiv v1 (2025-07-07)",
+      "url": "https://arxiv.org/html/2507.05240v1",
+      "locator": "Table 1: StreamVLN dagger; Table 5: voxel-pruning ablation"
+    },
+    {
+      "id": "streamvln_v2",
+      "title": "StreamVLN, arXiv v2 (2026-07-09; ICRA 2026)",
+      "url": "https://arxiv.org/html/2507.05240v2",
+      "locator": "Table 1: StreamVLN dagger and separate Prune-Mem / Prune-All rows; Sections 3 and 4.2"
+    },
+    {
+      "id": "streamvln_release",
+      "title": "StreamVLN pinned official README",
+      "url": "https://github.com/InternRobotics/StreamVLN/blob/e48f6ff7e9201d93aae003e8f64b04c00cec13bc/README.md",
+      "locator": "News 2025-09-28: v1_3 benchmark checkpoint, R2R metrics; About; training-data sections"
+    },
+    {
+      "id": "streamvln_config",
+      "title": "StreamVLN v1_3 pinned checkpoint configuration",
+      "url": "https://huggingface.co/mengwei0427/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3/blob/f1f76c66083c362ddfcd2610167f9c4e4a46c027/config.json",
+      "locator": "architectures, hidden_size, num_hidden_layers, mm_vision_tower, mm_projector_type, num_history, num_future_steps; checked against the verified local copy"
+    },
+    {
+      "id": "streamvln_model_code",
+      "title": "StreamVLN pinned model implementation",
+      "url": "https://github.com/InternRobotics/StreamVLN/blob/e48f6ff7e9201d93aae003e8f64b04c00cec13bc/streamvln/model/stream_video_vln.py",
+      "locator": "StreamVLNMetaForCausalLM.encode_rgbd and multimodal input preparation"
+    },
+    {
+      "id": "streamvln_eval_code",
+      "title": "StreamVLN pinned evaluation implementation",
+      "url": "https://github.com/InternRobotics/StreamVLN/blob/e48f6ff7e9201d93aae003e8f64b04c00cec13bc/streamvln/streamvln_eval.py",
+      "locator": "VLNEvaluator.eval_action: num_frames reset, history selection, action queue; model.generate parameters"
+    },
+    {
+      "id": "dualvln_paper",
+      "title": "DualVLN: Ground Slow, Move Fast (arXiv 2025; ICLR 2026)",
+      "url": "https://arxiv.org/html/2512.08186v1",
+      "locator": "Table 1: DualVLN, R2R Val-Unseen; Section 3 and Appendix A (view adjustment, pixel goals, diffusion trajectories)"
+    },
+    {
+      "id": "dualvln_project",
+      "title": "DualVLN official project",
+      "url": "https://dualvln.github.io/",
+      "locator": "Dual-System Design for VLN; links to code and paper"
+    },
+    {
+      "id": "our_report",
+      "title": "Our audited full R2R-CE baseline (2026-09-16)",
+      "url": "https://github.com/RealWayTrueX/VLM-Navigation/blob/main/doc/experiments/2026-09-16_r2r_baseline.md",
+      "locator": "Configuration and Sources; full 1,839-episode results; comparison caveats"
+    }
+  ],
+  "methods": [
+    {
+      "id": "seq2seq",
+      "name": "Seq2Seq",
+      "year": 2020,
+      "variant": {
+        "en": "paper, PM + DAgger + augmentation",
+        "zh": "论文，PM + DAgger + 数据增强"
+      },
+      "label": {
+        "en": "Seq2Seq — paper, PM + DAgger + augmentation",
+        "zh": "Seq2Seq — 论文，PM + DAgger + 数据增强"
+      },
+      "task": "R2R-CE",
+      "split": "val_unseen",
+      "dataset_version": null,
+      "group": "legacy_rgbd",
+      "observation": {
+        "en": "Single-view RGB + depth",
+        "zh": "单视角 RGB + 深度"
+      },
+      "action_space": {
+        "en": "Forward, left, right and STOP in Habitat",
+        "zh": "Habitat 中前进、左转、右转及 STOP"
+      },
+      "training_note": {
+        "en": "Progress monitoring, DAgger and synthetic instruction augmentation",
+        "zh": "进度监督、DAgger 与合成指令增强"
+      },
+      "method": {
+        "en": "A recurrent policy combines instruction and image features to predict the next action.",
+        "zh": "循环网络融合指令与图像特征，逐步预测动作。"
+      },
+      "metrics": {
+        "sr_pct": 25.0,
+        "spl_pct": 22.0,
+        "os_pct": 37.0,
+        "ne_m": 7.77,
+        "tl_m": 9.32
+      },
+      "source_ids": [
+        "vlnce_paper"
+      ],
+      "metric_locator": "Table 3, row 5, Val-Unseen",
+      "comparability": {
+        "en": "Historical paper/build; its exact annotation hash is not verified against our v1-3 run.",
+        "zh": "历史论文与构建版本；尚未核对其标注哈希是否与本次 v1-3 相同。"
+      },
+      "origin": "author_reported",
+      "locally_reproduced": false,
+      "alternative_versions": []
+    },
+    {
+      "id": "cma",
+      "name": "CMA",
+      "year": 2020,
+      "variant": {
+        "en": "official leaderboard-evaluated release",
+        "zh": "官方经排行榜评估的发布版本"
+      },
+      "label": {
+        "en": "CMA — official leaderboard-evaluated release",
+        "zh": "CMA — 官方经排行榜评估的发布版本"
+      },
+      "task": "R2R-CE",
+      "split": "val_unseen",
+      "dataset_version": null,
+      "group": "legacy_rgbd",
+      "observation": {
+        "en": "Single-view RGB + depth",
+        "zh": "单视角 RGB + 深度"
+      },
+      "action_space": {
+        "en": "Forward, left, right and STOP in Habitat",
+        "zh": "Habitat 中前进、左转、右转及 STOP"
+      },
+      "training_note": {
+        "en": "CMA_PM_DA_Aug: progress monitoring, DAgger and augmentation",
+        "zh": "CMA_PM_DA_Aug：进度监督、DAgger 与数据增强"
+      },
+      "method": {
+        "en": "Cross-modal attention selects instruction and visual features for a recurrent action policy.",
+        "zh": "跨模态注意力选择指令与视觉特征，供循环动作策略使用。"
+      },
+      "metrics": {
+        "sr_pct": 29.0,
+        "spl_pct": 27.0,
+        "os_pct": 36.0,
+        "ne_m": 7.6,
+        "tl_m": 8.27
+      },
+      "source_ids": [
+        "vlnce_release",
+        "vlnce_paper"
+      ],
+      "metric_locator": "Official README, Baseline Performance, Val Unseen",
+      "comparability": {
+        "en": "Official authors report build-dependent drift from the paper. This is the original RGBD CMA, not the later panoramic waypoint CMA.",
+        "zh": "官方明确报告构建差异引起的成绩漂移。这里是原始 RGBD CMA，不是后来的全景航点 CMA。"
+      },
+      "origin": "author_reported",
+      "locally_reproduced": false,
+      "alternative_versions": [
+        {
+          "label": {
+            "en": "Original paper, Table 3 row 10",
+            "zh": "原论文表 3 第 10 行"
+          },
+          "metrics": {
+            "sr_pct": 32.0,
+            "spl_pct": 30.0,
+            "os_pct": 40.0,
+            "ne_m": 7.37
+          },
+          "source_ids": [
+            "vlnce_paper"
+          ],
+          "metric_locator": "Table 3, row 10, Val-Unseen"
+        }
+      ]
+    },
+    {
+      "id": "etpnav",
+      "name": "ETPNav",
+      "year": 2024,
+      "variant": {
+        "en": "paper Table II",
+        "zh": "论文表 II"
+      },
+      "label": {
+        "en": "ETPNav — paper Table II",
+        "zh": "ETPNav — 论文表 II"
+      },
+      "task": "R2R-CE",
+      "split": "val_unseen",
+      "dataset_version": null,
+      "group": "panoramic_waypoint",
+      "observation": {
+        "en": "Panoramic RGB + depth + odometry",
+        "zh": "全景 RGB + 深度 + 里程计"
+      },
+      "action_space": {
+        "en": "Predicted waypoints and a topological planner, followed by low-level control",
+        "zh": "预测航点与拓扑规划，再由底层控制执行"
+      },
+      "training_note": {
+        "en": "Graph-based pretraining, synthetic instructions, then continuous-environment fine-tuning",
+        "zh": "基于图的预训练、合成指令，再进行连续环境微调"
+      },
+      "method": {
+        "en": "Builds an evolving graph of observed waypoints and plans across that graph.",
+        "zh": "将已观测航点组织为持续更新的图，并在图上规划。"
+      },
+      "metrics": {
+        "sr_pct": 57.0,
+        "spl_pct": 49.0,
+        "os_pct": 65.0,
+        "ne_m": 4.71,
+        "tl_m": 11.99
+      },
+      "source_ids": [
+        "etpnav_paper"
+      ],
+      "metric_locator": "Table II, ETPNav (ours), Val-Unseen (rounded table values)",
+      "comparability": {
+        "en": "Uses additional sensor inputs and a waypoint predictor. R2R permits sliding; the paper enables Tryout for the no-sliding RxR setting.",
+        "zh": "使用额外传感输入与航点预测器。R2R 允许沿障碍滑动；论文在禁止滑动的 RxR 设置启用 Tryout。"
+      },
+      "origin": "author_reported",
+      "locally_reproduced": false,
+      "alternative_versions": []
+    },
+    {
+      "id": "navid",
+      "name": "NaVid",
+      "year": 2024,
+      "variant": {
+        "en": "released checkpoint",
+        "zh": "发布权重"
+      },
+      "label": {
+        "en": "NaVid — released checkpoint",
+        "zh": "NaVid — 发布权重"
+      },
+      "task": "R2R-CE",
+      "split": "val_unseen",
+      "dataset_version": "R2R_VLNCE_v1-3_preprocessed (README)",
+      "group": "rgb_video",
+      "observation": {
+        "en": "Single-view RGB video",
+        "zh": "单视角 RGB 视频"
+      },
+      "action_space": {
+        "en": "Text motion commands mapped to Habitat actions",
+        "zh": "文字运动指令映射为 Habitat 动作"
+      },
+      "training_note": {
+        "en": "The released model uses R2R/RxR training splits and the Uni-NaVid training strategy; it differs from the original paper recipe.",
+        "zh": "发布模型采用 R2R/RxR 训练集与 Uni-NaVid 训练策略，配方不同于原论文。"
+      },
+      "method": {
+        "en": "A video-language model uses current and historical views to choose navigation commands.",
+        "zh": "视频语言模型结合当前视野与历史画面选择导航指令。"
+      },
+      "metrics": {
+        "sr_pct": 41.9,
+        "spl_pct": 36.5,
+        "os_pct": 49.2,
+        "ne_m": 5.65,
+        "tl_m": 10.7
+      },
+      "source_ids": [
+        "navid_release",
+        "navid_paper"
+      ],
+      "metric_locator": "Official README, Pretrained Weights, NaVid VLN-CE R2R Val.",
+      "comparability": {
+        "en": "Official release result, not our rerun and not the original paper result. Habitat 0.1.7 differs from our 0.2.4.",
+        "zh": "官方发布结果，非本项目复现，也非原论文结果。其 Habitat 0.1.7 不同于本项目 0.2.4。"
+      },
+      "origin": "author_reported",
+      "locally_reproduced": false,
+      "alternative_versions": [
+        {
+          "label": {
+            "en": "Original paper v7, Table I",
+            "zh": "原论文 v7 表 I"
+          },
+          "metrics": {
+            "sr_pct": 37.4,
+            "spl_pct": 35.9,
+            "os_pct": 49.1,
+            "ne_m": 5.47
+          },
+          "source_ids": [
+            "navid_paper"
+          ],
+          "metric_locator": "Table I, Ours, R2R Val-Unseen"
+        }
+      ]
+    },
+    {
+      "id": "uninavid",
+      "name": "Uni-NaVid",
+      "year": 2025,
+      "variant": {
+        "en": "released checkpoint",
+        "zh": "发布权重"
+      },
+      "label": {
+        "en": "Uni-NaVid — released checkpoint",
+        "zh": "Uni-NaVid — 发布权重"
+      },
+      "task": "R2R-CE",
+      "split": "val_unseen",
+      "dataset_version": "R2R_VLNCE_v1-3_preprocessed (README)",
+      "group": "rgb_video",
+      "observation": {
+        "en": "Single-view RGB video",
+        "zh": "单视角 RGB 视频"
+      },
+      "action_space": {
+        "en": "Forward, left, right and STOP in Habitat",
+        "zh": "Habitat 中前进、左转、右转及 STOP"
+      },
+      "training_note": {
+        "en": "Multi-task navigation training; the released checkpoint has separate metrics from the paper.",
+        "zh": "多任务导航训练；发布权重成绩与论文分别记录。"
+      },
+      "method": {
+        "en": "Shares one video-action model across navigation tasks and merges older visual tokens online.",
+        "zh": "多个导航任务共用一个视频动作模型，在线合并较旧的视觉 token。"
+      },
+      "metrics": {
+        "sr_pct": 51.8,
+        "spl_pct": 47.7,
+        "os_pct": 57.4,
+        "ne_m": 4.96,
+        "tl_m": 9.22
+      },
+      "source_ids": [
+        "navid_release",
+        "uninavid_paper"
+      ],
+      "metric_locator": "Official README, Pretrained Weights, Uni-NaVid VLN-CE R2R Val.",
+      "comparability": {
+        "en": "Official released weights; source versions and training differ from StreamVLN.",
+        "zh": "官方发布权重；源码版本和训练配方不同于 StreamVLN。"
+      },
+      "origin": "author_reported",
+      "locally_reproduced": false,
+      "alternative_versions": [
+        {
+          "label": {
+            "en": "Original paper v2, Table II",
+            "zh": "原论文 v2 表 II"
+          },
+          "metrics": {
+            "sr_pct": 47.0,
+            "spl_pct": 42.7,
+            "os_pct": 53.3,
+            "ne_m": 5.58
+          },
+          "source_ids": [
+            "uninavid_paper"
+          ],
+          "metric_locator": "Table II, Uni-NaVid, R2R Val-Unseen"
+        }
+      ]
+    },
+    {
+      "id": "streamvln",
+      "name": "StreamVLN",
+      "year": 2026,
+      "variant": {
+        "en": "v1_3 checkpoint / paper v2",
+        "zh": "v1_3 权重 / 论文 v2"
+      },
+      "label": {
+        "en": "StreamVLN — v1_3 checkpoint / paper v2",
+        "zh": "StreamVLN — v1_3 权重 / 论文 v2"
+      },
+      "task": "R2R-CE",
+      "split": "val_unseen",
+      "dataset_version": "R2R_VLNCE_v1-3",
+      "group": "rgb_video",
+      "observation": {
+        "en": "Single-view RGB video in the deployed non-pruning path",
+        "zh": "部署中的非裁剪路径使用单视角 RGB 视频"
+      },
+      "action_space": {
+        "en": "Forward, left, right and STOP in Habitat",
+        "zh": "Habitat 中前进、左转、右转及 STOP"
+      },
+      "training_note": {
+        "en": "R2R/RxR, EnvDrop, a ScaleVLN subset, DAgger and multimodal co-training",
+        "zh": "R2R/RxR、EnvDrop、ScaleVLN 子集、DAgger 与多模态联合训练"
+      },
+      "method": {
+        "en": "Reuses recent dialogue KV states and samples historical visual memory for streaming actions.",
+        "zh": "复用近期对话 KV 状态，并抽样历史视觉记忆，持续生成动作。"
+      },
+      "metrics": {
+        "sr_pct": 56.4,
+        "spl_pct": 50.2,
+        "os_pct": 63.6,
+        "ne_m": 4.9,
+        "tl_m": null
+      },
+      "source_ids": [
+        "streamvln_release",
+        "streamvln_v2"
+      ],
+      "metric_locator": "Pinned README news 2025-09-28; paper v2 Table 1, StreamVLN dagger",
+      "comparability": {
+        "en": "Closest author reference to our checkpoint, but exact author seeds, tokenizer companions and software state are not fully reproduced.",
+        "zh": "与本项目权重最接近的作者参考；作者种子、tokenizer 配套文件及软件状态仍未完全复现。"
+      },
+      "origin": "author_reported",
+      "locally_reproduced": false,
+      "alternative_versions": [
+        {
+          "label": {
+            "en": "Historical paper v1, Table 1",
+            "zh": "历史论文 v1 表 1"
+          },
+          "metrics": {
+            "sr_pct": 56.9,
+            "spl_pct": 51.9,
+            "os_pct": 64.2,
+            "ne_m": 4.98
+          },
+          "source_ids": [
+            "streamvln_v1"
+          ],
+          "metric_locator": "Table 1, StreamVLN dagger; pruning ablation in Table 5",
+          "note": {
+            "en": "Different version; do not treat this as the current checkpoint target.",
+            "zh": "版本不同，不可作为当前权重的复现目标。"
+          }
+        },
+        {
+          "label": {
+            "en": "Paper v2, Prune-Mem variant",
+            "zh": "论文 v2，Prune-Mem 变体"
+          },
+          "metrics": {
+            "sr_pct": 57.4,
+            "spl_pct": 51.1,
+            "os_pct": 65.5,
+            "ne_m": 4.73
+          },
+          "source_ids": [
+            "streamvln_v2"
+          ],
+          "metric_locator": "Table 1, StreamVLN-Prune-Mem dagger",
+          "note": {
+            "en": "Adds depth/odometry for voxel back-projection; this is not the deployed model path.",
+            "zh": "额外用深度与里程计做体素反投影；本次部署未运行该路径。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dualvln",
+      "name": "DualVLN",
+      "year": 2026,
+      "variant": {
+        "en": "paper, ICLR 2026 representative",
+        "zh": "论文，ICLR 2026 代表方法"
+      },
+      "label": {
+        "en": "DualVLN — paper, ICLR 2026 representative",
+        "zh": "DualVLN — 论文，ICLR 2026 代表方法"
+      },
+      "task": "R2R-CE",
+      "split": "val_unseen",
+      "dataset_version": null,
+      "group": "rgb_hierarchical",
+      "observation": {
+        "en": "First-person RGB for the reported VLN-CE policy",
+        "zh": "报告的 VLN-CE 策略采用第一视角 RGB"
+      },
+      "action_space": {
+        "en": "View adjustment / pixel goals plus a diffusion trajectory policy",
+        "zh": "视角调整 / 像素目标，加扩散轨迹策略"
+      },
+      "training_note": {
+        "en": "Separate training of high-level grounding and low-level trajectories; broader data recipe, not matched to ours",
+        "zh": "分别训练高层目标定位与底层轨迹；训练配方更广，未与本项目配平"
+      },
+      "method": {
+        "en": "Separates semantic planning from fast motion: a VLM predicts pixel goals and a smaller diffusion policy predicts trajectories.",
+        "zh": "把语义规划与快速运动分开：VLM 预测像素目标，小型扩散策略预测轨迹。"
+      },
+      "metrics": {
+        "sr_pct": 64.3,
+        "spl_pct": 58.5,
+        "os_pct": 70.7,
+        "ne_m": 4.05,
+        "tl_m": null
+      },
+      "source_ids": [
+        "dualvln_paper",
+        "dualvln_project"
+      ],
+      "metric_locator": "Table 1, DualVLN, R2R Val-Unseen",
+      "comparability": {
+        "en": "A current representative, not a claim of exhaustive SOTA. The action/controller interface differs; these are not Social-VLN or VLN-PE scores.",
+        "zh": "仅为较新代表，不声称穷尽最优方法。动作与控制接口不同；此处数值不是 Social-VLN 或 VLN-PE。"
+      },
+      "origin": "author_reported",
+      "locally_reproduced": false,
+      "alternative_versions": []
+    }
+  ],
+  "own_result": {
+    "name": "Our deployed StreamVLN",
+    "origin": "locally_measured",
+    "task": "R2R-CE",
+    "split": "val_unseen",
+    "dataset_version": "R2R_VLNCE_v1-3",
+    "episodes": 1839,
+    "scenes": 11,
+    "metrics": {
+      "sr_pct": 56.28058727569332,
+      "spl_pct": 50.04650984642854,
+      "os_pct": 63.89342033713975,
+      "ne_m": 4.85503643718581
+    },
+    "successes": 1035,
+    "failures": 804,
+    "source_ids": [
+      "our_report"
+    ],
+    "author_reference_id": "streamvln"
+  },
+  "model_explanation": {
+    "foundation": {
+      "en": "LLaVA-Video-7B built on Qwen2-7B; SigLIP SO400M/14 vision encoder with a two-layer GELU projector.",
+      "zh": "以 Qwen2-7B 为语言骨干的 LLaVA-Video-7B；视觉侧为 SigLIP SO400M/14，经两层 GELU 投影器连接。"
+    },
+    "parameter_count": 8030345248,
+    "parameter_count_evidence": {
+      "kind": "verified_local_artifacts",
+      "locator": "model_header_validation.json: num_parameters; GPU model-smoke summaries: model_parameter_count",
+      "public_raw_artifact": false
+    },
+    "naming_caution": {
+      "en": "The checkpoint name qwen_1_5 is not evidence of a 1.5B parameter model.",
+      "zh": "权重名中的 qwen_1_5 不能解读为 1.5B 参数量。"
+    },
+    "paper_design": {
+      "en": "Recent observation/action dialogue states are cached; older visual context becomes slower-updating memory. Optional voxel pruning uses depth and pose.",
+      "zh": "缓存近期观测与动作的对话状态，将较旧视觉上下文转为较慢更新的记忆。可选体素裁剪需要深度与位姿。"
+    },
+    "deployed_path": {
+      "en": "The pinned encode_rgbd uses RGB; depth and pose arguments do not establish depth-conditioned inference. The evaluator resets every 32 steps, with num_history=8 and num_future_steps=4.",
+      "zh": "锁定版本 encode_rgbd 实际使用 RGB；传入深度和位姿并不等于进行了深度条件推理。评估器每 32 步重置，num_history=8，num_future_steps=4。"
+    },
+    "cache_caution": {
+      "en": "4096 and 32768 in tokenizer/config/input code are not a verified hard cap on the entire growing KV cache; nor is num_future_steps=4 a hard action-queue cap.",
+      "zh": "tokenizer、配置与输入代码中的 4096 和 32768 不是经验证的整个 KV 缓存硬上限；num_future_steps=4 也不是动作队列硬上限。"
+    },
+    "source_ids": [
+      "streamvln_v2",
+      "streamvln_config",
+      "streamvln_model_code",
+      "streamvln_eval_code",
+      "our_report"
+    ]
+  },
+  "comparison_rules": [
+    {
+      "en": "Keep R2R-CE separate from discrete R2R, RxR-CE, HM3D ObjectNav, VLN-PE and test_unseen.",
+      "zh": "R2R-CE 必须与离散 R2R、RxR-CE、HM3D ObjectNav、VLN-PE 和 test_unseen 分开。"
+    },
+    {
+      "en": "Match annotation hashes, simulator build, sensors, action definitions, collision/sliding rules, step budget and training data before claiming a method gain.",
+      "zh": "声称方法收益前，应匹配标注哈希、模拟器构建、传感器、动作定义、碰撞/滑动规则、步数预算及训练数据。"
+    },
+    {
+      "en": "Preserve paper and released-checkpoint versions separately; SR/SPL differences alone cannot identify what caused an improvement.",
+      "zh": "分别保存论文与发布权重版本；仅凭 SR/SPL 差值无法确定改进原因。"
+    }
+  ]
+}

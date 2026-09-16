@@ -18,6 +18,9 @@ Public records contain only sanitized settings and results. Store raw logs, scen
 
 ## Existing records
 
+- [Full failure analysis](2026-09-17_failure_analysis.md): all 804 failures, success controls, exact rules, sensitivity and next experiments.
+- [Reviewed failure cases](2026-09-17_failure_case_review.md): observed bottlenecks in seven selected failures and one success control.
+- [Baseline context](2026-09-17_baseline_context.md): seven representative methods, explicit versions and source-backed comparisons.
 - [Historical public-model closed-loop diagnostic](diagnostic_public_loop.md): a summary of measured behavior, not an R2R benchmark.
 - [Real R2R baseline](2026-09-16_r2r_baseline.md): fixed data, model, and staged measurements.
 - [Scene and scoring acceptance](2026-09-16_r2r_scene_protocol_acceptance.md): original start states, sensors, independent scoring, and video checks.

@@ -47,3 +47,7 @@ Training trajectories, JEPA modules, and training GPU memory requirements have n
 
 The team has received an official access response. The 11 validation scenes and their original navmeshes have been downloaded and checked, and acceptance checks passed for all 1,839 official starting poses.
 The official access script and download-source records are kept in the local private runtime area. The public repository contains only reusable wrapper tools and sanitized validation and experiment summaries.
+
+## Failure diagnosis (2026-09-17)
+
+All 804 navigation failures have been classified by termination and goal-entry history, with an independent CPU recheck of every recorded step. Sustained low-motion forward attempts occur in 99 failures, including all 82 step-limit cases, and in 8 successes. Seven selected failures and one success control received visual review; semantic labels are not extrapolated to the full set. See the [full analysis](experiments/2026-09-17_failure_analysis.md), [case review](experiments/2026-09-17_failure_case_review.md), and [interactive bilingual atlas](dashboard/README.md). These are observed associations and proposed experiments; no new method gain has been measured.

@@ -10,6 +10,9 @@ The original filenames are the canonical English versions. Each team document or
 
 | Task | Start here |
 | --- | --- |
+| Present the project and explore failure cases interactively | [Bilingual HTML atlas](dashboard/README.md) |
+| Understand all 804 failures and next experiments | [Full failure analysis](experiments/2026-09-17_failure_analysis.md) |
+| Compare representative baseline methods and versions | [Baseline context](experiments/2026-09-17_baseline_context.md) |
 | Understand components and execution | [Architecture](architecture.md) |
 | Check what can be committed | [Public and internal collaboration boundaries](collaboration.md) |
 | Review available evidence and unfinished work | [Research status](research_status.md) |

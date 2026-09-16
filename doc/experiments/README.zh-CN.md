@@ -18,6 +18,9 @@
 
 ## 已有记录
 
+- [全量失败分析](2026-09-17_failure_analysis.zh-CN.md)：804 个失败、成功对照、精确规则、敏感性及后续实验。
+- [失败案例复核](2026-09-17_failure_case_review.zh-CN.md)：7 个选定失败与 1 个成功对照中的实际卡点。
+- [基线背景](2026-09-17_baseline_context.zh-CN.md)：7 个代表方法，附明确版本与来源核对。
 - [历史公共模型闭环诊断](diagnostic_public_loop.zh-CN.md)：实测摘要，不是 R2R 基准。
 - [真实 R2R 基线](2026-09-16_r2r_baseline.zh-CN.md)：固定数据、模型和分阶段实测。
 - [场景与计分验收](2026-09-16_r2r_scene_protocol_acceptance.zh-CN.md)：原始起点、传感器、独立计分和视频核查。

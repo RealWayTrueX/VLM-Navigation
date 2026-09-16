@@ -1,0 +1,2127 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-09-17",
+  "dataset": "R2R_VLNCE_v1-3",
+  "split": "val_unseen",
+  "full_run_episodes": 1839,
+  "full_run_successes": 1035,
+  "full_run_failures": 804,
+  "reviewed_cases": 8,
+  "reviewed_failures": 7,
+  "reviewed_success_controls": 1,
+  "total_distinct_reviewed_frames": 136,
+  "sample_is_representative": false,
+  "selection": {
+    "en": "The eight previously published, deliberately selected clips: seven failures and one success. These semantic labels must not be extrapolated to failure percentages over all 804 failed episodes.",
+    "zh": "八段已公开且经刻意选择的视频：七个失败例和一个成功对照。不得把这些语义标签外推为804个失败案例中的比例。"
+  },
+  "protocol_notes": {
+    "en": "STOP must be executed at geodesic distance strictly below 3 m. Frame 0 is the initial observation; frame k follows action k. Distance curves use the independently audited original navmesh and are rounded to six decimals for display. Goal distances, maps and reference targets are offline diagnostic information, not policy inputs.",
+    "zh": "必须在测地距离严格小于3米时执行STOP。第0帧为初始观察，第k帧为动作k后的观察。距离曲线来自独立审计使用的原始导航网格，展示值保留六位小数。目标距离、地图及参考目标是离线诊断信息，不是策略输入。"
+  },
+  "visualization_limitations": {
+    "en": "Scan holes and cropped or height-dependent top-down maps are present in some clips. No causal association between these display defects and policy failure was established. Existing clips originate from the 20-episode run; corresponding full-run trajectories and metrics were verified identical, but the full run did not record videos.",
+    "zh": "部分视频存在扫描空洞以及地图裁切或高度相关显示问题，未证实这些显示缺陷与策略失败存在因果关系。现有视频来自20例运行，对应全量运行轨迹与指标已核验一致，但全量运行没有录制视频。"
+  },
+  "action_codes": {
+    "0": "STOP",
+    "1": "FORWARD",
+    "2": "TURN_LEFT",
+    "3": "TURN_RIGHT"
+  },
+  "source_artifacts": [
+    {
+      "name": "r2r_baseline_20260916_full/episodes.jsonl",
+      "sha256": "459c753d3559b41b31c91be5741b55f6004f0c1abb27275036126fa108198194"
+    },
+    {
+      "name": "r2r_baseline_20260916_full_audit/report.json",
+      "sha256": "d72e77e494c7cb83121ef1ccc9da8defb0299e22746990d9c1fd1a6fed09d947"
+    },
+    {
+      "name": "public demo manifest",
+      "public_path": "../demos/2026-09-16/manifest.json",
+      "sha256": "5258a74f43975f36aa9072e97d763d961747a48de3597bbec5b59ba80246bc88"
+    }
+  ],
+  "cases": [
+    {
+      "episode_id": "433",
+      "scene_id": "QUCTc6BB5sX",
+      "outcome": "step_limit",
+      "title": {
+        "en": "No translation after step 19; recovery never succeeds",
+        "zh": "第19步后不再发生平移，脱困始终未成功"
+      },
+      "behavior_tags": [
+        "persistent_local_stagnation",
+        "step_limit"
+      ],
+      "bottleneck_step": 20,
+      "bottleneck_step_range": [
+        20,
+        500
+      ],
+      "observations": {
+        "en": [
+          "All 326 FORWARD attempts from action step 20 onward have exactly zero saved position displacement. The last translation is at step 19; 326 of all 331 FORWARD attempts move less than 0.025 m.",
+          "The sampled late frames show the same lounge, furniture and plant arrangement, with repeated red overlay borders. Turns continue between the failed forward attempts; this is not 481 consecutive FORWARD actions.",
+          "Only 0.9735 m of path is accumulated, the closest goal distance is the initial 15.7258 m, and the episode reaches the 500-action limit without STOP."
+        ],
+        "zh": [
+          "从动作第20步起，326次FORWARD尝试的已保存位置位移均精确为0；最后一次平移发生在第19步。全部331次FORWARD中有326次位移小于0.025米。",
+          "后期抽查画面反复出现同一客厅、家具与植物布局，并出现红色边框提示；失败前进之间仍有转向，并非481个连续FORWARD动作。",
+          "累计路径仅0.9735米，最近目标距离就是起点的15.7258米，最终达到500步上限而未STOP。"
+        ]
+      },
+      "hypotheses": {
+        "en": [
+          "The controller may lack a persistent no-progress state and an effective alternate-heading recovery policy. This could be a collision or navigability constraint; the exact obstructing geometry is unverified."
+        ],
+        "zh": [
+          "控制器可能缺乏持续无进展状态识别及更换方向的有效脱困策略。碰撞或可行走区域约束都可能造成该现象，具体阻挡几何体未确认。"
+        ]
+      },
+      "unknowns": {
+        "en": [
+          "These observations cannot distinguish furniture collision, a navmesh boundary, or perception-induced repeated heading choices. Red borders and repeated RGB frames alone do not identify the causal object."
+        ],
+        "zh": [
+          "这些观察无法区分家具碰撞、导航网格边界或感知导致的重复朝向选择；仅靠红色边框和重复RGB画面不能确定致因物体。"
+        ]
+      },
+      "proposed_test": {
+        "en": [
+          "Replay from before step 20 with the same initial conditions. Compare the baseline against a recovery trigger after several low-motion forward attempts, allowing turns between attempts. Use only deployable motion or visual-progress estimates online; compare recovery rate, added steps, SR and SPL on a held-out set."
+        ],
+        "zh": [
+          "从第20步之前相同初始条件回放，对比原策略与“多次低位移前进后触发脱困”的策略，计数允许夹杂转向。在线仅使用可部署的运动估计或视觉进展估计；在独立留出集比较脱困率、额外步数、SR和SPL。"
+        ]
+      },
+      "video": "../demos/2026-09-16/01_episode_433_QUCTc6BB5sX_step_limit.mp4",
+      "video_sha256": "9030f5ad787c2a8d3fd04f458d130f1c306637d42968dc15a9c0d0e1c5aad532",
+      "video_source_run_id": "r2r_smoke20_20260916",
+      "full_run_id": "r2r_baseline_20260916_full",
+      "steps": 500,
+      "reviewed_frame_indices": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        19,
+        20,
+        24,
+        32,
+        48,
+        64,
+        100,
+        150,
+        200,
+        208,
+        250,
+        300,
+        400,
+        500
+      ],
+      "review_scope": "Sampled decoded RGB frames; complete saved action/pose/distance sequence; selected generation records. No full-run video exists.",
+      "evidence_level": "Outcomes and geometric behavior confirmed from saved logs; scene observations from sampled frames; internal failure causes remain hypotheses.",
+      "metrics": {
+        "distance_to_goal": 16.592594146728516,
+        "oracle_navigation_error": 15.725848197937012,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "path_length_m": 0.973484,
+      "initial_distance_m": 15.725848,
+      "minimum_distance_m": 15.725848,
+      "first_minimum_distance_step": 0,
+      "goal_entry_steps": [],
+      "goal_exit_steps": [],
+      "near_stationary_forward_threshold_m": 0.025,
+      "forward_count": 331,
+      "near_stationary_forward_count": 326,
+      "final_height_delta_m": 0.0,
+      "max_height_delta_m": 0.0,
+      "selected_generation_records": [
+        {
+          "observation_step": 16,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 20,
+          "parsed_actions": [
+            1,
+            2,
+            1,
+            3
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 36,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 248,
+          "parsed_actions": [
+            3,
+            1,
+            2,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 496,
+          "parsed_actions": [
+            1,
+            1,
+            2,
+            1
+          ],
+          "invalid_output": false
+        }
+      ],
+      "distance_curve_m": [
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.725848,
+        15.806532,
+        15.806532,
+        16.063377,
+        16.063377,
+        16.312742,
+        16.562107,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594,
+        16.592594
+      ]
+    },
+    {
+      "episode_id": "495",
+      "scene_id": "2azQ1b91cZZ",
+      "outcome": "stop_outside_success_region",
+      "title": {
+        "en": "Near miss at the boundary, followed by movement away",
+        "zh": "接近成功边界后再次远离"
+      },
+      "behavior_tags": [
+        "near_threshold_never_entered",
+        "endpoint_localization_candidate"
+      ],
+      "bottleneck_step": 37,
+      "bottleneck_step_range": [
+        37,
+        45
+      ],
+      "observations": {
+        "en": [
+          "The minimum geodesic distance is 3.010723 m at step 37, about 1.07 cm outside the strict 3 m success threshold. The episode never enters the success region.",
+          "The video shows passage through a bedroom toward one of two nearby archways; the terminal view faces an alcove or doorway. Subsequent motion increases distance to 3.615244 m before STOP at step 45.",
+          "All 26 FORWARD actions produce at least 0.025 m displacement; prolonged local stagnation is not observed."
+        ],
+        "zh": [
+          "第37步最近测地距离为3.010723米，比严格3米成功阈值多约1.07厘米；全程未进入成功区。",
+          "视频显示穿过卧室向相邻两个拱门之一行进，结束画面朝向壁龛或门口。之后距离增至3.615244米，第45步STOP。",
+          "26次FORWARD的位移都不少于0.025米，未观察到持续原地停滞。"
+        ]
+      },
+      "hypotheses": {
+        "en": [
+          "Fine endpoint localization or choosing the correct adjacent doorway may be the limiting factor. The frames do not establish which internal landmark interpretation drove the choice."
+        ],
+        "zh": [
+          "精细终点定位或相邻门口选择可能是限制因素；画面不能证明模型内部采用了哪一种地标解释。"
+        ]
+      },
+      "unknowns": {
+        "en": [
+          "A nearby visual doorway is not enough to prove entry into the annotated en suite target. Increasing the success threshold would change the benchmark rather than demonstrate a navigation improvement."
+        ],
+        "zh": [
+          "看到附近门口不等于进入标注的套内卫浴目标；放宽成功阈值会改变基准，不能当作导航方法改进。"
+        ]
+      },
+      "proposed_test": {
+        "en": [
+          "Compare a visual endpoint verifier and short action horizon near a predicted destination, without supplying true goal distance. Inspect both neighboring doorway choices and report strict-threshold SR alongside distance, retaining the original 3 m criterion."
+        ],
+        "zh": [
+          "对比视觉终点核验及接近预测终点时缩短动作块，不提供真实目标距离。核查两个相邻门口的选择，并在保持原3米判据下同时报告SR和终点距离。"
+        ]
+      },
+      "video": "../demos/2026-09-16/02_episode_495_2azQ1b91cZZ_stop_outside_success_region.mp4",
+      "video_sha256": "b11ba5bd34d5981532250beb2c3ad3d56500e9bec493f9c0fb5a87f8f647ac91",
+      "video_source_run_id": "r2r_smoke20_20260916",
+      "full_run_id": "r2r_baseline_20260916_full",
+      "steps": 45,
+      "reviewed_frame_indices": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        23,
+        24,
+        28,
+        32,
+        36,
+        37,
+        38,
+        40,
+        44,
+        45
+      ],
+      "review_scope": "Sampled decoded RGB frames; complete saved action/pose/distance sequence; selected generation records. No full-run video exists.",
+      "evidence_level": "Outcomes and geometric behavior confirmed from saved logs; scene observations from sampled frames; internal failure causes remain hypotheses.",
+      "metrics": {
+        "distance_to_goal": 3.615243673324585,
+        "oracle_navigation_error": 3.0107228755950928,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "path_length_m": 6.500004,
+      "initial_distance_m": 7.66463,
+      "minimum_distance_m": 3.010723,
+      "first_minimum_distance_step": 37,
+      "goal_entry_steps": [],
+      "goal_exit_steps": [],
+      "near_stationary_forward_threshold_m": 0.025,
+      "forward_count": 26,
+      "near_stationary_forward_count": 0,
+      "final_height_delta_m": 0.0,
+      "max_height_delta_m": 0.0,
+      "selected_generation_records": [
+        {
+          "observation_step": 32,
+          "parsed_actions": [
+            1,
+            2,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 36,
+          "parsed_actions": [
+            1,
+            2,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 40,
+          "parsed_actions": [
+            1,
+            1,
+            2,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 44,
+          "parsed_actions": [
+            0
+          ],
+          "invalid_output": false
+        }
+      ],
+      "distance_curve_m": [
+        7.66463,
+        7.66463,
+        7.66463,
+        7.66463,
+        7.66463,
+        7.66463,
+        7.66463,
+        7.66463,
+        7.66463,
+        7.66463,
+        7.414794,
+        7.414794,
+        7.171487,
+        6.929159,
+        6.688042,
+        6.688042,
+        6.438076,
+        6.188116,
+        6.188116,
+        5.948912,
+        5.948912,
+        5.699233,
+        5.699233,
+        5.463149,
+        5.231126,
+        5.003957,
+        4.779969,
+        4.559596,
+        4.343583,
+        4.132882,
+        4.132882,
+        3.897936,
+        3.667051,
+        3.442015,
+        3.442015,
+        3.26871,
+        3.121564,
+        3.010723,
+        3.010723,
+        3.01268,
+        3.068227,
+        3.192964,
+        3.37791,
+        3.37791,
+        3.615244,
+        3.615244
+      ]
+    },
+    {
+      "episode_id": "1460",
+      "scene_id": "2azQ1b91cZZ",
+      "outcome": "success",
+      "title": {
+        "en": "Successful stairs control; stopping is still not exact",
+        "zh": "成功上楼的对照例，停止位置仍不精确"
+      },
+      "behavior_tags": [
+        "success_control",
+        "post_best_distance_drift"
+      ],
+      "bottleneck_step": 40,
+      "bottleneck_step_range": [
+        40,
+        56
+      ],
+      "observations": {
+        "en": [
+          "The video shows traversal of a curved staircase, and saved poses gain 3.036604 m in height. The robot first enters the 3 m success region at step 23.",
+          "The closest distance is 0.235073 m at step 40; further actions end at 2.260638 m at step 56. STOP remains inside the region, so the benchmark marks success, with SPL 0.671490.",
+          "No FORWARD action has displacement below 0.025 m."
+        ],
+        "zh": [
+          "视频显示机器人沿弯曲楼梯上行，已保存姿态高度增加3.036604米，第23步首次进入3米成功区。",
+          "第40步最近距离为0.235073米，继续行动至第56步时距离为2.260638米；STOP仍在成功区内，因此基准判成功，SPL为0.671490。",
+          "没有FORWARD动作的位移小于0.025米。"
+        ]
+      },
+      "hypotheses": {
+        "en": [
+          "The model can execute this staircase geometry, while endpoint precision leaves room for improvement even among successful episodes. This single success does not prove general stair competence."
+        ],
+        "zh": [
+          "模型能够通过这一楼梯几何环境，但即使成功案例也有改善终点精度的空间；单例成功不能证明普遍具备楼梯导航能力。"
+        ]
+      },
+      "unknowns": {
+        "en": [
+          "The success threshold permits a final position over 2 m from the goal; benchmark success alone does not establish exact compliance with the requested stopping step."
+        ],
+        "zh": [
+          "成功阈值允许最终位置离目标超过2米，因此基准成功本身不能证明准确停在指令要求的某一级台阶。"
+        ]
+      },
+      "proposed_test": {
+        "en": [
+          "Keep this case as a positive control for any recovery or stopping modification. Report final distance and path efficiency as well as SR, so a change that harms successful routes is visible."
+        ],
+        "zh": [
+          "把该例保留为脱困或停止策略改动的成功对照；除SR外报告最终距离和路径效率，以发现改动对原有成功路线的损害。"
+        ]
+      },
+      "video": "../demos/2026-09-16/03_episode_1460_2azQ1b91cZZ_success.mp4",
+      "video_sha256": "600e36912795d0e10360dd7903e7bbb7e8900fb201b2437d6fecc31c66b23ee0",
+      "video_source_run_id": "r2r_smoke20_20260916",
+      "full_run_id": "r2r_baseline_20260916_full",
+      "steps": 56,
+      "reviewed_frame_indices": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        32,
+        36,
+        40,
+        44,
+        48,
+        52,
+        56
+      ],
+      "review_scope": "Sampled decoded RGB frames; complete saved action/pose/distance sequence; selected generation records. No full-run video exists.",
+      "evidence_level": "Outcomes and geometric behavior confirmed from saved logs; scene observations from sampled frames; internal failure causes remain hypotheses.",
+      "metrics": {
+        "distance_to_goal": 2.2606375217437744,
+        "oracle_navigation_error": 0.23507310450077057,
+        "oracle_success": 1.0,
+        "spl": 0.6714902053970067,
+        "success": 1.0
+      },
+      "path_length_m": 8.000926,
+      "initial_distance_m": 5.372543,
+      "minimum_distance_m": 0.235073,
+      "first_minimum_distance_step": 40,
+      "goal_entry_steps": [
+        23
+      ],
+      "goal_exit_steps": [],
+      "near_stationary_forward_threshold_m": 0.025,
+      "forward_count": 29,
+      "near_stationary_forward_count": 0,
+      "final_height_delta_m": 3.036604,
+      "max_height_delta_m": 3.036604,
+      "selected_generation_records": [
+        {
+          "observation_step": 40,
+          "parsed_actions": [
+            1,
+            2,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 52,
+          "parsed_actions": [
+            2,
+            1,
+            1,
+            0
+          ],
+          "invalid_output": false
+        }
+      ],
+      "distance_curve_m": [
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.372543,
+        5.10959,
+        4.852149,
+        4.568485,
+        4.568485,
+        4.291732,
+        4.039652,
+        3.827374,
+        3.827374,
+        3.528148,
+        3.224932,
+        3.224932,
+        2.961388,
+        2.702597,
+        2.454511,
+        2.454511,
+        2.19311,
+        1.958361,
+        1.747434,
+        1.747434,
+        1.747434,
+        1.747434,
+        1.481785,
+        1.481785,
+        1.200648,
+        0.909175,
+        0.61649,
+        0.349049,
+        0.349049,
+        0.235073,
+        0.368511,
+        0.368511,
+        0.632917,
+        0.890429,
+        0.890429,
+        1.156998,
+        1.156998,
+        1.41023,
+        1.41023,
+        1.618486,
+        1.618486,
+        1.826861,
+        1.826861,
+        2.043778,
+        2.260638,
+        2.260638
+      ]
+    },
+    {
+      "episode_id": "211",
+      "scene_id": "EU6Fwq7SyZv",
+      "outcome": "stop_outside_success_region",
+      "title": {
+        "en": "A valid stopping window is crossed inside the last action block",
+        "zh": "最后一个动作块越过了有效停止窗口"
+      },
+      "behavior_tags": [
+        "entered_then_left",
+        "late_stop",
+        "action_chunk_overshoot_candidate"
+      ],
+      "bottleneck_step": 52,
+      "bottleneck_step_range": [
+        43,
+        55
+      ],
+      "observations": {
+        "en": [
+          "Steps 43 through 52 are inside the strict 3 m region. The closest point is 2.685623 m at step 48; step 53 leaves the region and STOP is executed at step 55, at 3.265757 m.",
+          "At observation step 52, with post hoc goal distance 2.888295 m, the saved generation is [FORWARD, FORWARD, STOP]. The two forward actions are executed before STOP.",
+          "The frames show continued forward travel toward the railing and wall area. All 43 FORWARD actions move at least 0.025 m, so this failure is not explained by local stagnation."
+        ],
+        "zh": [
+          "第43至52步处于严格3米成功区内；第48步最近为2.685623米，第53步离开成功区，第55步才执行STOP，此时距离3.265757米。",
+          "在观察第52步、事后目标距离为2.888295米时，已保存生成结果为[FORWARD, FORWARD, STOP]，先执行两次前进才STOP。",
+          "抽查画面显示继续向栏杆和墙面区域前进；43次FORWARD的位移均不少于0.025米，因此局部停滞不能解释该次失败。"
+        ]
+      },
+      "hypotheses": {
+        "en": [
+          "Endpoint recognition and action-block execution interact here: a stop verifier before each queued action or a shorter action horizon may prevent crossing the window. The baseline already had several in-region generation opportunities, so action-block length is not established as the sole cause."
+        ],
+        "zh": [
+          "这里可能存在终点识别与动作块执行的共同问题：逐动作停止核验或缩短动作块可能防止越过窗口。此前在成功区内已有多次生成机会，因此不能认定动作块长度是唯一原因。"
+        ]
+      },
+      "unknowns": {
+        "en": [
+          "The true distance is available only for offline diagnosis. It cannot be used as an online stopping rule in a fair vision-and-language navigation comparison."
+        ],
+        "zh": [
+          "真实目标距离只用于离线诊断；公平的视觉语言导航比较不能将它直接用作在线停止规则。"
+        ]
+      },
+      "proposed_test": {
+        "en": [
+          "Ablate baseline action blocks versus one-action execution and a learned visual stop verifier, keeping model weights, seeds and task protocol fixed. Measure conversion of entered-then-left failures and false early stops on originally successful episodes."
+        ],
+        "zh": [
+          "在固定权重、种子和任务协议下，对比原动作块、每次只执行一个动作、以及学习型视觉停止核验器；统计“进入后离开”失败的挽回率及原成功案例被过早STOP破坏的比例。"
+        ]
+      },
+      "video": "../demos/2026-09-16/04_episode_211_EU6Fwq7SyZv_stop_outside_success_region.mp4",
+      "video_sha256": "a156d21ec2a1576294636f92caf02ea6298c9840bd2ea484dea6182bd8358329",
+      "video_source_run_id": "r2r_smoke20_20260916",
+      "full_run_id": "r2r_baseline_20260916_full",
+      "steps": 55,
+      "reviewed_frame_indices": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        32,
+        36,
+        40,
+        43,
+        44,
+        48,
+        52,
+        53,
+        54,
+        55
+      ],
+      "review_scope": "Sampled decoded RGB frames; complete saved action/pose/distance sequence; selected generation records. No full-run video exists.",
+      "evidence_level": "Outcomes and geometric behavior confirmed from saved logs; scene observations from sampled frames; internal failure causes remain hypotheses.",
+      "metrics": {
+        "distance_to_goal": 3.265756607055664,
+        "oracle_navigation_error": 2.6856229305267334,
+        "oracle_success": 1.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "path_length_m": 10.829274,
+      "initial_distance_m": 9.90179,
+      "minimum_distance_m": 2.685623,
+      "first_minimum_distance_step": 48,
+      "goal_entry_steps": [
+        43
+      ],
+      "goal_exit_steps": [
+        53
+      ],
+      "near_stationary_forward_threshold_m": 0.025,
+      "forward_count": 43,
+      "near_stationary_forward_count": 0,
+      "final_height_delta_m": -0.03018,
+      "max_height_delta_m": 0.124963,
+      "selected_generation_records": [
+        {
+          "observation_step": 40,
+          "parsed_actions": [
+            1,
+            2,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 44,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 48,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 52,
+          "parsed_actions": [
+            1,
+            1,
+            0
+          ],
+          "invalid_output": false
+        }
+      ],
+      "distance_curve_m": [
+        9.90179,
+        9.90179,
+        9.90179,
+        9.90179,
+        9.90179,
+        9.90179,
+        9.66692,
+        9.375016,
+        9.138971,
+        8.906437,
+        8.676255,
+        8.448734,
+        8.448734,
+        8.202807,
+        7.957312,
+        7.712317,
+        7.467914,
+        7.22421,
+        6.98134,
+        6.98134,
+        6.764026,
+        6.549323,
+        6.549323,
+        6.309583,
+        6.070604,
+        5.832743,
+        5.595943,
+        5.360342,
+        5.126105,
+        4.893428,
+        4.662545,
+        4.662545,
+        4.468571,
+        4.280411,
+        4.098867,
+        3.924857,
+        3.759428,
+        3.60376,
+        3.60376,
+        3.410311,
+        3.224648,
+        3.04996,
+        3.04996,
+        2.948938,
+        2.87499,
+        2.822783,
+        2.740424,
+        2.694332,
+        2.685623,
+        2.702515,
+        2.742189,
+        2.80418,
+        2.888295,
+        3.020714,
+        3.265757,
+        3.265757
+      ]
+    },
+    {
+      "episode_id": "730",
+      "scene_id": "8194nk5LbLH",
+      "outcome": "stop_outside_success_region",
+      "title": {
+        "en": "Early staircase branch leads to an unrelated room",
+        "zh": "早期选择楼梯分支并到达不符任务的房间"
+      },
+      "behavior_tags": [
+        "early_divergence",
+        "instruction_route_mismatch",
+        "height_transition"
+      ],
+      "bottleneck_step": 4,
+      "bottleneck_step_range": [
+        4,
+        32
+      ],
+      "observations": {
+        "en": [
+          "The task seeks a kitchen destination past a sitting area. Sampled frames show a staircase ascent followed by a room containing gym equipment; final pose height is 2.832726 m above the start.",
+          "The first generated block rotates right, followed at observation step 4 by four FORWARD actions toward the stairs. Goal distance is never lower than the initial 10.879157 m and ends at 22.086956 m.",
+          "All 45 FORWARD actions move at least 0.025 m. The route diverges despite successful physical movement."
+        ],
+        "zh": [
+          "任务目标是经过休息区到达厨房；抽查画面显示上楼后进入含健身器材的房间，最终姿态高度比起点高2.832726米。",
+          "首个生成块向右转，观察第4步随后生成四次FORWARD朝楼梯前进。目标距离从未低于起点的10.879157米，最终为22.086956米。",
+          "45次FORWARD的位移均不少于0.025米；物理移动有效，但任务路线持续偏离。"
+        ]
+      },
+      "hypotheses": {
+        "en": [
+          "Early branch selection and instruction-to-room grounding are candidates. A staircase is traversable but is not sufficient evidence that it advances the kitchen subgoal."
+        ],
+        "zh": [
+          "早期分支选择与指令到房间语义的对应是候选问题；楼梯可通行不等于能够推进厨房子目标。"
+        ]
+      },
+      "unknowns": {
+        "en": [
+          "The exact correct branch has not been visually replayed from the reference route. Stair ascent is observed, but a general wrong-floor detector and the role of scan holes remain unvalidated."
+        ],
+        "zh": [
+          "尚未对参考路线的正确分支做视觉回放；已确认发生上楼，但通用错楼层判别器及扫描空洞的影响仍未验证。"
+        ]
+      },
+      "proposed_test": {
+        "en": [
+          "At the first branch, compare active visual inspection plus subgoal consistency checking with the baseline. Use instruction and images, not goal coordinates; evaluate all early-divergence cases on an independent split."
+        ],
+        "zh": [
+          "在首个分支处对比主动视觉观察及子目标一致性核验与原策略；使用指令和图像，不使用目标坐标，并在独立划分的早期偏离案例上评估。"
+        ]
+      },
+      "video": "../demos/2026-09-16/05_episode_730_8194nk5LbLH_stop_outside_success_region.mp4",
+      "video_sha256": "f82d14691f71fd1f7b36ee3da41a351b620b32bb4e230a0d845142628b3475a7",
+      "video_source_run_id": "r2r_smoke20_20260916",
+      "full_run_id": "r2r_baseline_20260916_full",
+      "steps": 66,
+      "reviewed_frame_indices": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        32,
+        33,
+        36,
+        40,
+        44,
+        48,
+        52,
+        56,
+        60,
+        64,
+        66
+      ],
+      "review_scope": "Sampled decoded RGB frames; complete saved action/pose/distance sequence; selected generation records. No full-run video exists.",
+      "evidence_level": "Outcomes and geometric behavior confirmed from saved logs; scene observations from sampled frames; internal failure causes remain hypotheses.",
+      "metrics": {
+        "distance_to_goal": 22.086956024169922,
+        "oracle_navigation_error": 10.879157066345215,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "path_length_m": 12.175762,
+      "initial_distance_m": 10.879157,
+      "minimum_distance_m": 10.879157,
+      "first_minimum_distance_step": 0,
+      "goal_entry_steps": [],
+      "goal_exit_steps": [],
+      "near_stationary_forward_threshold_m": 0.025,
+      "forward_count": 45,
+      "near_stationary_forward_count": 0,
+      "final_height_delta_m": 2.832726,
+      "max_height_delta_m": 2.973257,
+      "selected_generation_records": [
+        {
+          "observation_step": 0,
+          "parsed_actions": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 4,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 32,
+          "parsed_actions": [
+            1,
+            1,
+            3,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 64,
+          "parsed_actions": [
+            1,
+            0
+          ],
+          "invalid_output": false
+        }
+      ],
+      "distance_curve_m": [
+        10.879157,
+        10.879157,
+        10.879157,
+        10.879157,
+        10.879157,
+        11.126811,
+        11.374726,
+        11.624267,
+        11.877141,
+        12.133583,
+        12.39293,
+        12.39293,
+        12.638619,
+        13.033854,
+        13.272462,
+        13.272462,
+        13.272462,
+        13.506479,
+        13.760283,
+        13.760283,
+        14.004991,
+        14.259203,
+        14.259203,
+        14.565164,
+        14.892982,
+        15.222838,
+        15.553249,
+        15.553249,
+        15.831552,
+        16.060984,
+        16.290783,
+        16.514303,
+        16.514303,
+        16.743988,
+        17.090219,
+        17.090219,
+        17.414219,
+        17.639355,
+        17.857819,
+        18.086658,
+        18.086658,
+        18.086658,
+        18.086658,
+        18.086658,
+        18.190575,
+        18.351938,
+        18.351938,
+        18.556404,
+        18.729563,
+        18.9356,
+        19.157072,
+        19.386335,
+        19.386335,
+        19.6348,
+        19.6348,
+        19.882027,
+        20.12981,
+        20.378002,
+        20.626495,
+        20.875221,
+        21.12413,
+        21.373188,
+        21.373188,
+        21.609299,
+        21.847023,
+        22.086956,
+        22.086956
+      ]
+    },
+    {
+      "episode_id": "1121",
+      "scene_id": "TbHJrupSAjP",
+      "outcome": "stop_outside_success_region",
+      "title": {
+        "en": "The required stair subtask is never executed",
+        "zh": "指令要求的上楼子任务始终未执行"
+      },
+      "behavior_tags": [
+        "instruction_route_mismatch",
+        "missed_stair_subtask"
+      ],
+      "bottleneck_step": 8,
+      "bottleneck_step_range": [
+        8,
+        24
+      ],
+      "observations": {
+        "en": [
+          "The instruction requires a multi-part stair ascent before the final bedroom doorway. Frames 8–16 visibly contain the upward staircase; later frames instead follow a corridor beside a descending stair opening.",
+          "The saved trajectory never rises above its initial height and ends 0.110164 m lower. This directly supports non-execution of the instructed ascent; it does not rely on the cropped top-down map.",
+          "The best goal distance is 8.418573 m at step 20; the final distance is 16.370054 m at STOP step 65. All 42 FORWARD actions have at least 0.025 m displacement."
+        ],
+        "zh": [
+          "指令要求完成多段上楼后再到卧室门口；第8至16帧可见上行楼梯，但后续画面沿下行楼梯开口旁的走廊前进。",
+          "已保存轨迹从未高于初始高度，最终还低0.110164米；这直接支持“未执行要求的上楼”，无需依赖被裁切的俯视地图。",
+          "第20步最近目标距离为8.418573米，最终第65步STOP时为16.370054米。42次FORWARD位移均不少于0.025米。"
+        ]
+      },
+      "hypotheses": {
+        "en": [
+          "The policy may lose or prematurely mark completion of the stair subtask when choosing between the staircase and corridor. Explicit subtask state or consistency checks may help."
+        ],
+        "zh": [
+          "策略在楼梯与走廊选择时可能丢失上楼子任务，或提前判其完成；显式子任务状态或一致性核验可能有帮助。"
+        ]
+      },
+      "unknowns": {
+        "en": [
+          "This evidence does not distinguish language parsing, visual stair recognition, local heading estimation, or history-state failure. It is not proof that StreamVLN is unable to climb stairs generally."
+        ],
+        "zh": [
+          "证据无法区分语言解析、视觉楼梯识别、局部朝向估计还是历史状态管理问题，也不能证明StreamVLN普遍无法上楼。"
+        ]
+      },
+      "proposed_test": {
+        "en": [
+          "Evaluate a route-progress state that keeps the ascent subtask active until supported by visual or deployable motion evidence. Pair this case with successful stairs case 1460 and a larger stair-task set; never provide reference goal height online."
+        ],
+        "zh": [
+          "评估一种路线进度状态：在视觉或可部署运动证据支持之前持续保留“上楼未完成”。与成功上楼例1460及更大楼梯任务集合配对比较，在线不提供参考目标高度。"
+        ]
+      },
+      "video": "../demos/2026-09-16/06_episode_1121_TbHJrupSAjP_stop_outside_success_region.mp4",
+      "video_sha256": "c5bba2abc1deb63acf6ffac292bc11143e3f96581827c80859fbf2fccc456cff",
+      "video_source_run_id": "r2r_smoke20_20260916",
+      "full_run_id": "r2r_baseline_20260916_full",
+      "steps": 65,
+      "reviewed_frame_indices": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        32,
+        33,
+        36,
+        40,
+        44,
+        48,
+        52,
+        56,
+        60,
+        64,
+        65
+      ],
+      "review_scope": "Sampled decoded RGB frames; complete saved action/pose/distance sequence; selected generation records. No full-run video exists.",
+      "evidence_level": "Outcomes and geometric behavior confirmed from saved logs; scene observations from sampled frames; internal failure causes remain hypotheses.",
+      "metrics": {
+        "distance_to_goal": 16.370054244995117,
+        "oracle_navigation_error": 8.418573379516602,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "path_length_m": 10.456088,
+      "initial_distance_m": 9.51741,
+      "minimum_distance_m": 8.418573,
+      "first_minimum_distance_step": 20,
+      "goal_entry_steps": [],
+      "goal_exit_steps": [],
+      "near_stationary_forward_threshold_m": 0.025,
+      "forward_count": 42,
+      "near_stationary_forward_count": 0,
+      "final_height_delta_m": -0.110164,
+      "max_height_delta_m": 0.0,
+      "selected_generation_records": [
+        {
+          "observation_step": 0,
+          "parsed_actions": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 8,
+          "parsed_actions": [
+            3,
+            3,
+            3,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 16,
+          "parsed_actions": [
+            1,
+            1,
+            2,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 20,
+          "parsed_actions": [
+            1,
+            1,
+            2,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 64,
+          "parsed_actions": [
+            0
+          ],
+          "invalid_output": false
+        }
+      ],
+      "distance_curve_m": [
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.51741,
+        9.309059,
+        9.002192,
+        8.869624,
+        8.750319,
+        8.64572,
+        8.557269,
+        8.486335,
+        8.486335,
+        8.418573,
+        8.507007,
+        8.703009,
+        8.703009,
+        8.918273,
+        9.155777,
+        9.399508,
+        9.645761,
+        9.893276,
+        10.141509,
+        10.390187,
+        10.639163,
+        10.639163,
+        10.885671,
+        11.132816,
+        11.132816,
+        11.364154,
+        11.598317,
+        11.834725,
+        12.072943,
+        12.312674,
+        12.554188,
+        12.554188,
+        12.775133,
+        13.000807,
+        13.230261,
+        13.463399,
+        13.701263,
+        13.942265,
+        14.185337,
+        14.429848,
+        14.429848,
+        14.679398,
+        14.929026,
+        15.178713,
+        15.428446,
+        15.428446,
+        15.667602,
+        15.667602,
+        15.850455,
+        15.850455,
+        16.121681,
+        16.121681,
+        16.121681,
+        16.370054,
+        16.370054
+      ]
+    },
+    {
+      "episode_id": "47",
+      "scene_id": "X7HyMhZNoso",
+      "outcome": "stop_outside_success_region",
+      "title": {
+        "en": "A mirror is reached, but the annotated destination is not",
+        "zh": "确实到达镜子前，却未到标注目标"
+      },
+      "behavior_tags": [
+        "semantic_endpoint_ambiguity_candidate",
+        "route_order_mismatch_candidate"
+      ],
+      "bottleneck_step": 78,
+      "bottleneck_step_range": [
+        50,
+        114
+      ],
+      "observations": {
+        "en": [
+          "The task includes an ordered bedroom/closet/bathroom route ending at a mirror. The sampled video shows a bedroom, a later hallway, and a bathroom mirror at the terminal view.",
+          "Despite the visible mirror, goal distance never reaches 3 m: the best is 6.498658 m at step 78 and the final distance is 12.255424 m at STOP step 114.",
+          "The route is 18.675157 m long. All 74 FORWARD actions move at least 0.025 m, and the saved height gain is about 0.6113 m."
+        ],
+        "zh": [
+          "任务要求按顺序经过卧室、衣橱、浴室并停在镜子前；抽查视频显示卧室、之后的走廊，以及结束时浴室中的镜子。",
+          "尽管画面中出现镜子，目标距离从未进入3米：第78步最近为6.498658米，第114步STOP时为12.255424米。",
+          "路径长18.675157米；74次FORWARD位移均不少于0.025米，保存的高度增加约0.6113米。"
+        ]
+      },
+      "hypotheses": {
+        "en": [
+          "Matching the destination object category may be insufficient when multiple similar rooms exist. Ordered route memory and room identity may be more useful than mirror detection alone."
+        ],
+        "zh": [
+          "存在多个相似房间时，仅匹配终点物体类别可能不足；有序路线记忆和房间身份区分可能比单独检测镜子更重要。"
+        ]
+      },
+      "unknowns": {
+        "en": [
+          "The exact incorrect doorway and whether the instructed closet was skipped have not been established by a reference-route visual replay. The step-78 minimum marks later geometric divergence, not a proven first semantic mistake."
+        ],
+        "zh": [
+          "尚未通过参考路线视觉回放确认具体错误门口或是否跳过衣橱；第78步最近点仅标记后续几何偏离，不等于已证明语义错误始于该步。"
+        ]
+      },
+      "proposed_test": {
+        "en": [
+          "Annotate doorway transitions and required subgoal order for this case and matched successful routes, then test a subgoal-completion verifier. Evaluate similar endpoint objects in different rooms to detect false semantic completion."
+        ],
+        "zh": [
+          "为该例及匹配成功路线标注门口转换和必要子目标顺序，再测试子目标完成核验器；重点评估不同房间出现相似终点物体时的错误完成判断。"
+        ]
+      },
+      "video": "../demos/2026-09-16/07_episode_47_X7HyMhZNoso_stop_outside_success_region.mp4",
+      "video_sha256": "6230c4213ecf254b56939dfbc369ff28275b298a6a1eb0de6628b7aacd3aa7e1",
+      "video_source_run_id": "r2r_smoke20_20260916",
+      "full_run_id": "r2r_baseline_20260916_full",
+      "steps": 114,
+      "reviewed_frame_indices": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56,
+        57,
+        64,
+        72,
+        78,
+        80,
+        88,
+        96,
+        104,
+        112,
+        114
+      ],
+      "review_scope": "Sampled decoded RGB frames; complete saved action/pose/distance sequence; selected generation records. No full-run video exists.",
+      "evidence_level": "Outcomes and geometric behavior confirmed from saved logs; scene observations from sampled frames; internal failure causes remain hypotheses.",
+      "metrics": {
+        "distance_to_goal": 12.255424499511719,
+        "oracle_navigation_error": 6.498658180236816,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "path_length_m": 18.675157,
+      "initial_distance_m": 10.052759,
+      "minimum_distance_m": 6.498658,
+      "first_minimum_distance_step": 78,
+      "goal_entry_steps": [],
+      "goal_exit_steps": [],
+      "near_stationary_forward_threshold_m": 0.025,
+      "forward_count": 74,
+      "near_stationary_forward_count": 0,
+      "final_height_delta_m": 0.611303,
+      "max_height_delta_m": 0.611303,
+      "selected_generation_records": [
+        {
+          "observation_step": 48,
+          "parsed_actions": [
+            1,
+            3,
+            3,
+            3
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 52,
+          "parsed_actions": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 76,
+          "parsed_actions": [
+            1,
+            1,
+            3,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 80,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 112,
+          "parsed_actions": [
+            1,
+            0
+          ],
+          "invalid_output": false
+        }
+      ],
+      "distance_curve_m": [
+        10.052759,
+        10.052759,
+        10.052759,
+        10.052759,
+        10.052759,
+        10.052759,
+        9.801952,
+        9.801952,
+        9.53736,
+        9.53736,
+        9.275425,
+        9.022991,
+        8.773256,
+        8.523605,
+        8.274085,
+        8.02479,
+        7.775921,
+        7.528036,
+        7.283352,
+        7.283352,
+        7.033423,
+        6.837634,
+        6.846993,
+        6.846993,
+        6.820033,
+        6.817523,
+        6.839537,
+        6.839537,
+        6.820531,
+        6.826039,
+        6.855904,
+        6.855904,
+        6.972235,
+        7.119671,
+        7.291736,
+        7.481596,
+        7.481596,
+        7.481596,
+        7.588938,
+        7.720739,
+        7.720739,
+        7.817945,
+        7.817945,
+        7.899434,
+        8.117071,
+        8.359016,
+        8.605471,
+        8.605471,
+        8.839629,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        9.07946,
+        8.82946,
+        8.579462,
+        8.329466,
+        8.079475,
+        7.829527,
+        7.829527,
+        7.625935,
+        7.625935,
+        7.468959,
+        7.468959,
+        7.282355,
+        7.114443,
+        6.972226,
+        6.972226,
+        6.807289,
+        6.676346,
+        6.575645,
+        6.498658,
+        6.498658,
+        6.513166,
+        6.555205,
+        6.623294,
+        6.71525,
+        6.832317,
+        7.060107,
+        7.060107,
+        7.309998,
+        7.559954,
+        7.809931,
+        8.059916,
+        8.309906,
+        8.559899,
+        8.809895,
+        9.05989,
+        9.309887,
+        9.559883,
+        9.559883,
+        9.802318,
+        10.045876,
+        10.045876,
+        10.29566,
+        10.29566,
+        10.535091,
+        10.535091,
+        10.775833,
+        11.024911,
+        11.274567,
+        11.274567,
+        11.51573,
+        11.760282,
+        12.006597,
+        12.006597,
+        12.255424,
+        12.255424
+      ]
+    },
+    {
+      "episode_id": "1590",
+      "scene_id": "Z6MFQCViBuw",
+      "outcome": "stop_outside_success_region",
+      "title": {
+        "en": "The first forward choice starts sustained movement away",
+        "zh": "第一次前进选择即开始持续远离目标"
+      },
+      "behavior_tags": [
+        "early_divergence",
+        "initial_orientation_candidate"
+      ],
+      "bottleneck_step": 1,
+      "bottleneck_step_range": [
+        1,
+        23
+      ],
+      "observations": {
+        "en": [
+          "The task requires orienting toward a curtained-bed destination before walking to its doorway. The video instead starts straight along the visible red carpet through a decorated room.",
+          "The first 23 actions are FORWARD. Goal distance increases on every forward action, from 9.685689 m at the start to 17.927187 m at final STOP; the minimum is at the start.",
+          "All 33 FORWARD actions move at least 0.025 m and height remains constant. This is movement in an unproductive route direction, not immobility."
+        ],
+        "zh": [
+          "任务要求先朝向有帘床的目标，再走到其门口；视频却从开始就沿眼前红地毯穿过装饰房间直行。",
+          "前23个动作均为FORWARD；每一次前进都增加目标距离，从起点9.685689米增至最终STOP时17.927187米，最近点就是起点。",
+          "33次FORWARD的位移都不少于0.025米，高度保持不变；这是沿不推进目标的路线移动，并非无法移动。"
+        ]
+      },
+      "hypotheses": {
+        "en": [
+          "The initial orientation or target-landmark confirmation may be skipped in favor of a visually prominent corridor/carpet cue. The model internal attention is not observed."
+        ],
+        "zh": [
+          "初始朝向或目标地标核验可能被跳过，转而跟随显眼的走廊/地毯线索；模型内部注意力未被观察。"
+        ]
+      },
+      "unknowns": {
+        "en": [
+          "Increasing distance does not by itself prove an invalid detour; here it becomes a confirmed task failure only with the distant STOP. The correct initial heading needs reference-route or interactive validation."
+        ],
+        "zh": [
+          "距离增加本身不能证明绕行无效；结合远距离STOP才能确定本次任务失败。正确初始朝向仍需参考路线或交互式验证。"
+        ]
+      },
+      "proposed_test": {
+        "en": [
+          "Compare a brief initial visual scan and explicit landmark confirmation against immediate forward action. Keep the action budget and online inputs comparable, and measure both early-divergence failures and delays on easy successes."
+        ],
+        "zh": [
+          "对比短暂初始视觉扫描及显式地标确认与立即前进；保持动作预算和在线输入可比，同时统计早期偏离失败及对简单成功任务造成的延迟。"
+        ]
+      },
+      "video": "../demos/2026-09-16/08_episode_1590_Z6MFQCViBuw_stop_outside_success_region.mp4",
+      "video_sha256": "a0ae4d88d75c92f6fccb10dcc6f1757691b2ca00d63a2360ae70338596ed9680",
+      "video_source_run_id": "r2r_smoke20_20260916",
+      "full_run_id": "r2r_baseline_20260916_full",
+      "steps": 36,
+      "reviewed_frame_indices": [
+        0,
+        1,
+        4,
+        8,
+        12,
+        16,
+        18,
+        20,
+        24,
+        28,
+        32,
+        36
+      ],
+      "review_scope": "Sampled decoded RGB frames; complete saved action/pose/distance sequence; selected generation records. No full-run video exists.",
+      "evidence_level": "Outcomes and geometric behavior confirmed from saved logs; scene observations from sampled frames; internal failure causes remain hypotheses.",
+      "metrics": {
+        "distance_to_goal": 17.927186965942383,
+        "oracle_navigation_error": 9.685688972473145,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "path_length_m": 8.25,
+      "initial_distance_m": 9.685689,
+      "minimum_distance_m": 9.685689,
+      "first_minimum_distance_step": 0,
+      "goal_entry_steps": [],
+      "goal_exit_steps": [],
+      "near_stationary_forward_threshold_m": 0.025,
+      "forward_count": 33,
+      "near_stationary_forward_count": 0,
+      "final_height_delta_m": 0.0,
+      "max_height_delta_m": 0.0,
+      "selected_generation_records": [
+        {
+          "observation_step": 0,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 20,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            2
+          ],
+          "invalid_output": false
+        },
+        {
+          "observation_step": 32,
+          "parsed_actions": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "invalid_output": false
+        }
+      ],
+      "distance_curve_m": [
+        9.685689,
+        9.935688,
+        10.185687,
+        10.435687,
+        10.685686,
+        10.935685,
+        11.185685,
+        11.435685,
+        11.685684,
+        11.935683,
+        12.185683,
+        12.435683,
+        12.685682,
+        12.935681,
+        13.185681,
+        13.43568,
+        13.68568,
+        13.93568,
+        14.185679,
+        14.435679,
+        14.685679,
+        14.935679,
+        15.185678,
+        15.435678,
+        15.435678,
+        15.677194,
+        15.677194,
+        15.927194,
+        16.177193,
+        16.427193,
+        16.677191,
+        16.927189,
+        17.177189,
+        17.427189,
+        17.677187,
+        17.927187,
+        17.927187
+      ]
+    }
+  ]
+}
