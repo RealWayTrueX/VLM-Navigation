@@ -64,3 +64,13 @@
 **/*.tar*
 **/pip-freeze.txt
 **/conda-explicit.txt
+
+# Reviewed research demos only; the publication check pins size and SHA-256.
+!/doc/demos/2026-09-16/01_episode_433_QUCTc6BB5sX_step_limit.mp4
+!/doc/demos/2026-09-16/02_episode_495_2azQ1b91cZZ_stop_outside_success_region.mp4
+!/doc/demos/2026-09-16/03_episode_1460_2azQ1b91cZZ_success.mp4
+!/doc/demos/2026-09-16/04_episode_211_EU6Fwq7SyZv_stop_outside_success_region.mp4
+!/doc/demos/2026-09-16/05_episode_730_8194nk5LbLH_stop_outside_success_region.mp4
+!/doc/demos/2026-09-16/06_episode_1121_TbHJrupSAjP_stop_outside_success_region.mp4
+!/doc/demos/2026-09-16/07_episode_47_X7HyMhZNoso_stop_outside_success_region.mp4
+!/doc/demos/2026-09-16/08_episode_1590_Z6MFQCViBuw_stop_outside_success_region.mp4

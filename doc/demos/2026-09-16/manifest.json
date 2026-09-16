@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "dataset": "R2R_VLNCE_v1-3",
+  "split": "val_unseen",
+  "source_run_id": "r2r_smoke20_20260916",
+  "config_fingerprint": "be182beca43e94747705d9c460a63418d094822c15397d06d0d072d1befaa7e7",
+  "source_run_episodes": 20,
+  "source_run_success_rate": 0.35,
+  "source_run_spl": 0.28056877819660325,
+  "is_full_val_unseen": false,
+  "full_baseline_report": "../../experiments/2026-09-16_r2r_baseline.md",
+  "selection": "Existing videos stratified by observed outcomes/failure indicators then scene diversity; not a random sample; no rerun",
+  "selection_sha256": "66ff462c48992cc52657884d54b7885a3c4b5aea621d34d4c201a81d5a275e35",
+  "selected_videos": 8,
+  "policy_rerun_for_demo": false,
+  "video_frames_modified": false,
+  "publication_copy": "Byte-for-byte copy of the audited original MP4; SHA-256 checked on publication preparation.",
+  "matterport_terms_url": "https://kaldir.vc.in.tum.de/matterport/MP_TOS.pdf",
+  "use_scope": "Non-commercial academic research visualization; Matterport-derived imagery remains subject to the Matterport3D Terms of Use.",
+  "validation": {
+    "source_full_decode_passed": true,
+    "source_metrics_cpu_recomputation": "All five metrics for all 20 source episodes matched exactly.",
+    "source_reviewed_frames_per_clip": "first, middle, last",
+    "audit_report_sha256": "5142a2cad6b673876f5e60044c01bb22fbc21753c06ea72b6fb5a82db058e41d",
+    "visual_review_report_sha256": "1742648a5287b5e2969698739146e7d7eb474a2a542672fd8ae919063cbe3f20",
+    "publication_format_and_stream_tags": "All eight files contain standard isom, FFmpeg, and libx264 metadata only.",
+    "publication_first_frame_review": "All eight first frames inspected; content is rendered scene, task instruction, map and navigation overlay."
+  },
+  "clips": [
+    {
+      "file": "01_episode_433_QUCTc6BB5sX_step_limit.mp4",
+      "sha256": "9030f5ad787c2a8d3fd04f458d130f1c306637d42968dc15a9c0d0e1c5aad532",
+      "size_bytes": 11121120,
+      "episode_id": "433",
+      "scene_id": "QUCTc6BB5sX",
+      "outcome": "step_limit",
+      "seed": 3163225594,
+      "steps": 500,
+      "frames": 501,
+      "termination_reason": "max_episode_steps",
+      "metrics": {
+        "distance_to_goal": 16.592594146728516,
+        "oracle_navigation_error": 15.725848197937012,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "actions_sha256": "774bb78126a83d7eb657388742dfda4970b20187e02d843d1ed967bc0af3d3c7",
+      "reviewed_frame_indices": [
+        0,
+        250,
+        500
+      ],
+      "video_stream": {
+        "codec_name": "h264",
+        "width": 1376,
+        "height": 480,
+        "frame_rate": "6/1",
+        "duration_seconds": 83.5
+      }
+    },
+    {
+      "file": "02_episode_495_2azQ1b91cZZ_stop_outside_success_region.mp4",
+      "sha256": "b11ba5bd34d5981532250beb2c3ad3d56500e9bec493f9c0fb5a87f8f647ac91",
+      "size_bytes": 5618557,
+      "episode_id": "495",
+      "scene_id": "2azQ1b91cZZ",
+      "outcome": "stop_outside_success_region",
+      "seed": 668629270,
+      "steps": 45,
+      "frames": 46,
+      "termination_reason": "stop",
+      "metrics": {
+        "distance_to_goal": 3.615243673324585,
+        "oracle_navigation_error": 3.0107228755950928,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "actions_sha256": "53500c62e32b5c805d51779ad684be700d331ee179f416018a94561a75760067",
+      "reviewed_frame_indices": [
+        0,
+        23,
+        45
+      ],
+      "video_stream": {
+        "codec_name": "h264",
+        "width": 1456,
+        "height": 480,
+        "frame_rate": "6/1",
+        "duration_seconds": 7.666667
+      }
+    },
+    {
+      "file": "03_episode_1460_2azQ1b91cZZ_success.mp4",
+      "sha256": "600e36912795d0e10360dd7903e7bbb7e8900fb201b2437d6fecc31c66b23ee0",
+      "size_bytes": 5654940,
+      "episode_id": "1460",
+      "scene_id": "2azQ1b91cZZ",
+      "outcome": "success",
+      "seed": 1566531895,
+      "steps": 56,
+      "frames": 57,
+      "termination_reason": "stop",
+      "metrics": {
+        "distance_to_goal": 2.2606375217437744,
+        "oracle_navigation_error": 0.23507310450077057,
+        "oracle_success": 1.0,
+        "spl": 0.6714902053970067,
+        "success": 1.0
+      },
+      "actions_sha256": "e9147684c11cf1a7a53a967649059bd42f441e34aba5287eed81b5187c5b5595",
+      "reviewed_frame_indices": [
+        0,
+        28,
+        56
+      ],
+      "video_stream": {
+        "codec_name": "h264",
+        "width": 1456,
+        "height": 480,
+        "frame_rate": "6/1",
+        "duration_seconds": 9.5
+      }
+    },
+    {
+      "file": "04_episode_211_EU6Fwq7SyZv_stop_outside_success_region.mp4",
+      "sha256": "a156d21ec2a1576294636f92caf02ea6298c9840bd2ea484dea6182bd8358329",
+      "size_bytes": 9455984,
+      "episode_id": "211",
+      "scene_id": "EU6Fwq7SyZv",
+      "outcome": "stop_outside_success_region",
+      "seed": 924221059,
+      "steps": 55,
+      "frames": 56,
+      "termination_reason": "stop",
+      "metrics": {
+        "distance_to_goal": 3.265756607055664,
+        "oracle_navigation_error": 2.6856229305267334,
+        "oracle_success": 1.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "actions_sha256": "b888a7029b3b8f7b2a7d463332905139362ac9d9a868570118529b5afec4e413",
+      "reviewed_frame_indices": [
+        0,
+        28,
+        55
+      ],
+      "video_stream": {
+        "codec_name": "h264",
+        "width": 1248,
+        "height": 480,
+        "frame_rate": "6/1",
+        "duration_seconds": 9.333333
+      }
+    },
+    {
+      "file": "05_episode_730_8194nk5LbLH_stop_outside_success_region.mp4",
+      "sha256": "f82d14691f71fd1f7b36ee3da41a351b620b32bb4e230a0d845142628b3475a7",
+      "size_bytes": 8567170,
+      "episode_id": "730",
+      "scene_id": "8194nk5LbLH",
+      "outcome": "stop_outside_success_region",
+      "seed": 3333774423,
+      "steps": 66,
+      "frames": 67,
+      "termination_reason": "stop",
+      "metrics": {
+        "distance_to_goal": 22.086956024169922,
+        "oracle_navigation_error": 10.879157066345215,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "actions_sha256": "7668f276a48115ede570f114cf0473deb4ca217bd460970968983aa7f3f300b2",
+      "reviewed_frame_indices": [
+        0,
+        33,
+        66
+      ],
+      "video_stream": {
+        "codec_name": "h264",
+        "width": 1360,
+        "height": 480,
+        "frame_rate": "6/1",
+        "duration_seconds": 11.166667
+      }
+    },
+    {
+      "file": "06_episode_1121_TbHJrupSAjP_stop_outside_success_region.mp4",
+      "sha256": "c5bba2abc1deb63acf6ffac292bc11143e3f96581827c80859fbf2fccc456cff",
+      "size_bytes": 6493120,
+      "episode_id": "1121",
+      "scene_id": "TbHJrupSAjP",
+      "outcome": "stop_outside_success_region",
+      "seed": 4227434401,
+      "steps": 65,
+      "frames": 66,
+      "termination_reason": "stop",
+      "metrics": {
+        "distance_to_goal": 16.370054244995117,
+        "oracle_navigation_error": 8.418573379516602,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "actions_sha256": "f802a801c36431618d08c61a58ffd2bb41537669c52dd94644e0b09f56821fa1",
+      "reviewed_frame_indices": [
+        0,
+        33,
+        65
+      ],
+      "video_stream": {
+        "codec_name": "h264",
+        "width": 1136,
+        "height": 480,
+        "frame_rate": "6/1",
+        "duration_seconds": 11.0
+      }
+    },
+    {
+      "file": "07_episode_47_X7HyMhZNoso_stop_outside_success_region.mp4",
+      "sha256": "6230c4213ecf254b56939dfbc369ff28275b298a6a1eb0de6628b7aacd3aa7e1",
+      "size_bytes": 9200669,
+      "episode_id": "47",
+      "scene_id": "X7HyMhZNoso",
+      "outcome": "stop_outside_success_region",
+      "seed": 424511724,
+      "steps": 114,
+      "frames": 115,
+      "termination_reason": "stop",
+      "metrics": {
+        "distance_to_goal": 12.255424499511719,
+        "oracle_navigation_error": 6.498658180236816,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "actions_sha256": "ffe8e65a90b7dc6a489b4b5ad3502e5659105860118273170da3ae30d13b0a8f",
+      "reviewed_frame_indices": [
+        0,
+        57,
+        114
+      ],
+      "video_stream": {
+        "codec_name": "h264",
+        "width": 1472,
+        "height": 480,
+        "frame_rate": "6/1",
+        "duration_seconds": 19.166667
+      }
+    },
+    {
+      "file": "08_episode_1590_Z6MFQCViBuw_stop_outside_success_region.mp4",
+      "sha256": "a0ae4d88d75c92f6fccb10dcc6f1757691b2ca00d63a2360ae70338596ed9680",
+      "size_bytes": 5538924,
+      "episode_id": "1590",
+      "scene_id": "Z6MFQCViBuw",
+      "outcome": "stop_outside_success_region",
+      "seed": 1547028632,
+      "steps": 36,
+      "frames": 37,
+      "termination_reason": "stop",
+      "metrics": {
+        "distance_to_goal": 17.927186965942383,
+        "oracle_navigation_error": 9.685688972473145,
+        "oracle_success": 0.0,
+        "spl": 0.0,
+        "success": 0.0
+      },
+      "actions_sha256": "79de565c4672117d8924ba5d9037a1f6da83b586740c470504afe3e6cc6236c2",
+      "reviewed_frame_indices": [
+        0,
+        18,
+        36
+      ],
+      "video_stream": {
+        "codec_name": "h264",
+        "width": 1376,
+        "height": 480,
+        "frame_rate": "6/1",
+        "duration_seconds": 6.166667
+      }
+    }
+  ],
+  "total_size_bytes": 61650484
+}

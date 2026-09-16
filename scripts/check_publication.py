@@ -6,6 +6,7 @@ echoed. This conservative local check is a guardrail, not a secret detector
 with complete coverage. Review public documents before publishing.
 """
 import argparse
+import hashlib
 import ipaddress
 import json
 from pathlib import Path, PurePosixPath
@@ -33,23 +34,48 @@ RULES = {
 }
 IPV4 = re.compile(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])')
 MAX_BYTES = 1024 * 1024
+# Only these reviewed, byte-identical research demos may cross the binary/size
+# boundary. Keep old entries when adding a new reviewed version so history can
+# still be checked. A filename or a user-editable manifest alone is not approval.
+REVIEWED_VIDEOS = {
+    'doc/demos/2026-09-16/01_episode_433_QUCTc6BB5sX_step_limit.mp4': (11121120, '9030f5ad787c2a8d3fd04f458d130f1c306637d42968dc15a9c0d0e1c5aad532'),
+    'doc/demos/2026-09-16/02_episode_495_2azQ1b91cZZ_stop_outside_success_region.mp4': (5618557, 'b11ba5bd34d5981532250beb2c3ad3d56500e9bec493f9c0fb5a87f8f647ac91'),
+    'doc/demos/2026-09-16/03_episode_1460_2azQ1b91cZZ_success.mp4': (5654940, '600e36912795d0e10360dd7903e7bbb7e8900fb201b2437d6fecc31c66b23ee0'),
+    'doc/demos/2026-09-16/04_episode_211_EU6Fwq7SyZv_stop_outside_success_region.mp4': (9455984, 'a156d21ec2a1576294636f92caf02ea6298c9840bd2ea484dea6182bd8358329'),
+    'doc/demos/2026-09-16/05_episode_730_8194nk5LbLH_stop_outside_success_region.mp4': (8567170, 'f82d14691f71fd1f7b36ee3da41a351b620b32bb4e230a0d845142628b3475a7'),
+    'doc/demos/2026-09-16/06_episode_1121_TbHJrupSAjP_stop_outside_success_region.mp4': (6493120, 'c5bba2abc1deb63acf6ffac292bc11143e3f96581827c80859fbf2fccc456cff'),
+    'doc/demos/2026-09-16/07_episode_47_X7HyMhZNoso_stop_outside_success_region.mp4': (9200669, '6230c4213ecf254b56939dfbc369ff28275b298a6a1eb0de6628b7aacd3aa7e1'),
+    'doc/demos/2026-09-16/08_episode_1590_Z6MFQCViBuw_stop_outside_success_region.mp4': (5538924, 'a0ae4d88d75c92f6fccb10dcc6f1757691b2ca00d63a2360ae70338596ed9680'),
+}
+
+
+def read_limit(name):
+    return REVIEWED_VIDEOS[name][0] if name in REVIEWED_VIDEOS else MAX_BYTES
 
 
 def inspect_blob(name, data, mode='100644'):
     issues = []
     path = PurePosixPath(name)
     parts = path.parts
+    reviewed_video = REVIEWED_VIDEOS.get(name)
     if not parts or (len(parts) == 1 and name not in ROOT_FILES) or (len(parts) > 1 and parts[0] not in ROOT_DIRS):
         issues.append('unapproved_partition')
     if (any(part in PRIVATE_PARTS for part in parts)
             or name.startswith('configs/local/')
-            or path.suffix.lower() in PRIVATE_SUFFIXES
+            or (path.suffix.lower() in PRIVATE_SUFFIXES and not reviewed_video)
             or path.name.startswith(('.env', 'id_rsa', 'id_ed25519'))
             or path.name.endswith(('local.json', 'local.yaml', 'local.yml'))
             or path.name in {'pip-freeze.txt', 'conda-explicit.txt'}):
         issues.append('private_or_runtime_file')
     if mode in {'120000', '160000'}:
         issues.append('symlink_or_embedded_repository')
+    if reviewed_video:
+        expected_size, expected_sha256 = reviewed_video
+        if mode != '100644':
+            issues.append('reviewed_video_requires_regular_file')
+        if len(data) != expected_size or hashlib.sha256(data).hexdigest() != expected_sha256:
+            issues.append('reviewed_video_content_mismatch')
+        return sorted(set(issues))
     if len(data) > MAX_BYTES:
         issues.append('file_over_1_MiB')
     try:
@@ -99,7 +125,7 @@ def candidates(root, scope):
                 yield name, '120000', b''
             elif path.is_file():
                 with path.open('rb') as handle:
-                    yield name, '100644', handle.read(MAX_BYTES + 1)
+                    yield name, '100644', handle.read(read_limit(name) + 1)
         return
     seen = set()
     refs = git(root, 'rev-list', '--all').decode().splitlines() if scope == 'history' else [None]
@@ -111,9 +137,9 @@ def candidates(root, scope):
             seen.add(identity)
             if mode == '160000':
                 data = b''
-            elif int(git(root, 'cat-file', '-s', blob)) > MAX_BYTES:
+            elif int(git(root, 'cat-file', '-s', blob)) > read_limit(name):
                 # Reject a large model/blob without loading it into process RAM.
-                data = b'x' * (MAX_BYTES + 1)
+                data = b'x' * (read_limit(name) + 1)
             else:
                 data = git(root, 'cat-file', 'blob', blob)
             yield name, mode, data
