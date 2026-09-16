@@ -2,7 +2,7 @@
 
 - 日期：2026-09-16，Australia/Brisbane。
 - 类型：diagnostic；不提供正式 R2R 成绩。
-- 状态：CPU 验证通过；本轮真实 GPU 复测等待完整基线释放设备。
+- 状态：CPU 检查、真实 Habitat GPU 复测与通用入口真实 R2R 单回合诊断均通过。
 - 设计契约：[架构说明](../architecture.md)。
 
 ## 修复内容
@@ -32,7 +32,19 @@
 磁盘文件哈希不证明内存张量身份，也不是目录整体的原子快照；运行期间应保持资产不变。
 当前策略仍需要完整 StreamVLN/Habitat 运行环境，并有进程级导入路径和离线设置，建议使用独立工作进程。
 
-## 待完成验收
+## 本轮真实 GPU 验收
 
-完整 R2R 基线结束后，重新运行真实 Habitat 适配测试，并从通用入口执行真实 R2R 单回合诊断。
-后者仍为无正式计分的接口验收；正式成绩继续来自[固定基线](2026-09-16_r2r_baseline.md)。
+- Habitat 适配测试 4 项通过（1 项导入边界、3 项真实 GPU），耗时 4.886 s。
+- 13 个观测与锁定 Habitat-Lab 对照：RGB、归一化 depth、GPS、compass 最大绝对误差均为 0。
+- `R2RDataset → HabitatBackend → StreamVLNPolicy` 在回合 1460 完成 65 步并 STOP；
+  17 次模型调用，无技术错误或无效输出。回合耗时 13.211 s，总运行 32.852 s 包含加载和资产哈希。
+- 实测物理 GPU 1 / NVIDIA EGL，原 navmesh 身份已记录，内存重建保护启用；16 个模型和视觉资产哈希均匹配正式运行完整性记录。
+
+证据为 `outputs/r2r_deployment_20260916/generic_habitat_final_acceptance.log`、
+`outputs/generic_habitat_final_acceptance_20260916/comparison.json`、
+`outputs/generic_r2r_one_final_20260916/` 与 `outputs/r2r_deployment_20260916/final_checks_summary.json`。
+
+该入口仍为 `benchmark=false`、无正式任务计分。其种子规则使用通用运行器的稳定回合 ID，
+本回合 seed 为 438145894，与固定基线的规范回合键种子不同；65 步与正式单回合的 56 步
+不能作为相同协议的迁移等价检验，也不能直接解释为性能回归。当前已验证真实 R2R 组件接通，
+正式计分、多卡恢复和完整协议等价仍待未来迁入；正式成绩来自[固定基线](2026-09-16_r2r_baseline.md)。

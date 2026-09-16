@@ -70,8 +70,14 @@ CUDA_VISIBLE_DEVICES=1 python -m vln_robot run \
 ```
 
 GPU 编号按本机可用设备调整；示例使用可见设备 `cuda:0` / simulator GPU 0。
-公共场景无 R2R 目标计分。MP3D 所需 11 个场景已就绪，真实 R2R 单回合、20 与 200 回合验收通过，
-全量正在评估。使用 [scripts/run_legacy.sh](scripts/run_legacy.sh) 执行固定基线分阶段评估。
+公共场景无 R2R 目标计分。MP3D 所需 11 个场景已就绪，真实 R2R 单回合、20、200 与完整
+1,839 回合评估均已完成。全量 SR 为 **56.28%**、SPL 为 **0.5005**，覆盖率 100%，
+技术异常为 0，独立 CPU 计分与轨迹复核通过；详见[基线实测报告](doc/experiments/2026-09-16_r2r_baseline.md)。
+使用 [scripts/run_legacy.sh](scripts/run_legacy.sh) 执行固定基线分阶段评估。
+
+通用接口的真实 Habitat GPU 复测也已通过，另完成真实 R2R 单回合模型闭环诊断。
+这些检查仍标为 `benchmark: false`，尚未证明通用入口与正式 R2R 全协议等价；
+详见[通用接口补充验收](doc/experiments/2026-09-16_generic_runtime_hardening.md)。
 
 ## 接入其他环境或数据集
 
