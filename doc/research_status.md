@@ -1,47 +1,49 @@
-# 研究状态与证据范围
+# Research Status and Scope of Evidence
 
-这里汇总可以公开描述的进展。历史部署记录、新框架测试和正式基准分别记录；后续更新必须关联具体实验或测试记录。
+English | [简体中文](research_status.zh-CN.md)
 
-| 项目 | 当前可支持的结论 | 仍不能支持的结论 |
+This page summarizes progress that can be described publicly. Historical deployment records, tests of the new framework, and formal benchmarks are recorded separately; future updates must link to specific experiment or test records.
+
+| Item | Conclusions currently supported | Conclusions not yet supported |
 | --- | --- | --- |
-| 历史公共三维场景模型闭环 | 已完成真实观察—推理—动作执行—新观察循环 | R2R-CE 成功率、失败率或方法改进幅度 |
-| 新 `vln_robot` 接口 | 常规测试、真实传感器对照、公共场景模型闭环及补充 GPU 复测通过；真实 R2R 单回合诊断完成 | 真实 R2R 全协议、多卡和长轨迹的全面等价性 |
-| `grid` + `scripted` | JSON 示例和人工构造的 R2R 格式样例已完成二维动作诊断 | 三维导航、语言理解或 StreamVLN 性能 |
-| 正式 R2R-CE baseline | v1-3 / val_unseen 全部 1,839 回合完成；SR 56.28%、失败率 43.72%、SPL 0.5005；覆盖率 100%，无技术异常，独立 CPU 计分与轨迹复核通过 | 作者运行状态的逐位复现，或新方法的导航收益 |
-| 后续方法比较 | 已有固定全量基线，可在独立开发数据上实现模块并设计对照实验 | 未经同协议对照就声称优于基线，或声称双卡训练资源已验证 |
+| Historical model closed loop in a public three-dimensional scene | Completed an actual observation–inference–action execution–new observation loop | R2R-CE success rate, failure rate, or the magnitude of a method's improvement |
+| New `vln_robot` interfaces | Standard tests, real sensor comparisons, a model closed loop in a public scene, and additional GPU checks passed; a real R2R single-episode diagnostic completed | Comprehensive equivalence for the full real R2R protocol, multiple GPUs, and long trajectories |
+| `grid` + `scripted` | Completed two-dimensional action diagnostics using JSON examples and manually constructed R2R-format samples | Three-dimensional navigation, language understanding, or StreamVLN performance |
+| Formal R2R-CE baseline | Completed all 1,839 v1-3 / val_unseen episodes; SR 56.28%, failure rate 43.72%, SPL 0.5005; 100% coverage, no technical exceptions, and independent CPU scoring and trajectory audits passed | Bit-for-bit reproduction of the authors' run state, or navigation gains from a new method |
+| Future method comparisons | A fixed full baseline is available; modules can be implemented on separate development data and controlled comparisons can be designed | Claims of outperforming the baseline without comparison under the same protocol, or claims that dual-GPU training resources have been validated |
 
-## 已有公共场景诊断
+## Completed Public-Scene Diagnostics
 
-新框架结果见[模块化迁移验收](experiments/modular_migration.md)。最终通用 CLI 在一个公共场景中执行 47 步后输出 STOP，
-但没有任务目标计分，不能据此宣称成功率或相对历史运行的性能提升。
+See [modular migration acceptance](experiments/modular_migration.md) for the new framework's results. The final generic CLI executed 47 steps in a public scene before outputting STOP,
+but no task-goal scoring was performed, so this does not establish a success rate or an improvement over the historical run.
 
-本轮补充了中断状态、路径约束、资产内容身份及 navmesh 重建保护。
-CPU 检查及真实 Habitat 复测均已通过；13 次观测的 RGB/depth/GPS/compass 对照最大误差均为 0。
-通用入口还完成真实 R2R 回合 1460：65 步后 STOP、17 次模型调用、无非法输出。
-这次诊断采用通用运行器的种子规则，不同于正式评估，且 `benchmark=false`、没有目标计分；
-不能把与正式 56 步结果的差异视为回归，也不能据此宣称正式协议等价。
-详见[补充验收](experiments/2026-09-16_generic_runtime_hardening.md)。
+This round added interruption states, path constraints, asset content identities, and protection against navmesh rebuilding.
+CPU checks and real Habitat retests passed; maximum differences across 13 observations were 0 for RGB, depth, GPS, and compass.
+The generic entry point also completed real R2R episode 1460: STOP after 65 steps, 17 model calls, and no invalid outputs.
+This diagnostic used the generic runner's seed scheme, which differs from formal evaluation, and had `benchmark=false` with no goal scoring.
+Its difference from the formal 56-step result cannot be treated as a regression or as evidence of formal protocol equivalence.
+See the [additional acceptance record](experiments/2026-09-16_generic_runtime_hardening.md).
 
-历史运行在公共测试场景中执行了 48 步、12 次真实模型调用，实测轨迹长度约 8.76 米；在该诊断的步数限制内未输出或执行 STOP。该运行使用人工指令和修改后的 48 步上限，关闭目标计分。
+The historical run executed 48 steps with 12 actual model calls in a public test scene, with a measured trajectory length of approximately 8.76 meters. It neither output nor executed STOP within that diagnostic's step limit. The run used a manual instruction and a modified limit of 48 steps, with goal scoring disabled.
 
-这表明模型与仿真可以完成真实闭环。“未 STOP”是这次诊断的观察，不能据此估计 R2R 失败率或认定特定模型缺陷。详见[去敏后的实验摘要](experiments/diagnostic_public_loop.md)。
+This demonstrates that the model and simulator can complete an actual closed loop. "No STOP" is an observation from this diagnostic; it cannot be used to estimate the R2R failure rate or identify a particular model defect. See the [sanitized experiment summary](experiments/diagnostic_public_loop.md).
 
-## 正式基准的完成条件
+## Completion Criteria for the Formal Benchmark
 
-1. 获得授权的 MP3D 场景及匹配的导航文件，核对数据版本和预先固定的回合清单。
-2. 保留官方策略、观测、提示与终止规则，完成真实 R2R 单回合和分阶段评估。
-3. 分别报告正常完成、技术错误、缺失和重试；去重后核对计划回合覆盖率。
-4. 用完整证据记录 SR、SPL 等指标及协议限制；指标缺失时写“未测”，不填 0。
+1. Obtain authorized MP3D scenes and matching navigation files, and verify the data version and preselected episode manifest.
+2. Preserve the official policy, observations, prompts, and termination rules, and complete a real R2R single episode followed by staged evaluation.
+3. Report normal completions, technical errors, missing episodes, and retries separately; verify planned episode coverage after deduplication.
+4. Record SR, SPL, and other metrics with complete evidence and protocol limitations. Mark missing metrics as "not measured" instead of entering 0.
 
-当前已完成真实 R2R 单回合、20、200 和完整 1,839 回合评估，详见[基线实测记录](experiments/2026-09-16_r2r_baseline.md)。
-全量成功 1,035 回合、失败 804 回合，双卡评估耗时约 6.54 小时；原始清单、配置身份、
-逐回合记录、退出码和独立复核结果均保留。8 段已验收演示视频来自固定 20 回合阶段，
-其案例比例不代表全量表现。公共诊断、框架测试和作者报告的成绩须继续分别标注。
+Real R2R evaluations of one, 20, 200, and all 1,839 episodes are now complete; see the [baseline measurement record](experiments/2026-09-16_r2r_baseline.md).
+The full run had 1,035 successful and 804 failed episodes, and took approximately 6.54 hours on two GPUs. The original manifest, configuration identity,
+per-episode records, exit codes, and independent audit results are preserved. The eight accepted demonstration videos come from the fixed 20-episode stage;
+their case proportions do not represent full-benchmark performance. Public diagnostics, framework tests, and scores reported by the authors must continue to be labeled separately.
 
-当前环境支持冻结模型推理与导航对照实验。只有 val_unseen 标注与所需 11 个场景；
-训练轨迹、JEPA 模块和训练显存需求尚未验证，后续需按具体方案准备数据与测量资源。
+The current environment supports frozen-model inference and controlled navigation experiments. Only val_unseen annotations and the 11 required scenes are available.
+Training trajectories, JEPA modules, and training GPU memory requirements have not yet been validated; data preparation and resource measurements will depend on the specific research plan.
 
-## MP3D 访问进展
+## MP3D Access Progress
 
-团队已收到官方访问回复；11 个验证场景及原配 navmesh 均已下载并复核，全部 1,839 个官方起点验收通过。
-官方访问脚本及下载来源记录保存在本机私有运行区，公开仓库只保存可复用包装工具和去敏后的校验、实验摘要。
+The team has received an official access response. The 11 validation scenes and their original navmeshes have been downloaded and checked, and acceptance checks passed for all 1,839 official starting poses.
+The official access script and download-source records are kept in the local private runtime area. The public repository contains only reusable wrapper tools and sanitized validation and experiment summaries.

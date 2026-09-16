@@ -1,31 +1,33 @@
-# ADR-<编号>：<决策标题>
+# ADR-`<number>`: `<decision title>`
 
-- 状态：<提议 / 已接受 / 已撤回 / 被替代>
-- 作者：<显示名>
-- 日期：<YYYY-MM-DD>
-- 相关主题 / Issue / PR：<公开相对链接或可公开链接>
-- 决策参与者：<显示名>
-- 审阅状态、审阅者与日期：<待填写>
-- 替代或被替代的 ADR：<无或相对链接>
+English | [简体中文](TEMPLATE.zh-CN.md)
 
-## 背景与约束
+- Status: `<proposed / accepted / withdrawn / superseded>`
+- Author: `<display name>`
+- Date: `<YYYY-MM-DD>`
+- Related workstream / Issue / PR: `<public relative link or shareable link>`
+- Decision participants: `<display names>`
+- Review status, reviewer, and date: `<to be filled in>`
+- Supersedes or is superseded by: `<none or relative ADR link>`
 
-<遇到的具体问题，以及已经核实的限制。>
+## Context and constraints
 
-## 可行方案
+`<The specific problem and constraints that have been verified.>`
 
-| 方案 | 适用条件 | 成本与限制 | 证据 |
+## Feasible options
+
+| Option | Conditions for use | Costs and limitations | Evidence |
 | --- | --- | --- | --- |
-| 待填 | 待填 | 待填 | 待填 |
+| To be filled in | To be filled in | To be filled in | To be filled in |
 
-## 决定与理由
+## Decision and rationale
 
-<写明决定的范围。团队尚未决定时保持提议，不预填结论。>
+`<State the scope of the decision. Keep it proposed until the team has decided; do not prefill the conclusion.>`
 
-## 影响与验证
+## Consequences and validation
 
-- 接口或实验协议如何变化：<待填>
-- 迁移与兼容处理：<待填>
-- 已验证 / 待验证：<分别列出>
-- 结果限制与撤回条件：<待填>
-- 后续任务、负责人和证据入口：<待填>
+- Changes to interfaces or experiment protocols: `<to be filled in>`
+- Migration and compatibility: `<to be filled in>`
+- Verified / to be verified: `<list separately>`
+- Result limitations and conditions for withdrawal: `<to be filled in>`
+- Follow-up tasks, owners, and evidence links: `<to be filled in>`

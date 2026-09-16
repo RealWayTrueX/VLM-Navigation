@@ -1,11 +1,15 @@
-# 工作主题
+# Workstreams
 
-每个持续任务建立 `doc/workstreams/<topic>/README.md`。主题名使用简短英文目录名；正文可以使用中文。
+English | [简体中文](README.zh-CN.md)
 
-每个主题至少包括：目标、非目标、负责人显示名、当前状态、任务表、验收条件、证据入口和交接事项。不要把整段原始运行日志粘贴到主题页。
+Create `doc/workstreams/<topic>/README.md` for each ongoing task. Use a short English directory name for the topic; the body may be written in Chinese.
 
-## 当前主题
+Maintain paired English and Simplified Chinese pages under the [team language conventions](../README.md#language-conventions): use the original filename for English and a `.zh-CN.md` companion for Chinese, and update both together.
 
-- [导航基线](navigation_baseline/README.md)：连接诊断流程与正式 R2R 基线准备。
+Each workstream should include at least its goal, non-goals, owner's display name, current status, task table, acceptance criteria, evidence links, and handover items. Do not paste complete raw runtime logs into the workstream page.
 
-短期执行细节放在[成员日志](../worklogs/README.md)，实测结果放在[实验记录](../experiments/README.md)，重要取舍放在[设计决策](../decisions/README.md)。主题页负责把它们连起来。
+## Current workstreams
+
+- [Navigation baseline](navigation_baseline/README.md): connects the diagnostic workflow with preparation for the formal R2R baseline.
+
+Keep short-term execution details in [team worklogs](../worklogs/README.md), measured results in [experiment records](../experiments/README.md), and important tradeoffs in [design decisions](../decisions/README.md). The workstream page links them together.

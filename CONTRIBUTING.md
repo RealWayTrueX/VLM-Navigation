@@ -1,41 +1,65 @@
-# 贡献指南
+# Contributing
 
-本项目通过代码、实验记录和文档共同协作。开始前阅读[文档导航](doc/README.md)、[架构](doc/architecture.md)与[研究状态](doc/research_status.md)。
+We collaborate through code, experiment records, and documentation. Start with
+the [documentation index](doc/README.md), [architecture](doc/architecture.md),
+and [research status](doc/research_status.md).
 
-## 首次克隆
+## After cloning
 
-在仓库根目录主动启用本仓库的提交检查：
+Enable this repository's local checks from the repository root:
 
 ```bash
 bash scripts/install_hooks.sh
 ```
 
-该脚本只设置当前仓库的 `core.hooksPath`，不修改全局 Git 配置。Git clone 不会替新成员安装这些本地设置，每次新克隆后都需要执行。
+This script sets only the current repository's `core.hooksPath`; it does not
+change global Git configuration. Git clone does not install these local
+settings for new members, so run it after every new clone.
 
-`pre-commit` 检查完整暂存区；`pre-push` 检查完整暂存区和所有本地可达历史。检查脚本见 [check_publication.py](scripts/check_publication.py)，hooks 见 [.githooks](.githooks/)。
+`pre-commit` checks the entire index. `pre-push` checks both the entire index
+and all locally reachable history. See [check_publication.py](scripts/check_publication.py)
+and [.githooks](.githooks/).
 
-## 一次贡献的流程
+## Contribution workflow
 
-1. 在 `doc/workstreams/<topic>/README.md` 明确任务范围、负责人显示名和验收条件。
-2. 为任务建立独立分支；已有未提交修改先识别归属，避免覆盖其他成员工作。
-3. 实现改动并运行与其相关的检查。只改文档时检查链接、内容与公开范围；改执行逻辑时验证实际行为和失败路径。
-4. 用[工作日志模板](doc/worklogs/TEMPLATE.md)记录变更、证据、限制和下一步。新接口的通过状态必须来自新接口实测。
-5. 提交 PR，写清问题、变化、验证命令与结果、尚未验证项。由另一位成员审阅证据和结论。
+1. Define the scope, owner's display name, and acceptance criteria in `doc/workstreams/<topic>/README.md`.
+2. Create a task branch. Identify the owner of existing uncommitted changes before editing shared files.
+3. Implement the change and run relevant checks. For documentation, check links, content, and publication scope. For execution changes, check actual behavior and failure paths.
+4. Use the [worklog template](doc/worklogs/TEMPLATE.md) to record changes, evidence, limitations, and next steps. Claims about a new interface must come from tests of that interface.
+5. Open a PR describing the problem, change, validation commands and results, and unverified areas. Ask another team member to review the evidence and conclusions.
 
-## 代码与配置
+## Documentation languages
 
-核心代码位于 `src/vln_robot`。保持任务读取、环境和策略职责清晰；可复用设置进入配置，不把机器路径、凭据或下载链接写死在源码中。
+The repository homepage and top-level contributor, security, and third-party
+pages use English. Team documents, reports, templates, and the integration
+guide have an English page at the existing filename and a Chinese companion
+named `<stem>.zh-CN.md`. Each pair links to the other language.
 
-新增组件应说明支持的组合、依赖和错误行为。修改协议或兼容性时更新架构说明；重要选择用 [ADR](doc/decisions/README.md)保留原因。legacy 评估桥接的改动应核对其对原始策略、观测与计分的影响。
+Update both versions in the same change. Preserve the same measured values,
+commands, evidence references, historical status, and limitations. A shorter
+summary is not a replacement for a full translation. Keep Chinese-page links
+within the Chinese documentation where a companion exists; code and artifact
+paths remain unchanged. See the [documentation index](doc/README.md).
 
-## 实验与结果
+## Code and configuration
 
-- 运行前固定配置、清单和随机性，使用独立输出目录。
-- 明确 `diagnostic`、`baseline` 或 `comparison`；保留技术错误、缺失与重试信息。
-- 正式 R2R 未运行完成时，不能用 grid、公共场景或作者报告值填写本项目 SR/SPL。
-- 公开文档只提交去敏摘要；不要提交模型权重、真实数据、原始日志和机器专属记录。
+Core code lives in `src/vln_robot`. Keep dataset reading, environments, and
+policies separate. Put reusable settings in configuration; do not hard-code
+machine paths, credentials, or download links in source files.
 
-## 提交检查
+Document supported component combinations, dependencies, and error behavior.
+Update the architecture when contracts or compatibility change. Record major
+decisions in an [ADR](doc/decisions/README.md). Changes to the legacy evaluation
+bridge must be checked for effects on the original policy, observations, and scoring.
+
+## Experiments and results
+
+- Fix configuration, episode manifests, and randomness before a run; use a separate output directory.
+- Label the work as `diagnostic`, `baseline`, or `comparison`, and retain technical errors, missing records, and retries.
+- Until a formal R2R run finishes, do not fill in project SR/SPL using Grid, public scenes, or author-reported values.
+- Publish sanitized summaries. Keep model weights, real datasets, raw logs, and machine-specific records out of Git. Reviewed demo videos follow the explicit publication exception in [SECURITY.md](SECURITY.md).
+
+## Before committing
 
 ```bash
 git status --short
@@ -47,10 +71,21 @@ python scripts/check_publication.py --staged
 python scripts/check_publication.py --history
 ```
 
-`doc/internal/` 与本机既有部署区不应出现在受跟踪文件中。忽略规则不等于保密或自动同步，具体说明见[协作边界](doc/collaboration.md)。
+`doc/internal/` and the existing local deployment area must not be tracked.
+Ignore rules do not provide confidentiality or synchronization; see the
+[collaboration boundary](doc/collaboration.md).
 
-检查脚本默认检查工作区待发布候选文件；`--staged` 检查整个 Git index，包括此前已提交且仍被跟踪的文件；`--history` 检查所有本地可达引用中的历史文件内容。扫描范围不包含尚未获取的远程历史或不可达对象。
+The default check scans publication candidates in the worktree. `--staged`
+checks the entire Git index, including previously committed files that remain
+tracked. `--history` checks historical file contents reachable from all local
+refs. It does not cover remote history that has not been fetched or unreachable objects.
 
-[CI 工作流](.github/workflows/checks.yml)在 push / PR 后运行核心测试与发布检查。服务端 CI 在内容上传后才开始，不能阻止敏感内容首次上传；提交前仍需本地检查和人工审阅。配置了这些检查不代表本次改动已通过，PR 应附本次实际结果。
+The [CI workflow](.github/workflows/checks.yml) runs core tests and publication
+checks after a push or PR. CI runs after upload and cannot prevent the initial
+upload of sensitive content. Local checks and human review remain necessary.
+Configuring checks is not evidence that a particular change passed; include
+its actual results in the PR.
 
-贡献时只加入有权分享的内容，并保留适用的第三方说明。本项目自身的公开许可选择尚待团队决定；提交指南不代替许可声明，详见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+Contribute only material you are entitled to share, and preserve applicable
+third-party notices. The team's project license is still undecided. This guide
+is not a license grant; see [THIRD_PARTY.md](THIRD_PARTY.md).

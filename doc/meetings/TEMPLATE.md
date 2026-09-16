@@ -1,29 +1,31 @@
-# 会议：<主题>
+# Meeting: `<topic>`
 
-- 日期与时区：<YYYY-MM-DD、时区>
-- 记录者：<显示名>
-- 参与者：<显示名>
-- 相关工作主题：<相对链接>
-- 审阅状态、审阅者与日期：<待填写>
+English | [简体中文](TEMPLATE.zh-CN.md)
 
-## 讨论目标
+- Date and time zone: `<YYYY-MM-DD, time zone>`
+- Note taker: `<display name>`
+- Participants: `<display names>`
+- Related workstreams: `<relative links>`
+- Review status, reviewer, and date: `<to be filled in>`
 
-<本次要解决的问题。>
+## Discussion goals
 
-## 已知事实与待确认问题
+`<The questions to resolve in this meeting.>`
 
-<关联实验记录或证据编号，区分已验证事实与推测。>
+## Known facts and open questions
 
-## 决定
+`<Link to experiment records or evidence identifiers, distinguishing verified facts from speculation.>`
 
-<已达成的决定及对应 ADR；未达成一致的事项明确保留。>
+## Decisions
 
-## 行动项
+`<Agreed decisions and their ADRs; explicitly retain items on which no agreement was reached.>`
 
-| 任务 | 负责人 | 截止日期 | 完成条件 | 关联记录 |
+## Action items
+
+| Task | Owner | Due date | Completion criteria | Related record |
 | --- | --- | --- | --- | --- |
-| 待填 | 待填 | 待填 | 待填 | 待填 |
+| To be filled in | To be filled in | To be filled in | To be filled in | To be filled in |
 
-## 限制与下次议题
+## Limitations and next agenda
 
-<仍缺少的证据、外部条件和下一次需要评估的问题。>
+`<Evidence still missing, external conditions, and questions to evaluate next time.>`

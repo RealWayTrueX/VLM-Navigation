@@ -1,28 +1,32 @@
-# 导航基线
+# Navigation Baseline
 
-- 状态：进行中；正式 R2R 评估未完成。
-- 负责人：待认领，填写团队认可的显示名。
-- 目标：形成可复核的导航执行流程与正式基准证据。
-- 本阶段范围：组件诊断、既有评估桥接、数据与协议核对、基线评估。
-- 非目标：在没有正式基线时报告新方法增益；通过更换任务清单改善成绩。
+English | [简体中文](README.zh-CN.md)
 
-## 任务与验收
+> Status note: This plan retains wording from before the baseline was completed. The full 1,839-episode evaluation is now complete; see the [baseline report](../../experiments/2026-09-16_r2r_baseline.md) and [research status](../../research_status.md) for current results.
 
-| 任务 | 负责人 | 状态 | 验收条件 |
+- Status: in progress; formal R2R evaluation is incomplete.
+- Owner: unassigned; enter a team-approved display name.
+- Goal: establish a verifiable navigation execution workflow and formal benchmark evidence.
+- Scope of this phase: component diagnostics, bridging the existing evaluation, data and protocol checks, and baseline evaluation.
+- Non-goals: reporting gains from new methods without a formal baseline; improving scores by changing the task manifest.
+
+## Tasks and acceptance
+
+| Task | Owner | Status | Acceptance criteria |
 | --- | --- | --- | --- |
-| 统一接口的二维诊断 | 待填 | 待记录实测 | 配置、动作后的状态变化、终止和输出均有证据 |
-| Habitat 与模型集成 | 待填 | 历史入口有诊断证据；新接口待验证 | 明确区分历史复用与新接口实测 |
-| 场景与任务准备 | 待填 | 待场景访问条件满足 | 授权场景、导航文件、v1-3 标注与固定清单一致 |
-| 正式 R2R 分阶段评估 | 待填 | 未运行完成 | 单回合、20、200、全量分别有独立清单和结果 |
-| 结果审阅与报告 | 待填 | 待正式结果 | 覆盖率、错误类别、指标与结论范围一致 |
+| Two-dimensional diagnostic through the unified interfaces | To be filled in | Measurements to be recorded | Evidence covers configuration, state changes after actions, termination, and outputs |
+| Habitat and model integration | To be filled in | Historical entry point has diagnostic evidence; new interfaces await validation | Clearly distinguish historical reuse from measurements through the new interfaces |
+| Scene and task preparation | To be filled in | Awaiting scene access conditions | Authorized scenes, navigation files, v1-3 annotations, and the fixed manifest agree |
+| Staged formal R2R evaluation | To be filled in | Run not completed | Independent manifests and results for the single-episode, 20-episode, 200-episode, and full runs |
+| Result review and reporting | To be filled in | Awaiting formal results | Coverage, error categories, metrics, and conclusion scope agree |
 
-## 交接要求
+## Handover requirements
 
-交接时提供对应提交、配置标识、实验记录、内部证据编号、已知阻塞和下一条可执行任务。运行中任务额外说明谁负责观察与收尾；内部机器信息放在受控位置。
+Provide the corresponding commit, configuration identifier, experiment record, internal evidence identifiers, known blockers, and next executable task. For a running task, also state who is responsible for monitoring and finalization; keep internal machine information in controlled storage.
 
-## 相关记录
+## Related records
 
-- [研究状态](../../research_status.md)
-- [历史公共场景诊断摘要](../../experiments/diagnostic_public_loop.md)
-- [实验模板](../../experiments/TEMPLATE.md)
-- [成员日志模板](../../worklogs/TEMPLATE.md)
+- [Research status](../../research_status.md)
+- [Historical public-scene diagnostic summary](../../experiments/diagnostic_public_loop.md)
+- [Experiment template](../../experiments/TEMPLATE.md)
+- [Team worklog template](../../worklogs/TEMPLATE.md)

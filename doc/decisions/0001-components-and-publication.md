@@ -1,27 +1,31 @@
-# ADR 0001：组件边界与公开仓库分区
+# ADR 0001: Component Boundaries and Public Repository Partitions
 
-- 日期：2026-09-16
-- 状态：已实施，待成员审阅
-- 关联：[架构](../architecture.md)、[协作边界](../collaboration.md)
+English | [简体中文](0001-components-and-publication.zh-CN.md)
 
-## 背景
+> Historical record: The context and publication status below describe this decision at the time it was made. See [research status](../research_status.md) for the current deployment and evaluation status.
 
-初始部署把工程脚本、模拟器、数据、权重、环境和本机证据放在一个运行目录。
-团队需要扩展到其他环境与任务，并通过 GitHub 协作代码和写作；真实 MP3D 场景仍在等待访问回复。
+- Date: 2026-09-16
+- Status: implemented; awaiting team review
+- Related: [Architecture](../architecture.md), [Collaboration boundaries](../collaboration.md)
 
-## 决策
+## Context
 
-1. 可提交仓库只保存源码、配置样例、自建小型诊断样例、工具、测试和经审阅的文档。
-2. 通过 Dataset、Backend、Policy 接口组合实验；运行器不导入具体模拟器或模型库。
-3. 策略只接收 Task 和 Observation；任务参考答案留在环境与评估侧。
-4. 保存固定 StreamVLN 基线入口；新接口先标为非基准诊断，真实 R2R 对照完成后再决定是否替代正式入口。
-5. 本机路径由被忽略的配置提供；运行资产放在仓库外，成员机密协作另用受控存储。
-6. 使用默认排除的根目录规则、提交与推送钩子、CI 检查和成员审阅共同维护公开边界。
+The initial deployment placed engineering scripts, simulators, data, weights, environments, and local evidence in one runtime directory.
+The team needs to extend the system to other environments and tasks and collaborate on code and writing through GitHub; access to real MP3D scenes is still awaiting a response.
 
-## 影响
+## Decision
 
-核心与二维诊断可以在没有 GPU、模型或数据下载的机器上运行。
-Habitat 和 StreamVLN 作为可选适配依赖保留；适配器仍需满足策略的传感器与动作尺度约定。
-受限数据不会因公开代码而自动获得使用或分发许可；完整实验资产也不会随 Git 克隆。
+1. The committable repository contains only source code, configuration examples, small self-authored diagnostic examples, tools, tests, and reviewed documentation.
+2. Compose experiments through Dataset, Backend, and Policy interfaces; the runner does not import specific simulator or model libraries.
+3. Policies receive only Task and Observation; task reference answers remain on the environment and evaluation side.
+4. Preserve the pinned StreamVLN baseline entry point. Initially label the new interface as a non-benchmark diagnostic; decide whether it can replace the formal entry point after a real R2R comparison is complete.
+5. Supply local paths through ignored configuration. Keep runtime assets outside the repository and use separate controlled storage for confidential team collaboration.
+6. Maintain publication boundaries through root-directory rules that exclude content by default, commit and push hooks, CI checks, and team review.
 
-本次没有配置远端或推送。后续推送前需要团队提供目标仓库，并确定项目许可和第三方补丁的发布范围。
+## Consequences
+
+The core and two-dimensional diagnostics can run on machines without a GPU, model downloads, or data downloads.
+Habitat and StreamVLN remain optional adapter dependencies; adapters must still satisfy the policy's sensor and action-scale conventions.
+Publishing code does not automatically grant permission to use or distribute restricted data; a Git clone does not include the full experiment assets.
+
+No remote was configured and no push was made in this change. Before a later push, the team needs to provide the target repository and determine the project license and publication scope of third-party patches.

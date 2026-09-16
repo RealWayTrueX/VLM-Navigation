@@ -1,7 +1,9 @@
-# 会议记录
+# Meeting Records
 
-复制 [TEMPLATE.md](TEMPLATE.md)，按 `YYYY-MM-DD_<topic>.md` 命名。只记录可以公开分享的讨论摘要、决定和行动项。
+English | [简体中文](README.zh-CN.md)
 
-参与者使用团队认可的显示名，不填写私人联系方式。内部会议链接、敏感讨论和机器访问细节放在受控记录中；公开页只保留必要结论和证据编号。
+Copy [TEMPLATE.md](TEMPLATE.md) and name the file `YYYY-MM-DD_<topic>.md`. Record only discussion summaries, decisions, and action items that can be shared publicly.
 
-会后将行动项链接到工作主题；重要设计取舍另建 ADR，避免决定只留在会议纪要里。
+Identify participants by team-approved display names; exclude private contact details. Keep internal meeting links, sensitive discussions, and machine access details in controlled records; public pages should retain only necessary conclusions and evidence identifiers.
+
+After the meeting, link action items to their workstreams. Create separate ADRs for important design tradeoffs so decisions are not recorded only in meeting minutes.

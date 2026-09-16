@@ -1,7 +1,9 @@
-# 成员工作日志
+# Team Worklogs
 
-复制 [TEMPLATE.md](TEMPLATE.md)，建议使用 `YYYY-MM-DD_<topic>.md`。作者写团队认可的显示名，不使用本机登录账户、私人邮箱或访问地址。
+English | [简体中文](README.zh-CN.md)
 
-每条日志围绕一次明确任务，包含：作者、日期、任务、变更、证据、结果限制、下一步和审阅状态。失败、未验证和外部阻塞也应保留。
+Copy [TEMPLATE.md](TEMPLATE.md) and use a filename such as `YYYY-MM-DD_<topic>.md`. Identify authors with team-approved display names, not local login accounts, private email addresses, or access addresses.
 
-日志用于交接，不代替实验记录。涉及结果时链接相应实验；涉及长期设计选择时链接 ADR。原始命令输出放在受控位置，公开日志引用证据编号及去敏摘要。
+Each entry should cover one specific task and include the author, date, task, changes, evidence, result limitations, next steps, and review status. Retain failures, unverified work, and external blockers as well.
+
+Worklogs support handovers and do not replace experiment records. Link results to the corresponding experiments and long-term design choices to ADRs. Store raw command output in controlled storage; public worklogs reference evidence identifiers and sanitized summaries.

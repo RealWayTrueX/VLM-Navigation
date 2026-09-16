@@ -1,50 +1,52 @@
-# 实验：<标题>
+# Experiment: `<title>`
 
-## 标识与状态
+English | [简体中文](TEMPLATE.zh-CN.md)
 
-- 作者：<显示名>
-- 日期：<YYYY-MM-DD 与时区>
-- 实验 ID / run ID：<可公开标识>
-- 分类：<diagnostic / baseline / comparison>
-- 状态：<计划 / 运行中 / 已完成 / 部分完成 / 阻塞>
-- 工作主题：<相对链接>
-- 审阅状态：<草稿 / 待审阅 / 已审阅 / 需修订>
-- 审阅者与日期：<显示名、日期或待填写>
+## Identity and status
 
-## 问题与预先确定的协议
+- Author: `<display name>`
+- Date: `<YYYY-MM-DD and time zone>`
+- Experiment ID / run ID: `<public identifier>`
+- Category: `<diagnostic / baseline / comparison>`
+- Status: `<planned / running / completed / partially completed / blocked>`
+- Workstream: `<relative link>`
+- Review status: `<draft / awaiting review / reviewed / revision required>`
+- Reviewer and date: `<display name, date, or to be filled in>`
 
-- 本实验回答什么问题：<一个明确问题>
-- 预期与可证伪条件：<如何判断预期未成立>
-- backend / dataset / policy：<实际组合>
-- 基准、版本与 split：<不适用时说明诊断任务来源>
-- 回合清单标识与哈希：<在观察结果前固定>
-- seed 与采样方法：<说明抽样单位及场景覆盖>
-- 观测、动作、STOP 与最大步数：<保留项和改动项>
-- 相对正式协议的修改：<无，或 modified_config 逐项列明>
-- 比较时唯一变化的因素：<不适用或明确列出>
+## Question and predefined protocol
 
-## 可复现设置
+- Question answered by this experiment: `<one specific question>`
+- Expectation and falsification conditions: `<how to determine that the expectation did not hold>`
+- backend / dataset / policy: `<actual combination>`
+- Benchmark, version, and split: `<if not applicable, state the source of the diagnostic task>`
+- Episode manifest identifier and hash: `<fixed before observing results>`
+- Seed and sampling method: `<state the sampling unit and scene coverage>`
+- Observations, actions, STOP, and maximum steps: `<retained and changed items>`
+- Deviations from the formal protocol: `<none, or list each modified_config item>`
+- Sole changed factor in a comparison: `<not applicable, or state explicitly>`
 
-- 代码提交与本地补丁标识：<提交 / 补丁哈希>
-- 配置相对路径与哈希：<不含服务器绝对路径>
-- 模型来源与固定 revision：<实际使用；不附私密访问链接>
-- 环境标识与必要依赖版本：<去敏摘要>
-- 执行命令：<使用相对路径或通用占位符>
-- 原始产物证据编号：<在内部索引登记>
-- 新接口测试状态：<未测 / 已测，并链接对应证据>
+## Reproducible settings
 
-## 结果与覆盖率
+- Code commit and local patch identifiers: `<commit / patch hashes>`
+- Relative configuration path and hash: `<exclude absolute server paths>`
+- Model source and pinned revision: `<actually used; exclude private access links>`
+- Environment identifier and necessary dependency versions: `<sanitized summary>`
+- Execution command: `<use relative paths or generic placeholders>`
+- Evidence identifiers for raw artifacts: `<register in the internal index>`
+- New-interface test status: `<not tested / tested, with links to the relevant evidence>`
 
-| 计划回合 | 已尝试 | 有效完成 | 技术错误 | 未执行 / 缺失 | 重试 |
+## Results and coverage
+
+| Planned episodes | Attempted | Valid completions | Technical errors | Unexecuted / missing | Retries |
 | --- | --- | --- | --- | --- | --- |
-| 待填 | 待填 | 待填 | 待填 | 待填 | 待填 |
+| To be filled in | To be filled in | To be filled in | To be filled in | To be filled in | To be filled in |
 
-记录去重规则、终止原因、指标定义、单位和分母。计时说明包含哪些阶段；显存说明测量方法。SR/SPL 未测或不适用时写明原因。置信区间如有，写清方法与同场景样本相关性限制。
+Record deduplication rules, termination reasons, metric definitions, units, and denominators. State which stages are included in timing and how GPU memory was measured. Explain why SR/SPL is unmeasured or inapplicable when relevant. If reporting confidence intervals, state the method and limitations due to correlated samples from the same scene.
 
-## 证据、结论与限制
+## Evidence, conclusions, and limitations
 
-- 观察到的事实：<关联表格或证据编号>
-- 推断：<与事实分开>
-- 结果限制：<任务、样本、协议、技术错误或未公开证据范围>
-- 不能据此得出的结论：<例如把诊断当正式基准>
-- 下一步：<具体任务、负责人显示名和完成条件>
+- Observed facts: `<link to tables or evidence identifiers>`
+- Inferences: `<separate from facts>`
+- Result limitations: `<task, sample, protocol, technical errors, or scope of unpublished evidence>`
+- Conclusions these results do not support: `<for example, treating a diagnostic as a formal benchmark>`
+- Next steps: `<specific tasks, owners' display names, and completion criteria>`

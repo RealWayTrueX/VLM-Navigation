@@ -1,58 +1,61 @@
-# R2R 场景与计分协议验收
+# Acceptance Checks for R2R Scenes and the Scoring Protocol
 
-## 标识与状态
+English | [简体中文](2026-09-16_r2r_scene_protocol_acceptance.zh-CN.md)
 
-- 作者：Codex。
-- 日期：2026-09-16，Australia/Brisbane。
-- 分类：`diagnostic`；检查正式任务的场景、起点和传感器，不执行导航策略。
-- 状态：协议源码、11 场景全部 1839 起点、正式单回合、20/200/full 全部轨迹及 8 段示例视频核查通过。
-- 工作主题：[导航基线](../workstreams/navigation_baseline/README.md)。
-- 审阅状态：待团队审阅。
+## Identity and Status
 
-## 固定协议及源码核对
+- Author: Codex.
+- Date: 2026-09-16, Australia/Brisbane.
+- Category: `diagnostic`; the scene preflight checks the benchmark task's scenes, starts, and sensors without running a navigation policy.
+- Status: checks passed for the protocol source, all 1,839 starts in 11 scenes, all trajectories from the formal single-episode, 20/200/full runs, and 8 example videos.
+- Workstream: [Navigation baseline](../workstreams/navigation_baseline/README.md).
+- Review status: awaiting team review.
+- Evidence paths under `outputs/` refer to the external, controlled runtime directory; they are not artifacts included in this public repository.
 
-目标任务为 `R2R_VLNCE_v1-3 / val_unseen`。首个预先固定的回合为
-`1460`，场景为 `2azQ1b91cZZ`。从受控运行目录读取原有 manifest，
-不因结果更改回合选择。标注 SHA256 为
-`d173d8028537f30ab652dc5d24ead737e2b6010b6a4599f974351685710d18e8`。
+## Fixed Protocol and Source Verification
 
-| 项目 | 已核对的行为 |
+The target task is `R2R_VLNCE_v1-3 / val_unseen`. The first episode fixed in advance was
+`1460`, in scene `2azQ1b91cZZ`. The existing manifest was read from the controlled runtime directory;
+episode selection was not changed in response to results. The annotation SHA256 is
+`d173d8028537f30ab652dc5d24ead737e2b6010b6a4599f974351685710d18e8`.
+
+| Item | Verified behavior |
 | --- | --- |
-| 正式成功 | 已执行 STOP，且最终目标测地距离严格小于 3.0 m |
-| 等于 3.0 m | 不满足成功条件 |
-| STOP | 设置任务停止标志并返回当前位置观测；不移动机器人 |
-| Oracle success | 轨迹曾出现目标测地距离严格小于 3.0 m；不要求当时 STOP |
-| DistanceToGoal | `POINT` 配置下使用到目标点的测地距离，不是欧氏距离 |
-| 动作 | 前进 0.25 m，左右转 15° |
-| 相机 | RGB/depth 均为 640 × 480，HFOV 79°，相机高度 1.25 m |
-| 终止上限 | 正式配置为 500 步 |
-| 评估入口构造的输入 | RGB、depth、GPS/compass 及高度派生的相机位姿、相机内参；模型实际使用范围见下文 |
+| Benchmark success | STOP has been executed and the final geodesic distance to the goal is strictly less than 3.0 m |
+| Exactly 3.0 m | Does not satisfy the success criterion |
+| STOP | Sets the task's stop flag and returns the observation at the current position; does not move the robot |
+| Oracle success | The trajectory reaches a geodesic distance to the goal strictly less than 3.0 m at least once; STOP is not required at that point |
+| DistanceToGoal | With the `POINT` configuration, uses geodesic distance to the goal point, not Euclidean distance |
+| Actions | Move forward 0.25 m; turn left/right 15° |
+| Camera | RGB/depth are both 640 × 480, HFOV 79°, camera height 1.25 m |
+| Termination limit | 500 steps in the formal evaluation configuration |
+| Inputs constructed by the evaluation entry point | RGB, depth, camera pose derived from GPS/compass and height, and camera intrinsics; the model's actual use of these inputs is described below |
 
-依据锁定 [Habitat-Lab v0.2.4 的导航任务实现](https://github.com/facebookresearch/habitat-lab/blob/v0.2.4/habitat-lab/habitat/tasks/nav/nav.py)，
-`Success.update_metric` 同时检查停止标志和严格距离比较；
-`StopAction.step` 不执行运动；`DistanceToGoal` 调用测地距离计算。
-StreamVLN 的 `OracleSuccess` 注释写成了 `<=`，但锁定实现实际执行
-`d < 3.0`，本验收和后续解释以实现为准。
+In the pinned [Habitat-Lab v0.2.4 navigation task implementation](https://github.com/facebookresearch/habitat-lab/blob/v0.2.4/habitat-lab/habitat/tasks/nav/nav.py),
+`Success.update_metric` checks both the stop flag and the strict distance comparison;
+`StopAction.step` does not perform motion; and `DistanceToGoal` calls the geodesic distance calculation.
+The comment for StreamVLN's `OracleSuccess` says `<=`, but the pinned implementation actually evaluates
+`d < 3.0`. This acceptance check and subsequent interpretation follow the implementation.
 
-StreamVLN 输入处理保持原有顺序：归一化 depth 经原过滤函数处理后恢复
-米制深度，再按上游图像预处理进入模型。GPS/compass 和高度构成相机位姿。
-目标点、reference path、oracle 路径用于任务计分或显示，没有新增到模型输入。
-当前锁定模型的 `encode_rgbd` 视觉特征计算只使用 RGB，并未使用传入的 depth、pose 或 intrinsics。
-本验收覆盖这些传感器和输入转换，不证明模型已执行几何融合。
+StreamVLN input processing retains the original order: normalized depth passes through the original filtering function, is restored to metric depth,
+and then enters the model through the upstream image preprocessing. GPS/compass and height form the camera pose.
+Goal points, the reference path, and oracle paths are used for task scoring or visualization; they have not been added to the model inputs.
+The pinned model's `encode_rgbd` visual feature computation uses RGB only and does not use the supplied depth, pose, or intrinsics.
+This acceptance check covers those sensors and input transformations; it does not establish that the model performs geometric fusion.
 
-## 场景验收方式
+## Scene Acceptance Procedure
 
-脚本：[check_mp3d_scene.py](../../scripts/check_mp3d_scene.py)。
+Script: [check_mp3d_scene.py](../../scripts/check_mp3d_scene.py).
 
-1. 核对 manifest 数量、回合身份及标注哈希。
-2. 仅访问 manifest 指定的本地 GLB 和原配 navmesh；核对 GLB 容器头和文件长度。
-3. 通过实际 Habitat Env 加载任务，保持官方起点与朝向。
-4. 检查起点可导航、起点未被替换、传感器和初始计分值有限。
-5. 检查真实 NVIDIA EGL 上下文与配置要求的物理 GPU。
-6. 保存原始观测、文件哈希及报告，并比较验收前后的 navmesh 哈希。
+1. Check the manifest count, episode identities, and annotation hash.
+2. Access only the local GLB and original navmesh specified by the manifest; verify the GLB container header and file length.
+3. Load the task through an actual Habitat Env, preserving the official starting position and orientation.
+4. Check that the start is navigable, has not been replaced, and that sensor values and initial scores are finite.
+5. Check the actual NVIDIA EGL context and the physical GPU required by the configuration.
+6. Save raw observations, file hashes, and the report, and compare navmesh hashes before and after the check.
 
-不下载数据、不生成替代 navmesh、不加载模型。原始场景、观测和完整日志
-仅保存于受控运行目录；公开仓库只保留代码与本摘要。
+The scene preflight does not download data, generate a replacement navmesh, or load the model. Raw scenes, observations, and complete logs
+are stored only in the controlled runtime directory; the public scene-preflight materials consist of the code and this report.
 
 ```bash
 source scripts/activate.sh
@@ -63,123 +66,122 @@ CUDA_VISIBLE_DEVICES=1 python scripts/check_mp3d_scene.py \
   --output-dir "$VLN_RUNTIME_ROOT/outputs/mp3d_scene_one_check"
 ```
 
-## 首场景实测结果
+## Measured Results for the First Scene
 
-`outputs/mp3d_scene_one_check/report.json` 记录了真实执行结果：
+`outputs/mp3d_scene_one_check/report.json` records the actual execution results:
 
-| 检查 | 结果 |
+| Check | Result |
 | --- | --- |
-| 官方回合与场景 | `1460 / 2azQ1b91cZZ` |
-| 原配 navmesh | 加载成功；检查前后 SHA256 相同 |
-| 原始起点 | 未修改；`is_navigable=True`；到网格最近点的距离为 0 m |
-| 初始目标测地距离 | 5.3725433349609375 m |
-| 传感器 | RGB `(480,640,3)`、depth `(480,640,1)`、GPS `(2,)`、compass `(1,)`，全部数值有限 |
-| 图像检查 | 原始 RGB 首帧已查看，可辨认有纹理的室内场景；RGB 像素标准差 54.75 |
-| 渲染设备 | NVIDIA EGL 1.5 / RTX 4090，实测物理 GPU 1 |
-| 总验收耗时 | 5.085 s；完成后进程退出并释放 GPU |
+| Episode and scene from the official dataset | `1460 / 2azQ1b91cZZ` |
+| Original navmesh | Loaded successfully; SHA256 unchanged before and after the check |
+| Original start | Unmodified; `is_navigable=True`; distance to the nearest mesh point is 0 m |
+| Initial geodesic distance to the goal | 5.3725433349609375 m |
+| Sensors | RGB `(480,640,3)`, depth `(480,640,1)`, GPS `(2,)`, compass `(1,)`; all values finite |
+| Image inspection | The original first RGB frame was viewed and showed a recognizable textured indoor scene; RGB pixel standard deviation 54.75 |
+| Rendering device | NVIDIA EGL 1.5 / RTX 4090; physical GPU 1 verified |
+| Total acceptance-check time | 5.085 s; the process exited and released the GPU afterward |
 
-起点可导航判断沿用 Habitat-Sim 默认 `max_y_delta=0.5 m`；报告另外记录每个
-起点的三轴网格偏差与精确距离，不能把这个容差解释为强制贴地或位置修正。
-只读计算最近网格点用于诊断，从未用它替换官方起点。
+Start navigability uses Habitat-Sim's default `max_y_delta=0.5 m`. The report also records each start's
+three-axis offset from the mesh and its exact distance. This tolerance must not be interpreted as enforced ground snapping or a position correction.
+The nearest mesh point is computed read-only for diagnosis and never used to replace the official start.
 
-## 已完成轨迹的独立核查
+## Independent Checks of Completed Trajectories
 
-[audit_r2r_trace.py](../../scripts/audit_r2r_trace.py) 在正式运行退出后，要求
-完整有效覆盖和两个退出码均为 0。它只加载原配 navmesh 的 CPU PathFinder，
-按保存的实际位置重算测地距离、Oracle、STOP 成功及 SPL，并比对生成文本、
-完整动作队列、每步轨迹和回合汇总。navmesh SHA256 必须匹配运行身份记录。
-恢复运行时按首次生成边界分段，保留历史失败段，只接受与完成记录严格相符的
-轨迹；身份串线、缺边界、完成后出现未完成尝试或非等价多解均报错。
-计算复现 Habitat-Lab 的位置更新容差和 float32 步长；比较误差保存到运行数据盘。
+[audit_r2r_trace.py](../../scripts/audit_r2r_trace.py) runs after the formal evaluation exits and requires
+complete valid coverage and both exit codes to be 0. It loads only the original navmesh into a CPU PathFinder,
+recomputes geodesic distances, Oracle success, STOP-based success, and SPL from the saved actual positions, and compares the generated text,
+complete action queues, per-step trajectories, and episode summaries. The navmesh SHA256 must match the run identity record.
+For resumed runs, it segments records at the first-generation boundaries, preserves historical failed segments, and accepts only trajectories that strictly match the completion record.
+Mixed identities, missing boundaries, an unfinished attempt after completion, or multiple non-equivalent matches all produce errors.
+The calculation reproduces Habitat-Lab's position-update tolerance and float32 step distances; comparison errors are saved on the runtime data disk.
 
-可选视频检查只解码已存在的 MP4，核对帧数为执行步数加初始帧，抽取首、中、
-末帧供查看。显示图中的目标与地图不进入模型输入。
+Optional video checks decode existing MP4 files only, verify that the frame count equals executed steps plus the initial frame, and extract first,
+middle, and last frames for inspection. Goals and maps shown in the visualization do not enter the model inputs.
 
-首个正式回合 `r2r_one_20260916 / 1460` 已完成，两个退出码均为 0。
-`outputs/r2r_one_20260916_audit/report.json` 与 `visual_review.json` 记录：
+The first formal baseline episode, `r2r_one_20260916 / 1460`, completed with both exit codes equal to 0.
+`outputs/r2r_one_20260916_audit/report.json` and `visual_review.json` record:
 
-| 检查 | 实测 |
+| Check | Measured result |
 | --- | --- |
-| 终止与动作 | 56 步，最后执行 STOP；14 次生成，无无效输出 |
-| 正式指标 | Success 1；SPL 0.6714902053970067；终点测地距离 2.2606375217437744 m |
-| Oracle | Success 1；最小目标测地距离 0.23507310450077057 m |
-| CPU 独立重算 | 上述五项指标与保存结果的绝对误差全部为 0 |
-| 实际路径长度 | 用于 Habitat SPL 的累积长度 8.000925838947296 m |
-| 原始位姿与动作记录 | 官方起点一致；56 条动作及14条生成记录与完整动作队列、回合轨迹一致 |
-| 原始视频 | H.264，1456 × 480（RGB 与地图组合），6 fps，57 帧，9.5 s；全部解码通过 |
-| 首中末帧 | 已查看帧 0 / 28 / 56，起点、楼梯上的移动视角、终止字幕与轨迹吻合 |
+| Termination and actions | 56 steps, ending with STOP; 14 generations, no invalid outputs |
+| Benchmark metrics | Success 1; SPL 0.6714902053970067; final geodesic distance 2.2606375217437744 m |
+| Oracle | Success 1; minimum geodesic distance to the goal 0.23507310450077057 m |
+| Independent CPU recomputation | Absolute errors for all five metrics above against the saved results were 0 |
+| Actual path length | Accumulated length used for Habitat SPL: 8.000925838947296 m |
+| Original poses and action records | Official start matched; 56 action records and 14 generation records were consistent with the complete action queues and episode trajectory |
+| Original video | H.264, 1456 × 480 (RGB and map combined), 6 fps, 57 frames, 9.5 s; complete decoding passed |
+| First/middle/last frames | Frames 0 / 28 / 56 were viewed; the start, moving viewpoint on the stairs, and termination captions matched the trajectory |
 
-导航成功使用官方 STOP 与严格 3 m 判据；不能由该结果断言准确停在指令
-指定的某一级台阶。播放速度 6 fps 不是模型真实推理速度。单回合成功也不是
-完整 val_unseen 性能估计。完整集合的核查结果见本页末节。
+Navigation success uses the official STOP requirement and strict 3 m criterion. This result does not establish that the agent stopped precisely on the particular stair specified by the instruction.
+The 6 fps playback rate is not the model's actual inference speed. A single successful episode is not an estimate of performance on the complete val_unseen split.
+Checks of the complete set are reported in the final section of this page.
 
-## 全部 1839 个起点验收
+## Acceptance Checks for All 1,839 Starts
 
-`outputs/mp3d_all_starts_check/report.json` 记录了全量验收：11 个场景、1839 个
-起点全部通过，耗时 43.101 s，实测物理 GPU 0 / NVIDIA EGL。所有原始起点未改，
-均可导航；RGB/depth/GPS/compass 及初始任务指标全部有限。初始目标测地距离
-范围为 3.849664–21.044659 m，没有不可达目标。
+`outputs/mp3d_all_starts_check/report.json` records the complete acceptance check: all 1,839 starts in 11 scenes
+passed in 43.101 s, with physical GPU 0 / NVIDIA EGL verified. All original starts remained unmodified
+and were navigable. RGB/depth/GPS/compass and initial task metrics were all finite. Initial geodesic distances to the goal
+ranged from 3.849664 to 21.044659 m, with no unreachable goals.
 
-15 个起点的最近网格点存在仅浮点精度级别的差异，最大距离为
-`4.214685e-8 m`；报告保留三轴偏差。原配 navmesh 前后 SHA256 一致，并在本次
-预检中设置了内存重建拒绝保护，未触发任何重建。进程已退出并释放 GPU。
+For 15 starts, the nearest mesh point differed only at floating-point precision, with a maximum distance of
+`4.214685e-8 m`; the report preserves the three-axis offsets. Original navmesh SHA256 values were unchanged before and after the check.
+This preflight enabled a guard rejecting in-memory recomputation, and no recomputation was triggered. The process exited and released the GPU.
 
-每场景仅保存一组原始观测，11 张 RGB 已实际查看。9 张显示室内结构或家具；
-`X7HyMhZNoso / 46` 和 `TbHJrupSAjP / 4` 的官方起始视角主要面向近处低纹理
-表面，米制深度分别约 0.539–0.551 m 和 0.446–1.266 m，数据有限、位置可导航。
-未为了获得更清楚的画面修改起点。图像外观仅每场景抽查一次，数值检查覆盖全部起点。
+Only one set of raw observations was saved per scene, and all 11 RGB images were actually viewed. Nine showed indoor structures or furniture.
+The official starting views for `X7HyMhZNoso / 46` and `TbHJrupSAjP / 4` mainly faced nearby surfaces with little texture;
+metric depths were approximately 0.539–0.551 m and 0.446–1.266 m, respectively. Data were finite and positions were navigable.
+Starts were not changed to obtain clearer images. Visual appearance was sampled once per scene; numerical checks covered every start.
 
-## 固定 20 回合结果与验收
+## Fixed 20-Episode Results and Acceptance Checks
 
-`r2r_smoke20_20260916` 的两个退出码均为 0，覆盖 20/20；没有技术错误、恢复
-重跑或重复完成记录。这个固定子集的 SR 为 `0.35`，SPL 为
-`0.28056877819660325`：7 次成功、12 次在成功范围外 STOP、1 次达到 500 步上限。
-其中 2 次轨迹进入过成功区域，最终没有成功；这属于观察到的行为，不单独证明失败原因。
+Both exit codes for `r2r_smoke20_20260916` were 0, with 20/20 coverage and no technical errors,
+recovery reruns, or duplicate completion records. This fixed subset had SR `0.35` and SPL
+`0.28056877819660325`: 7 successes, 12 STOPs outside the success region, and 1 episode reaching the 500-step limit.
+Two failed trajectories had entered the success region earlier. This is an observed behavior and does not, by itself, establish the cause of failure.
 
-`outputs/r2r_smoke20_20260916_audit/report.json` 对全部 20 回合进行了独立 CPU
-重算，100 项指标比较（每回合 5 项）的绝对误差全部为 0。所有 navmesh 与运行
-身份记录中的 SHA256 相符，全部生成队列、实际动作、位姿和终止记录一致。
+`outputs/r2r_smoke20_20260916_audit/report.json` independently recomputed all 20 episodes on the CPU.
+Absolute errors for all 100 metric comparisons (5 per episode) were 0. Every navmesh matched the SHA256 in the run identity record,
+and all generation queues, actual actions, poses, and termination records were consistent.
 
-20 个预期原视频均存在。按结果类别、失败现象及场景多样性选出的 8 个原视频
-完整解码通过，帧数全部等于动作步数加 1，6 fps。该演示集合是有目的的案例
-选择，不能用它的成功比例估计总体性能；20 回合本身也不能代替完整 1839 回合。
+All 20 expected original videos were present. Eight original videos selected by outcome category, observed failure behavior, and scene diversity
+passed complete decoding. Every frame count equaled the number of action steps plus 1, at 6 fps. This demonstration set consists of deliberately selected cases;
+its success fraction cannot estimate overall performance, and the 20 episodes themselves cannot replace the full set of 1,839.
 
-8 段视频的 24 张首、中、末帧均已由两位 agent 实际查看并与动作、位姿、
-终止字幕和指标核对；完整记录位于同一 audit 目录的 `visual_review.json`。
-演示目录为 `outputs/demos/20260916/`，含 8 个原始 MP4 硬链接、`index.json`
-及 `README.md`，覆盖 7 个场景、1 个成功例、6 个范围外 STOP 例和1个步数上限例。
-每段索引包含来源视频 SHA256、动作 SHA256、种子、指标、抽查帧号及报告引用。
-硬链接与原文件 inode 相同，共引用 61,650,484 字节的原始视频，没有改帧或为演示重跑。
+Two agents actually viewed all 24 first, middle, and last frames from the 8 videos and checked them against actions, poses,
+termination captions, and metrics. The complete record is `visual_review.json` in the same audit directory.
+The demonstration directory, `outputs/demos/20260916/`, contains hard links to the 8 original MP4 files, `index.json`,
+and `README.md`. It covers 7 scenes, 1 successful case, 6 STOPs outside the success region, and 1 step-limit case.
+Each index entry contains the source video SHA256, action SHA256, seed, metrics, sampled frame numbers, and report references.
+The hard links share inodes with the originals and reference 61,650,484 bytes of original video in total. Frames were not edited and navigation was not rerun for demonstration purposes.
 
-| 回合 | 步数 / 帧数 | 结果 |
+| Episode | Steps / frames | Outcome |
 | --- | --- | --- |
-| 1460 | 56 / 57 | 成功 |
-| 495 | 45 / 46 | 成功范围外 STOP |
-| 47 | 114 / 115 | 成功范围外 STOP |
-| 1590 | 36 / 37 | 成功范围外 STOP |
-| 433 | 500 / 501 | 步数上限 |
-| 211 | 55 / 56 | 曾进入成功区，最终在范围外 STOP |
-| 1121 | 65 / 66 | 成功范围外 STOP |
-| 730 | 66 / 67 | 成功范围外 STOP |
+| 1460 | 56 / 57 | Success |
+| 495 | 45 / 46 | STOP outside the success region |
+| 47 | 114 / 115 | STOP outside the success region |
+| 1590 | 36 / 37 | STOP outside the success region |
+| 433 | 500 / 501 | Step limit |
+| 211 | 55 / 56 | Entered the success region, then eventually executed STOP outside it |
+| 1121 | 65 / 66 | STOP outside the success region |
+| 730 | 66 / 67 | STOP outside the success region |
 
-画面限制已保留：扫描纹理有局部空洞，部分起始视角朝向近墙，跨高度路线的
-二维地图可能出现大片白底，个别地图标记在边缘局部裁切。回合 433 的中末帧
-视角相似，对应保存轨迹的相同位置、不同朝向；不能仅凭抽帧把它判为视频卡顿。
-该回合 331 次前进中有 326 次位移小于 0.025 m，是观察到的近乎原地行为，
-不是由此直接确定的失败原因。完整解码及抽帧核查也不等于对所有帧与未保存的
-原始 RGB 做逐像素证明。
+Visual limitations have been retained: scan textures contain local holes, some initial views face a nearby wall,
+2D maps for routes spanning different heights may show large white areas, and some map markers are partially cropped at the edge.
+The middle and last frames of episode 433 have similar views, corresponding to the same recorded position with different orientations;
+sampled frames alone cannot establish that the video froze.
+Of this episode's 331 forward actions, 326 displaced the agent by less than 0.025 m. This is observed near-stationary behavior,
+not a directly established failure cause. Complete decoding and sampled-frame checks also do not amount to a pixel-by-pixel proof against every original RGB frame, which was not saved.
 
+## Audits of the Fixed 200 Episodes and the Complete 1,839 Episodes
 
-## 固定 200 回合与完整 1839 回合审计
+The 200-episode stage had both exit codes equal to 0 and 200/200 coverage. Errors for all 1,000 metric comparisons in the independent CPU check were 0.
+The full stage likewise had both exit codes equal to 0 and 1,839/1,839 coverage, with zero technical errors, missing episodes, duplicates, or conflicts.
 
-200 阶段两个退出码均为 0，覆盖 200/200；独立 CPU 检查的 1,000 项指标比较误差全部为 0。
-完整阶段两个退出码同样为 0，覆盖 1839/1839，技术错误、缺失、重复和冲突均为 0。
+`outputs/r2r_baseline_20260916_full_audit/report.json` reports `passed` and took 7.963 s:
 
-`outputs/r2r_baseline_20260916_full_audit/report.json` 的状态为 `passed`，耗时 7.963 s：
+- Absolute errors for all 1,839 × 5 = 9,195 metric comparisons were 0.
+- All 1,839 official starts were unmodified; all trajectories, generated action queues, episode identities, and termination records passed verification.
+- All 11 original navmesh SHA256 values matched the formal baseline run identity; the CPU PathFinder did not generate replacement meshes.
+- The full stage did not record videos. The 8 examples on this page retain their provenance from the fixed 20-episode run.
 
-- 1,839 × 5 = 9,195 项指标比较的绝对误差全部为 0。
-- 1,839 个官方起点未修改；全部轨迹、生成动作队列、回合身份及终止记录通过核对。
-- 11 个原 navmesh SHA256 与正式运行身份一致；CPU PathFinder 没有生成替代网格。
-- 完整阶段未录制视频；本页 8 个示例继续保留固定 20 回合的来源。
-
-全量 SR 56.2806%、SPL 0.500465；完整逐场景成绩、失败现象和资源分析见[基线报告](2026-09-16_r2r_baseline.md)。
+Full-set SR was 56.2806% and SPL was 0.500465. See the [baseline report](2026-09-16_r2r_baseline.md) for complete per-scene scores, failure observations, and resource analysis.

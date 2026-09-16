@@ -1,32 +1,34 @@
-# 工作日志：<任务标题>
+# Worklog: `<task title>`
 
-- 作者：<显示名>
-- 日期与时区：<YYYY-MM-DD、时区>
-- 任务 / 工作主题：<一句话任务与相对链接>
-- 状态：<进行中 / 已完成 / 部分完成 / 阻塞>
-- 关联提交 / PR / 实验 / ADR：<可公开标识或链接>
-- 审阅状态：<草稿 / 待审阅 / 已审阅 / 需修订>
-- 审阅者与日期：<显示名、日期或待填写>
+English | [简体中文](TEMPLATE.zh-CN.md)
 
-## 变更
+- Author: `<display name>`
+- Date and time zone: `<YYYY-MM-DD, time zone>`
+- Task / workstream: `<one-sentence task and relative link>`
+- Status: `<in progress / completed / partially completed / blocked>`
+- Related commit / PR / experiment / ADR: `<public identifier or link>`
+- Review status: `<draft / awaiting review / reviewed / revision required>`
+- Reviewer and date: `<display name, date, or to be filled in>`
 
-<修改了哪些文件或行为，为什么修改。代码路径使用仓库相对路径。>
+## Changes
 
-## 证据与验证
+`<Which files or behaviors changed, and why. Use repository-relative code paths.>`
 
-| 检查项 | 实际执行内容 | 结果 | 证据编号或公开记录 |
+## Evidence and validation
+
+| Check | What was actually run | Result | Evidence identifier or public record |
 | --- | --- | --- | --- |
-| 待填 | 待填 | 未测 / 通过 / 未通过 | 待填 |
+| To be filled in | To be filled in | Not tested / passed / failed | To be filled in |
 
-<未执行的检查写明原因。示例命令、预期结果与旧入口历史结果不能写成新代码的通过证据。>
+`<Explain checks that were not run. Example commands, expected results, and historical results from old entry points must not be presented as evidence that new code passed.>`
 
-## 结果与限制
+## Results and limitations
 
-<已观察事实、尚未验证的部分、受限条件；涉及导航时明确 diagnostic 或 baseline。>
+`<Observed facts, unverified aspects, and constraints; explicitly state diagnostic or baseline when discussing navigation.>`
 
-## 下一步与交接
+## Next steps and handover
 
-- 下一项任务：<具体动作>
-- 负责人：<显示名或待认领>
-- 完成条件：<可检查的结果>
-- 阻塞与所需输入：<不包含凭据或私密地址>
+- Next task: `<specific action>`
+- Owner: `<display name or unassigned>`
+- Completion criteria: `<verifiable result>`
+- Blockers and required inputs: `<exclude credentials and private addresses>`

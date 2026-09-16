@@ -1,36 +1,43 @@
 # VLM Robot
 
-面向团队协作的视觉语言导航研究代码。数据集、环境和策略通过独立接口组合，
-核心运行器不依赖 GPU、Habitat 或特定数据集。
+Composable visual-language navigation research tools for team collaboration.
+Datasets, environments, and policies have separate interfaces; the core runner
+requires neither a GPU nor Habitat nor a particular dataset.
 
-当前提供 JSON / R2R 标注读取器、二维 Grid / Habitat 环境、Scripted / StreamVLN 策略，
-也可通过 `module:Class` 接入团队自己的实现。真实机器人、Isaac Sim 等后端需要另写适配器，尚未实现。
+Available components include JSON / R2R annotation readers, Grid / Habitat
+backends, and Scripted / StreamVLN policies. Custom implementations can be
+loaded through `module:Class`. Real robots, Isaac Sim, and other backends still
+require their own adapters.
 
-**团队文档入口：[doc/README.md](doc/README.md)** · [研究状态](doc/research_status.md) · [实验汇报](doc/experiments/2026-09-16_r2r_baseline.md) · [演示视频](doc/demos/2026-09-16/README.md) · [贡献方式](CONTRIBUTING.md)
+**Team documentation: [English](doc/README.md) / [Chinese](doc/README.zh-CN.md)** · [Research status](doc/research_status.md) · [Experiment report](doc/experiments/2026-09-16_r2r_baseline.md) · [Demo videos](doc/demos/2026-09-16/README.md) · [Contributing](CONTRIBUTING.md)
 
-本次已完成核心测试、纯代码导出运行，以及公共场景新旧入口的同种子动作/观测对照。
-完整证据范围见[模块化迁移验收](doc/experiments/modular_migration.md)。
+Core tests, runs from a code-only export, and comparisons of actions and
+observations between the old and new entry points on a public scene have passed
+with the same seed. See the [modular migration report](doc/experiments/modular_migration.md)
+for the scope of that evidence. Team documents and reports provide separate
+English and Chinese versions with language links at the top of each page.
 
-## 文件分区
+## Repository layout
 
-| 目录 | 用途 | 是否提交 |
+| Location | Purpose | Tracked in Git? |
 | --- | --- | --- |
-| `src/vln_robot/` | 契约、组件注册、运行器、环境/数据/策略适配 | 是 |
-| `configs/examples/`、`examples/` | 可移植配置与自建诊断样例 | 是 |
-| `integrations/streamvln/` | 固定基线脚本、依赖约束、上游版本和补丁 | 是 |
-| `scripts/`、`tests/`、`.github/` | 运行工具、测试和 CI | 是 |
-| `doc/` | 设计、成员工作、实验摘要、会议、论文写作 | 是，提交前审阅 |
-| `doc/demos/` | 已审阅的研究演示视频、来源说明与校验清单 | 是，仅精确允许的文件 |
-| `doc/internal/` | 本机内部笔记与受限证据索引 | 否；成员共享需受控存储 |
-| `.local/`、`configs/local/` | 本机配置与临时工作文件 | 否 |
-| 外部运行目录 | 模型、场景、环境、缓存、原始日志和全部录制 | 否；选定视频另行审阅复制 |
+| `src/vln_robot/` | Contracts, registry, runner, and environment/dataset/policy adapters | Yes |
+| `configs/examples/`, `examples/` | Portable configurations and synthetic diagnostic examples | Yes |
+| `integrations/streamvln/` | Pinned baseline scripts, dependency constraints, upstream versions, and patches | Yes |
+| `scripts/`, `tests/`, `.github/` | Tools, tests, and CI | Yes |
+| `doc/` | Design, team work, experiment summaries, meetings, and paper writing | Yes, after review |
+| `doc/demos/` | Reviewed research videos, source notes, and checksums | Only explicitly allowed files |
+| `doc/internal/` | Local internal notes and restricted evidence indexes | No; shared access requires controlled storage |
+| `.local/`, `configs/local/` | Machine configuration and temporary work | No |
+| External runtime directory | Models, scenes, environments, caches, raw logs, and all recordings | No; selected videos are reviewed and copied separately |
 
-现有部署可从本机忽略的 `baseline` 快捷入口访问。原始主机部署 prompt 也留在本机，
-不进入公开仓库。所有公开配置通过环境变量引用运行资产。
+The existing local deployment is accessible through the ignored `baseline`
+shortcut. The original machine deployment prompt also stays local. Public
+configurations reference runtime assets through environment variables.
 
-## 快速运行：不需要 GPU 或下载数据
+## Quick start: no GPU or dataset download required
 
-在仓库根目录使用 Python 3.9 或更新版本：
+Run from the repository root with Python 3.9 or newer:
 
 ```bash
 PYTHONPATH=src python -m vln_robot list-components
@@ -42,24 +49,28 @@ PYTHONPATH=src python -m vln_robot run \
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-Grid 是执行转向、前进、碰撞与 STOP 的二维合成诊断环境。
-Scripted 策略执行预设动作，不代表模型理解指令。所有通用运行器结果都带 `benchmark: false`。
-重复运行请换新的输出目录；运行器拒绝覆盖已有证据。
-也可在自己的虚拟环境中 `python -m pip install --no-deps -e .`，使用 `vln-robot` 命令。
+Grid is a synthetic 2D diagnostic environment with turning, forward movement,
+collisions, and STOP. The Scripted policy follows predefined actions; it does
+not demonstrate instruction understanding. All generic-runner results carry
+`benchmark: false`. Use a new output directory for each run: the runner refuses
+to overwrite existing evidence. You can also install into your own virtual
+environment with `python -m pip install --no-deps -e .` and use `vln-robot`.
 
-## 使用本机 Habitat 和 StreamVLN
+## Run Habitat and StreamVLN locally
 
-首次在新机器上复制并填写本机配置，配置外部大容量磁盘上的运行目录：
+On a new machine, copy and edit the local configuration to point to an external
+runtime directory on a disk with sufficient capacity:
 
 ```bash
 mkdir -p .local
 test -e .local/paths.env || cp configs/paths.env.example .local/paths.env
-# 编辑 .local/paths.env 后，再加载配置。
+# Edit .local/paths.env before activating the environment.
 source scripts/activate.sh
 ```
 
-已有本机配置时直接 `source scripts/activate.sh`。完整依赖、模型和场景准备步骤见
-[固定基线接入说明](integrations/streamvln/README.md)。运行公共场景诊断：
+If the local configuration already exists, use `source scripts/activate.sh`.
+See the [pinned baseline integration guide](integrations/streamvln/README.md) for
+dependencies, models, and scene preparation. Run public-scene diagnostics with:
 
 ```bash
 CUDA_VISIBLE_DEVICES=1 python -m vln_robot run \
@@ -70,32 +81,42 @@ CUDA_VISIBLE_DEVICES=1 python -m vln_robot run \
   --output-dir "$VLN_RUNTIME_ROOT/outputs/modular_streamvln_repeat"
 ```
 
-GPU 编号按本机可用设备调整；示例使用可见设备 `cuda:0` / simulator GPU 0。
-公共场景无 R2R 目标计分。MP3D 所需 11 个场景已就绪，真实 R2R 单回合、20、200 与完整
-1,839 回合评估均已完成。全量 SR 为 **56.28%**、SPL 为 **0.5005**，覆盖率 100%，
-技术异常为 0，独立 CPU 计分与轨迹复核通过；详见[基线实测报告](doc/experiments/2026-09-16_r2r_baseline.md)。
-仓库收录的 [8 段研究演示](doc/demos/2026-09-16/README.md)来自 20 回合验收阶段，
-展示成功、区域外停止和步数上限案例。案例经过选择，其成功比例不代表全量成绩。
-使用 [scripts/run_legacy.sh](scripts/run_legacy.sh) 执行固定基线分阶段评估。
+Choose an available physical GPU. These examples address the selected device as
+`cuda:0` / simulator GPU 0. Public-scene diagnostics have no R2R goal scoring.
+On the deployment machine, all 11 required MP3D scenes are ready, and the real
+R2R one-episode, 20-episode, 200-episode, and full **1,839-episode** evaluations
+have completed. The full run achieved **SR 56.28%** and **SPL 0.5005**, with 100%
+coverage and no technical errors. Independent CPU scoring and trajectory checks
+passed; see the [baseline report](doc/experiments/2026-09-16_r2r_baseline.md).
 
-通用接口的真实 Habitat GPU 复测也已通过，另完成真实 R2R 单回合模型闭环诊断。
-这些检查仍标为 `benchmark: false`，尚未证明通用入口与正式 R2R 全协议等价；
-详见[通用接口补充验收](doc/experiments/2026-09-16_generic_runtime_hardening.md)。
+The [8 research demos](doc/demos/2026-09-16/README.md) come from the 20-episode
+acceptance run and show success, stopping outside the success region, and a step
+limit. These cases were selected deliberately; their success fraction does not
+estimate full-benchmark performance. Use [scripts/run_legacy.sh](scripts/run_legacy.sh)
+for the staged evaluation through the pinned baseline entry point.
 
-## 接入其他环境或数据集
+The generic Habitat adapter also passed real GPU checks and a real R2R
+single-episode model-loop diagnostic. These remain `benchmark: false`; full
+protocol equivalence between the generic runner and formal R2R evaluation has
+not been established. See the [additional interface validation](doc/experiments/2026-09-16_generic_runtime_hardening.md).
 
-参照 [contracts.py](src/vln_robot/contracts.py) 和 [架构说明](doc/architecture.md)：
+## Add an environment or dataset
 
-- 数据读取器：`load()` 返回 `Episode` 列表。
-- 环境：`reset()`、`step()`、`metrics()`、`close()`。
-- 策略：`reset(Task, seed)`、`act(Observation)`、`close()`。
+See [contracts.py](src/vln_robot/contracts.py) and the [architecture](doc/architecture.md):
 
-在配置中用 `{"classpath": "team_package.simulator:TeamBackend", "options": {...}}`
-替换相应组件即可，无须改运行器。策略只接收指令和传感器观测；目标位置、参考轨迹保留在评估侧。
-自定义插件是本机可信 Python 代码，应先审阅再运行。
-不同策略有各自的传感器和动作尺度要求，见架构说明。
+- Dataset: `load()` returns a list of `Episode` objects.
+- Backend: `reset()`, `step()`, `metrics()`, and `close()`.
+- Policy: `reset(Task, seed)`, `act(Observation)`, and `close()`.
 
-## GitHub 提交与保密
+Replace a component in the configuration with
+`{"classpath": "team_package.simulator:TeamBackend", "options": {...}}` without
+changing the runner. Policies receive instructions and sensor observations;
+goal positions and reference trajectories remain on the evaluation side.
+Custom plugins execute trusted local Python code and must be reviewed before
+use. Policies may require different sensors and action scales; see the
+architecture document.
+
+## Publication checks and confidential material
 
 ```bash
 bash scripts/install_hooks.sh
@@ -106,22 +127,33 @@ python scripts/check_publication.py --history
 git diff --cached --stat
 ```
 
-检查覆盖目录边界、大文件、符号链接、常见令牌、私钥、个人目录和非公开网络地址，
-只报告文件名及命中规则。提交钩子检查整个暂存区，推送钩子还检查可达历史。
-新克隆需运行安装钩子的命令；自动扫描不能保证识别所有秘密，文档仍需成员审阅。
-视频仅对已审阅的路径、字节数和 SHA-256 开放例外；新增或替换视频需重新审阅并更新检查器，
-不能仅修改视频清单来放行其他二进制文件。
+Checks cover directory boundaries, large files, symlinks, common tokens,
+private keys, personal filesystem paths, and nonpublic network addresses.
+They report only filenames and rule names. The commit hook checks the entire
+index; the push hook also checks reachable history. Install the hooks after
+each new clone. Automated scanning cannot find every secret, so documents still
+need human review.
 
-`doc/internal/` 不会随 Git 同步，也没有因忽略规则而加密。
-机密成员协作方式见 [公开与内部协作边界](doc/collaboration.md)。
-项目许可尚待团队确定；第三方代码和补丁范围见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+Video exceptions require an exact reviewed path, byte count, and SHA-256.
+New or replacement videos require review and a checker update; changing the
+manifest alone cannot allow other binary files.
 
-### 仓库独立身份
+`doc/internal/` is neither synchronized by Git nor encrypted by ignore rules.
+See the [public/internal collaboration boundary](doc/collaboration.md).
+The team has not yet selected a project license; see [THIRD_PARTY.md](THIRD_PARTY.md)
+for third-party code and patch scope.
 
-Git 作者名与邮箱用 `git config --local user.name` / `user.email` 配置，
-只写入当前仓库 `.git/config`。本项目可以使用与其他仓库不同的身份。
-提交作者配置不等同于 GitHub 登录。当前远程为 `git@github.com:RealWayTrueX/VLM-Navigation.git`；
-部署机器使用仓库本地 `core.sshCommand` 选择专用 SSH 密钥，并禁用其他密钥及 agent 的继承。
-密钥保存在忽略的本机目录，GitHub 侧需添加为单仓库 Deploy key 并配置写权限；新克隆需自行配置认证。
-本机已隔离 HTTPS credential helper 继承，并启用按仓库路径区分凭据；
-后续认证不得把令牌写入远程 URL、脚本或公开文档。
+### Repository-specific Git identity
+
+Set the author with `git config --local user.name` and `user.email`. These
+settings live only in this repository's `.git/config`, allowing a different
+identity from other projects. Author metadata is separate from GitHub authentication.
+The remote is `git@github.com:RealWayTrueX/VLM-Navigation.git`.
+
+The deployment machine uses repository-local `core.sshCommand` to select a
+dedicated SSH key and disable inherited keys and agent identities. The key
+stays in an ignored local directory and is authorized as a repository-specific
+GitHub deploy key with write access. New clones must configure their own
+authentication. Inherited HTTPS credential helpers are also disabled locally,
+and credentials are separated by repository path. Never put tokens in remote
+URLs, scripts, or public documentation.

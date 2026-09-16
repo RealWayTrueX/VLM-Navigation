@@ -1,56 +1,58 @@
-# StreamVLN R2R 基线部署与评估
+# StreamVLN R2R Baseline Deployment and Evaluation
 
-- 日期：2026-09-16，Australia/Brisbane。
-- 状态：真实单回合、20、200 与完整 1,839 回合评估完成；全量独立 CPU 计分与轨迹复核通过。
-- 工作主题：[导航基线](../workstreams/navigation_baseline/README.md)。
-- 原始证据：外部运行目录 `outputs/` 与 `docs/`；不随 Git 发布。
-- 审阅状态：待团队审阅。
+English | [简体中文](2026-09-16_r2r_baseline.zh-CN.md)
 
-## 配置与来源
+- Date: 2026-09-16, Australia/Brisbane.
+- Status: actual single-episode, 20-episode, 200-episode, and complete 1,839-episode evaluations finished; independent CPU scoring and trajectory checks passed for the full set.
+- Workstream: [Navigation baseline](../workstreams/navigation_baseline/README.md).
+- Raw evidence: `outputs/` and `docs/` in the external runtime directory; these paths do not refer to artifacts included in this Git repository.
+- Review status: awaiting team review.
 
-| 项目 | 固定值 |
+## Configuration and Sources
+
+| Item | Fixed value |
 | --- | --- |
-| StreamVLN 源码 | `e48f6ff7e9201d93aae003e8f64b04c00cec13bc` |
+| StreamVLN source | `e48f6ff7e9201d93aae003e8f64b04c00cec13bc` |
 | Benchmark checkpoint | `mengwei0427/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3` |
-| checkpoint revision | `f1f76c66083c362ddfcd2610167f9c4e4a46c027` |
-| 视觉编码器 | `google/siglip-so400m-patch14-384`，revision `9fdffc58afc957d1a03a25b10dba0329ab15c2a3` |
-| 数据 | `R2R_VLNCE_v1-3 / val_unseen`，1,839 回合、11 场景 |
-| 标注 SHA256 | `d173d8028537f30ab652dc5d24ead737e2b6010b6a4599f974351685710d18e8` |
-| 场景 | 获授权的 MP3D Habitat GLB 与原配 navmesh；ZIP CRC 验证、本地 SHA256 留存 |
-| 环境 | Python 3.9.23；Torch 2.1.2+cu118；Transformers 4.45.1；FlashAttention 2.6.3；Habitat Sim/Lab 0.2.4 |
-| 设备 | 2 × RTX 4090；单回合与 20 回合用物理 GPU 1，200/full 双卡各加载一份模型 |
-| 观测与动作 | 640 × 480、HFOV 79°、相机高 1.25 m；前进 0.25 m、转向 15°、上限 500 步 |
-| 上下文 | `num_frames=32`、`num_history=8`、`num_future_steps=4`；不缩短历史或量化 |
-| 随机性 | 清单种子 20260915；逐回合种子由基本种子及规范回合键稳定派生 |
+| Checkpoint revision | `f1f76c66083c362ddfcd2610167f9c4e4a46c027` |
+| Vision encoder | `google/siglip-so400m-patch14-384`, revision `9fdffc58afc957d1a03a25b10dba0329ab15c2a3` |
+| Data | `R2R_VLNCE_v1-3 / val_unseen`, 1,839 episodes, 11 scenes |
+| Annotation SHA256 | `d173d8028537f30ab652dc5d24ead737e2b6010b6a4599f974351685710d18e8` |
+| Scenes | Authorized MP3D Habitat GLBs and their original navmeshes; ZIP CRC verified and local SHA256 values retained |
+| Environment | Python 3.9.23; Torch 2.1.2+cu118; Transformers 4.45.1; FlashAttention 2.6.3; Habitat Sim/Lab 0.2.4 |
+| Hardware | 2 × RTX 4090; physical GPU 1 for the single-episode and 20-episode stages; one model copy per GPU for the 200/full stages |
+| Observations and actions | 640 × 480, HFOV 79°, camera height 1.25 m; forward 0.25 m, turn 15°, maximum 500 steps |
+| Context | `num_frames=32`, `num_history=8`, `num_future_steps=4`; no shortened history or quantization |
+| Randomness | Manifest seed 20260915; per-episode seeds are stably derived from the base seed and canonical episode key |
 
-20/200 清单在查看成绩前固定，按场景平衡选择，且 1 ⊂ 20 ⊂ 200 ⊂ full。
-这些子集适合工程验收，不能当作全量成功率的无偏估计。
+The 20/200 manifests were fixed before scores were inspected, with selection balanced across scenes, and 1 ⊂ 20 ⊂ 200 ⊂ full.
+These subsets are suitable for engineering acceptance checks; they are not unbiased estimates of full-set success rate.
 
-## 最终实测
+## Final Measurements
 
-| 阶段 | 有效覆盖 | SR | 失败率 | SPL | 未解决技术异常 |
+| Stage | Valid coverage | SR | Failure rate | SPL | Unresolved technical errors |
 | --- | --- | --- | --- | --- | --- |
-| 单回合 `r2r_one_20260916` | 1 / 1 | 100% | 0% | 0.6715 | 0 |
-| 20 回合 `r2r_smoke20_20260916` | 20 / 20 | 35% | 65% | 0.2806 | 0 |
-| 200 回合 `r2r_baseline_20260916_200` | 200 / 200 | 50.5% | 49.5% | 0.4433 | 0 |
-| 全量 `r2r_baseline_20260916_full` | 1,839 / 1,839 | 56.2806% | 43.7194% | 0.5005 | 0 |
+| Single episode `r2r_one_20260916` | 1 / 1 | 100% | 0% | 0.6715 | 0 |
+| 20 episodes `r2r_smoke20_20260916` | 20 / 20 | 35% | 65% | 0.2806 | 0 |
+| 200 episodes `r2r_baseline_20260916_200` | 200 / 200 | 50.5% | 49.5% | 0.4433 | 0 |
+| Full set `r2r_baseline_20260916_full` | 1,839 / 1,839 | 56.2806% | 43.7194% | 0.5005 | 0 |
 
-全量 `expected`、`attempted`、`completed` 与 `unique_count` 均为 1,839，覆盖率 100%。
-技术异常尝试、未解决技术异常、缺失、不完整、重复完成及冲突记录均为 0；
-评估入口、启动器及阶段监督器正常退出。成功 1,035 回合，失败 804 回合。
-平均 SPL 为 `0.5004650984642854`，Oracle Success 为 `0.6389342033713975`，
-平均最终目标测地距离为 `4.85503643718581 m`。
+For the full set, `expected`, `attempted`, `completed`, and `unique_count` were all 1,839, giving 100% coverage.
+Attempts with technical errors, unresolved technical errors, missing episodes, incomplete episodes, duplicate completions, and conflicting records were all 0.
+The evaluation entry point, launcher, and stage supervisor exited normally. There were 1,035 successful episodes and 804 failures.
+Mean SPL was `0.5004650984642854`, Oracle Success was `0.6389342033713975`,
+and the mean final geodesic distance to the goal was `4.85503643718581 m`.
 
-原始 `summary.json` 的 `author_reference.comparison` 保留了生成器中的旧子集提示文本。
-本次覆盖范围以固定 full manifest、逐回合去重结果及完整性复核为准；
-`metric_scope=full_manifest`、`full_val_unseen_complete=true`，原始记录没有为修改文字而重写。
+The raw `summary.json` retains an old subset-related message from the generator in `author_reference.comparison`.
+Coverage for this run is established by the fixed full manifest, deduplicated episode results, and completeness checks:
+`metric_scope=full_manifest` and `full_val_unseen_complete=true`. Raw records were not rewritten merely to change that text.
 
-### 全量分场景成绩
+### Full-Set Scores by Scene
 
-各回合等权汇总，不对场景或两张 GPU 的百分比做未加权平均。下表按场景 hash 排序；
-场景回合数不同，少量回合场景的分数不能单独代表对新场景的泛化能力。
+Aggregation weights each episode equally; it does not take an unweighted average of scene percentages or of the two GPUs' percentages.
+The table is sorted by scene hash. Episode counts vary by scene, so scores from scenes with few episodes cannot, by themselves, represent generalization to new scenes.
 
-| 场景 | 回合数 | 成功数 | SR | 失败率 | SPL |
+| Scene | Episodes | Successes | SR | Failure rate | SPL |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `2azQ1b91cZZ` | 252 | 127 | 50.40% | 49.60% | 0.4428 |
 | `8194nk5LbLH` | 39 | 22 | 56.41% | 43.59% | 0.5008 |
@@ -63,170 +65,172 @@
 | `pLe4wQe7qrG` | 18 | 4 | 22.22% | 77.78% | 0.1669 |
 | `x8F5xyUWy9e` | 102 | 56 | 54.90% | 45.10% | 0.5160 |
 | `zsNo4HB9uLZ` | 300 | 174 | 58.00% | 42.00% | 0.5322 |
-| **合计** | **1,839** | **1,035** | **56.28%** | **43.72%** | **0.5005** |
+| **Total** | **1,839** | **1,035** | **56.28%** | **43.72%** | **0.5005** |
 
-### 分阶段验收
+### Acceptance Checks by Stage
 
-首回合 `1460 / 2azQ1b91cZZ` 执行 56 步、14 次模型调用后 STOP。
-终点测地距离 2.26064 m；按正式 3 m 阈值判定成功。回合耗时 17.155 s
-（含视频开销），其中同步测得模型生成耗时 3.630 s；模型权重加载不计入回合时间。
-Torch 峰值 allocated 为 18,651,122,176 bytes，reserved 为 20,715,667,456 bytes；
-这些数值不包含驱动及 Habitat 自行分配的全部显存。
+The first episode, `1460 / 2azQ1b91cZZ`, executed 56 steps and 14 model calls before ending with STOP.
+The final geodesic distance was 2.26064 m, satisfying the formal benchmark's 3 m success threshold. Episode time was 17.155 s
+including video overhead, of which synchronously measured model generation took 3.630 s. Model weight loading is excluded from episode time.
+Peak Torch allocated memory was 18,651,122,176 bytes and peak reserved memory was 20,715,667,456 bytes.
+These values do not include all GPU memory allocated independently by the driver and Habitat.
 
-单回合的 CPU 原 navmesh 独立计分误差为 0，动作、生成队列与轨迹一致。
-视频为真实仿真帧，完整解码及首、中、末帧检查通过，详见[场景和计分验收](2026-09-16_r2r_scene_protocol_acceptance.md)。
-完成这一回合不证明精确停在指令所指的某一级台阶，也不代表全数据集性能。
+Independent CPU scoring on the original navmesh had zero error for this episode; actions, generation queues, and trajectory were consistent.
+The video contains actual simulation frames. Complete decoding and first/middle/last-frame checks passed; see [scene and scoring acceptance checks](2026-09-16_r2r_scene_protocol_acceptance.md).
+Completing this episode does not establish that the agent stopped precisely on the particular stair specified by the instruction, nor does it represent performance across the dataset.
 
-20 回合共 7 个成功、12 个在成功区域外 STOP、1 个达到 500 步上限；
-2 个失败回合曾进入成功区域，3 个回合出现位移小于 0.025 m 的前进动作。
-这些是可以重查的观察，不能据此确定唯一失败原因。
-20 回合全部五项指标的 CPU 重算误差为 0，原 navmesh 哈希与运行身份一致。
-选中的 8 个视频完整解码通过，帧数均为动作数加初始帧。
+The 20-episode stage had 7 successes, 12 STOPs outside the success region, and 1 episode reaching the 500-step limit.
+Two failed episodes had entered the success region earlier, and 3 episodes included forward actions with displacement below 0.025 m.
+These are observations that can be inspected again; they do not establish a unique cause of failure.
+CPU recomputation errors for all five metrics across all 20 episodes were 0, and original navmesh hashes matched the run identity.
+The 8 selected videos passed complete decoding, with each frame count equal to the number of actions plus the initial frame.
 
-20 回合累计 1,879 步，平均 93.95 步；含视频的回合耗时合计 600.096 s，
-同步生成耗时合计 119.785 s。Torch 峰值 allocated 为 18,792,180,736 bytes，
-reserved 为 23,741,857,792 bytes。纯评估吞吐应以未录视频的 200/full 阶段衡量。
+The 20 episodes totaled 1,879 steps, averaging 93.95 steps. Episode times including video summed to 600.096 s,
+and synchronous generation times summed to 119.785 s. Peak Torch allocated memory was 18,792,180,736 bytes,
+and peak reserved memory was 23,741,857,792 bytes. Evaluation throughput without recording overhead should be measured from the 200/full stages, which did not record videos.
 
-200 回合共 101 个成功、89 个在成功区域外 STOP、10 个达到步数上限；
-17 个失败回合曾进入成功区域，22 个回合出现近乎原地的前进动作。
-双卡各完成 100 回合，均正常退出；完整运行耗时 2,739.989 s（45.67 min）。
-逐回合时间合计 5,253.537 s，生成时间合计 1,101.260 s，二者都是跨 rank 累加而非墙钟时间。
-Torch 峰值 allocated 为 18,818,501,120 bytes，reserved 为 23,397,924,864 bytes。
-200 × 5 项指标的 CPU 重算误差全为 0，全部轨迹与原网格检查通过。
-20 个重叠回合在单卡录视频与双卡无视频条件下的种子、动作、轨迹和指标全部一致。
+The 200-episode stage had 101 successes, 89 STOPs outside the success region, and 10 episodes reaching the step limit.
+Seventeen failed episodes had entered the success region earlier, and 22 episodes included near-stationary forward actions.
+Each GPU completed 100 episodes and exited normally. The complete run took 2,739.989 s (45.67 min).
+Per-episode times summed to 5,253.537 s and generation times to 1,101.260 s; both are sums across ranks, not wall-clock time.
+Peak Torch allocated memory was 18,818,501,120 bytes and peak reserved memory was 23,397,924,864 bytes.
+CPU recomputation errors for all 200 × 5 metrics were 0, and all trajectory and original-mesh checks passed.
+For the 20 overlapping episodes, seeds, actions, trajectories, and metrics were identical between the single-GPU run with video and the two-GPU run without video.
 
-监督器在启动 full 前保存 `outputs/pipelines/r2r_baseline_20260916/full_estimate.json`：
-按完整 200 回合实测线性估计，全量约 6.91 h，原始逐回合/轨迹日志约 146 MB。
-全量实际耗时 6.54 h，比启动前时间估计少约 22 min；146 MB 是启动前日志体积估计。
-该估计用于资源规划，不是性能保证，场景分布、缓存和工作负载会影响实际耗时。
-20 与 200 的清单不同，二者分数差值不代表方法提升。
+Before starting the full run, the supervisor saved `outputs/pipelines/r2r_baseline_20260916/full_estimate.json`.
+Linear extrapolation from the complete 200-episode measurements estimated about 6.91 h for the full set and approximately 146 MB of raw episode/trajectory logs.
+The full run actually took 6.54 h, about 22 min less than the pre-launch time estimate; 146 MB is the pre-launch estimate of log volume.
+This estimate was for resource planning, not a performance guarantee. Scene distribution, caching, and workload affect actual run time.
+The 20- and 200-episode manifests differ, so the difference between their scores does not represent a method improvement.
 
-### 全量计时、资源与独立复核
+### Full-Set Timing, Resources, and Independent Verification
 
-全量未录制视频，rank 0/1 分别处理 920/919 回合，模型与仿真按各自 GPU 分配。
-本次阶段墙钟时间为 **23,551.730 s（6 h 32 min 31.7 s）**，包含启动和退出，
-从 Brisbane 时间 2026-09-16 05:05:37 到 11:38:09；约 281.10 回合/小时。
-逐回合耗时不包含模型权重加载；以下时间均来自真实运行记录。
+The full run did not record videos. Ranks 0/1 processed 920/919 episodes, respectively, with the model and simulation assigned to each rank's GPU.
+The stage's wall-clock time was **23,551.730 s (6 h 32 min 31.7 s)**, including startup and shutdown,
+from 2026-09-16 05:05:37 to 11:38:09 Brisbane time, or approximately 281.10 episodes/hour.
+Per-episode timing excludes model weight loading. All times below come from actual run records.
 
-| 测量 | 合计 | 每回合平均 | 中位数 | P90 | 最大值 |
+| Measurement | Sum | Mean per episode | Median | P90 | Maximum |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 动作步数 | 158,158 | 86.002 | 60 | 113 | 500 |
-| 回合耗时（s） | 45,802.819 | 24.906 | 17.596 | 32.934 | 161.106 |
-| 同步模型生成耗时（s） | 10,049.525 | 5.465 | 3.618 | 7.251 | 32.786 |
+| Action steps | 158,158 | 86.002 | 60 | 113 | 500 |
+| Episode time (s) | 45,802.819 | 24.906 | 17.596 | 32.934 | 161.106 |
+| Synchronous model generation time (s) | 10,049.525 | 5.465 | 3.618 | 7.251 | 32.786 |
 
-回合与生成时间合计跨两个 rank 累加，因此不等于双卡墙钟时间。生成计时覆盖同步的
-`model.generate` 调用，包括首次调用，没有扣除 warmup；它不包括全部仿真、观测处理、
-记录或启动成本。本机吞吐也不能直接用作真实机器人动态避障响应结论。
+Episode and generation times are summed across both ranks and therefore do not equal the two-GPU wall-clock time.
+Generation timing covers synchronized `model.generate` calls, including the first call, with no warmup subtraction.
+It does not include all simulation, observation processing, logging, or startup costs.
+Throughput on this machine also cannot directly establish responsiveness for dynamic obstacle avoidance on a real robot.
 
-全量记录中的 Torch 峰值 allocated 最大为 **18,857,218,048 bytes（17.562 GiB）**，
-reserved 最大为 **23,920,115,712 bytes（22.277 GiB）**。这是单进程 Torch 分配器统计，
-不包含全部 Habitat、驱动和其他进程显存；不能跨回合把峰值相加解释为设备需求。
-在本次固定协议下双卡全量运行无 OOM，但这不证明所有额外模块或训练都能装入 24 GB 显存。
+The maximum peak Torch allocated memory in the full-set records was **18,857,218,048 bytes (17.562 GiB)**,
+and the maximum peak reserved memory was **23,920,115,712 bytes (22.277 GiB)**.
+These are per-process Torch allocator statistics; they exclude some Habitat, driver, and other-process GPU memory.
+Summing peaks across episodes does not yield a device memory requirement.
+The full two-GPU run had no OOM under this fixed protocol, but that does not establish that every additional module or training setup will fit in 24 GB of GPU memory.
 
-另有从运行中途 05:15:02 到 11:38:02（Brisbane 时间）的 30 秒间隔资源采样，
-共 767 次，采样错误为 0。物理 GPU 0/1 的设备总显存使用采样最大值分别为
-23,934/23,729 MiB，温度采样最大值为 73/65 °C；系统可用 RAM 最低为
-54,046,257,152 bytes。设备总量包括其他进程；该观察窗口遗漏最初约 9 分钟，
-离散采样也可能漏掉短峰值，所以这些数据不是本任务独占资源或全程连续峰值。
-证据为 `outputs/r2r_deployment_20260916/resource_observer_full_20260916/summary.json`。
+A separate resource observer sampled every 30 seconds from 05:15:02 to 11:38:02 Brisbane time, starting after the run was underway.
+It collected 767 samples with 0 sampling errors. Sampled maxima of total device GPU memory usage on physical GPUs 0/1 were
+23,934/23,729 MiB, respectively; sampled maximum temperatures were 73/65 °C. Minimum available system RAM was
+54,046,257,152 bytes. Device totals include other processes. The observation window omitted roughly the first 9 minutes,
+and discrete sampling may miss brief peaks. These values therefore do not measure this task's exclusive resource use or continuous peaks over the entire run.
+The evidence is `outputs/r2r_deployment_20260916/resource_observer_full_20260916/summary.json`.
 
-`outputs/r2r_baseline_20260916_full_audit/report.json` 的状态为 `passed`，
-使用 11 个与运行身份一致的原配 navmesh，在 CPU 上独立检查全部 1,839 回合。
-每回合重算 5 项指标，共 **9,195 项比较绝对误差全部为 0**；动作队列、轨迹、
-全部官方起点与终止记录检查通过，未重建 navmesh。审计耗时 7.963 s；本次 full 未录视频，
-所以该次审计的视频检查数量为 0，视频验收证据来自下述 20 回合阶段。
+`outputs/r2r_baseline_20260916_full_audit/report.json` reports `passed`.
+It independently checked all 1,839 episodes on the CPU using the 11 original navmeshes matching the run identity.
+Five metrics were recomputed per episode: **all 9,195 comparisons had absolute error 0**.
+Action queues, trajectories, all official starts, and termination records passed verification, without rebuilding any navmesh.
+The audit took 7.963 s. Because the full run did not record videos, this audit checked 0 videos; video acceptance evidence comes from the 20-episode stage described below.
 
+For all 200 episodes shared by the fixed 200-episode run and the full run, seeds, actions, trajectories, and metrics were identical.
+The evidence is `outputs/r2r_deployment_20260916/pilot_full_overlap_final.json`. Timing and rank identity were not required to match.
 
-固定 200 与全量共有的全部 200 个回合，其种子、动作、轨迹和指标完全一致。
-证据为 `outputs/r2r_deployment_20260916/pilot_full_overlap_final.json`；计时和 rank 身份不作相等要求。
+### Full-Set Failure Observations
 
-### 全量失败观察
+Each of the following two dimensions partitions the 804 navigation failures separately; counts must not be added across dimensions:
 
-以下两种维度各自划分 804 个导航失败回合，不能跨维度相加：
-
-| 观察维度 | 分类 | 回合数 |
+| Observation dimension | Category | Episodes |
 | --- | --- | ---: |
-| 是否接近目标 | 从未进入严格小于 3 m 的成功区域 | 664 |
-| 是否接近目标 | 曾进入成功区域，但最终没有成功 | 140 |
-| 终止形式 | 在成功区域外执行 STOP | 722 |
-| 终止形式 | 达到 500 步上限 | 82 |
+| Goal proximity | Never entered the success region defined by distance strictly less than 3 m | 664 |
+| Goal proximity | Entered the success region but did not ultimately succeed | 140 |
+| Termination type | Executed STOP outside the success region | 722 |
+| Termination type | Reached the 500-step limit | 82 |
 
-另外，全部 1,839 回合中有 186 个出现前进动作位移小于 0.025 m，1 个出现至少
-24 个连续同向转向动作。这些指标可能相互重叠，也可能出现在成功回合中。
-它们定位了需要查看轨迹的现象，不能证明碰撞、迷路、停止判断或记忆缺陷是唯一原因。
-区域外 STOP 不自动等于“过早停止”；反复绕行也未由单一连续转向指标完整检出。
-需要细分原因时，应逐条结合指令、观测与完整轨迹，保留不确定分类。
+Across all 1,839 episodes, 186 included a forward-action displacement below 0.025 m, and 1 included at least
+24 consecutive turns in the same direction. These indicators may overlap and may also occur in successful episodes.
+They identify behavior requiring trajectory inspection; they do not prove that collision, getting lost, stop decisions, or memory limitations are the sole cause.
+STOP outside the success region does not automatically mean “premature stopping”; a single consecutive-turn indicator also does not detect every form of repeated circling.
+A more detailed causal classification should consider each instruction, observation sequence, and complete trajectory, retaining an uncertain category when appropriate.
 
-### 代表性视频
+### Representative Videos
 
-已验收的 8 段真实 MP4 位于外部运行目录 `outputs/demos/20260916/`，
-回合为 **433、495、1460、211、730、1121、47、1590**，覆盖 7 个场景。
-包括 1 个成功、6 个成功区域外 STOP 和 1 个达到步数上限的例子。
-它们来自固定 20 回合运行 `r2r_smoke20_20260916`，是原始视频的硬链接，
-没有为了展示重跑策略或修改帧；不要把其来源写成 full 录制。
-视频完整解码、动作数加初始帧的帧数核对，以及全部 24 张首、中、末帧查看均已通过。
-`index.json` 保存来源、哈希、种子和指标；6 fps 是播放速度，与上述真实推理耗时分别报告。
-这些案例按结果和场景多样性选择，其成功比例不用于总体性能估计。
+The 8 accepted actual MP4 recordings are in `outputs/demos/20260916/` in the external runtime directory.
+They cover episodes **433, 495, 1460, 211, 730, 1121, 47, and 1590**, spanning 7 scenes:
+1 success, 6 STOPs outside the success region, and 1 step-limit case.
+They come from the fixed 20-episode run `r2r_smoke20_20260916` and are hard links to the original videos.
+The policy was not rerun for presentation and frames were not changed. They must not be described as recordings of the full run.
+Complete video decoding, frame-count verification against action count plus the initial frame, and viewing of all 24 first/middle/last frames passed.
+`index.json` records sources, hashes, seeds, and metrics. The 6 fps rate is playback speed and is reported separately from the actual inference times above.
+Cases were selected for outcome and scene diversity; their success fraction is not an estimate of overall performance.
 
-现已将这 8 段视频逐字节复制到[公开演示目录](../demos/2026-09-16/README.md)，
-附去除本机路径后的相对链接、逐条结果和 `manifest.json` 校验清单。
-视频保留原录制内容与上述 20 回合来源，公开复制没有重新执行导航或编码视频。
+These 8 videos have now been copied byte-for-byte to the [public demonstration directory](../demos/2026-09-16/README.md),
+with relative links after removing local-machine paths, individual results, and a `manifest.json` verification manifest.
+The videos retain the original recorded content and the 20-episode provenance described above. Publishing the copies did not rerun navigation or re-encode the videos.
 
-### 与作者参考成绩的比较
+### Comparison with the Authors' Reference Scores
 
-锁定上游 README 对该 v1_3 checkpoint 报告 SR 56.4%、SPL 0.502。
-本次完整基准 SR 为 56.2806%，低 **0.1194 个百分点**；SPL 为 0.500465，
-低 **0.001535**（换算成百分制为 0.1535 个百分点）。成绩接近参考值，
-本次没有为追逐参考分数更换子集、提示或观测配置。
-环境、tokenizer 配套修复及逐回合种子等差异见下节，因此不能称为作者运行的逐位复现。
+The pinned upstream README reports SR 56.4% and SPL 0.502 for this v1_3 checkpoint.
+This complete benchmark obtained SR 56.2806%, lower by **0.1194 percentage points**, and SPL 0.500465,
+lower by **0.001535** (equivalent to 0.1535 percentage points when expressed on a percentage scale).
+Scores are close to the reference. Subsets, prompts, and observation configuration were not changed to chase the reference scores.
+Differences in the environment, tokenizer repair, and per-episode seeds are documented below, so this is not a bit-for-bit reproduction of the authors' run.
 
-## 工程差异与可比性
+## Engineering Differences and Comparability
 
-- 使用适配本机驱动的 CUDA 11.8 / FlashAttention 2.6.3 组合，未声称逐位复现作者运行环境。
-- v1_3 官方 checkpoint 缺少 tokenizer 配套文件；从较早的官方 Benchmark
-  revision `1a96b9d37a45b28d1acf3135d0bda3a39803b264` 补齐 6 个小文件。
-  没有替换模型权重或模型配置。这是已记录的工程修复，尚无作者确认。
-- 逐回合稳定种子、设备分配、独立日志与去重恢复是本地评估工程协议。
-  保留上游提示、动作解析、生成参数与观测处理，不声称恢复作者未公开的随机状态。
-- 首次后台启动返回 PID 后进程消失，未产生评估记录；已新增启动握手与独立会话验证。
-  单回合改用前台执行完成；后续 20 回合使用修复后的后台入口。
-  重叠回合 1460 的种子、动作、轨迹与指标完全一致。wrapper 哈希属于运行指纹，
-  修复前运行若需恢复，应检出其历史代码，不修改已有指纹。
-- 评估侧构造并传递 depth、相机位姿与内参；锁定模型的 `encode_rgbd` 内部未使用这些参数。
-  因此不能把参数传递描述为已验证的几何融合能力。
-- wrapper 保留官方 `--model_max_length 4096`，该参数传给 tokenizer；自定义提示构造没有显式启用截断。
-  checkpoint 的 `tokenizer_model_max_length=32768` 用于单次多模态输入拼接后的切片，推理也执行此逻辑。
-  后续多次调用的 embedding 缓存追加没有同样的整体截断，所以 4096 与 32768 都不能描述成整个缓存的硬上限。
-  这些行为来自锁定上游源码，本次未修改；模型状态仍按原评估逻辑每 32 步重置。
-- 正式成绩来自固定 StreamVLN 入口；通用 `vln_robot` 入口仍标为诊断，
-  公共场景迁移对照不等于真实 R2R 全协议等价证明。
+- CUDA 11.8 / FlashAttention 2.6.3 were used to match the local driver. This does not claim bit-for-bit reproduction of the authors' runtime environment.
+- The official v1_3 checkpoint lacks companion tokenizer files. Six small files were supplied from the earlier official Benchmark
+  revision `1a96b9d37a45b28d1acf3135d0bda3a39803b264`.
+  Neither model weights nor model configuration were replaced. This is a documented engineering repair that has not been confirmed by the authors.
+- Stable per-episode seeds, device assignment, separate logs, and deduplicated recovery are local evaluation engineering conventions.
+  Upstream prompts, action parsing, generation parameters, and observation processing are preserved. This does not claim to recover the authors' unpublished random state.
+- The first background launch returned a PID but the process then disappeared without producing evaluation records. A launch handshake and independent-session verification were added.
+  The single episode completed through a foreground run; the subsequent 20-episode stage used the repaired background entry point.
+  For overlapping episode 1460, the seed, actions, trajectory, and metrics were identical. The wrapper hash is part of the run fingerprint.
+  Resuming a pre-repair run requires checking out its historical code, rather than modifying an existing fingerprint.
+- Evaluation constructs and passes depth, camera pose, and intrinsics. The pinned model's `encode_rgbd` does not use those arguments internally.
+  Passing these arguments therefore cannot be described as verified geometric fusion capability.
+- The wrapper retains the official `--model_max_length 4096`, which is passed to the tokenizer. Custom prompt construction does not explicitly enable truncation.
+  The checkpoint's `tokenizer_model_max_length=32768` slices the concatenated multimodal input for a single call; this logic also runs during inference.
+  Subsequent appends to the embedding cache across calls have no equivalent whole-cache truncation. Neither 4096 nor 32768 can therefore be described as a hard limit on the entire cache.
+  These behaviors come from the pinned upstream source and were not changed here. Model state is still reset every 32 steps according to the original evaluation logic.
+- Benchmark scores come from the fixed StreamVLN entry point. The generic `vln_robot` entry point remains diagnostic.
+  Migration comparisons on public scenes do not establish equivalence to the complete actual R2R protocol.
 
-## 后续可行性判断
+## Feasibility of Further Experiments
 
-目前双卡环境、模型加载、公共场景、全部起点和完整 R2R 1,839 回合均已验证，
-已得到有独立计分复核的固定基线，可开展遵守同一协议的推理方法对照实验。
-后续方法可使用已建立的 Dataset / Backend / Policy 接口；
-真实机器人及其他模拟器仍需实现适配器，并核对坐标、传感器单位和动作语义。
-通用运行器目前是单进程逐回合诊断，动作集合为前进、左右转和停止，
-尚未把正式 R2R 计分与多卡恢复迁入通用运行器。
+The two-GPU environment, model loading, public scenes, all starting positions, and the complete 1,839-episode R2R set have now been verified.
+A fixed baseline with independent scoring verification is available for comparisons of inference methods that follow the same protocol.
+Future methods can use the established Dataset / Backend / Policy interfaces.
+Real robots and other simulators still require adapters and checks of coordinates, sensor units, and action semantics.
+The generic runner currently provides single-process, sequential episode diagnostics with forward, left-turn, right-turn, and stop actions.
+Formal R2R scoring and recovery across multiple GPUs have not yet been migrated into it.
 
-本轮真实 Habitat 适配复测的 4 项测试通过（其中 3 项实际使用 GPU），
-13 次观测的 RGB/depth/GPS/compass 最大绝对误差均为 0。
-通用入口另完成真实 R2R 回合 1460 的诊断闭环：65 步后 STOP、17 次生成、无非法输出，
-回合耗时 13.211 s；采用原配 navmesh 且重建保护启用。此运行使用通用种子规则，
-与正式基线种子不同，又无目标计分，因此不能由 65 与 56 步的差异判定回归或正式协议等价。
-完整证据见[通用接口补充验收](2026-09-16_generic_runtime_hardening.md)。
+All 4 tests in this round's actual Habitat adapter rerun passed, including 3 using a GPU.
+Across 13 observations, the maximum absolute differences for RGB/depth/GPS/compass were all 0.
+The generic entry point also completed a diagnostic loop on actual R2R episode 1460: STOP after 65 steps, 17 generations, no invalid outputs,
+and episode time 13.211 s. It used the original navmesh with the recomputation guard enabled.
+This run uses the generic seed rule, differs from the formal baseline seed, and has no goal scoring.
+The difference between 65 and 56 steps therefore cannot establish a regression or formal protocol equivalence.
+See [additional acceptance checks for the generic interfaces](2026-09-16_generic_runtime_hardening.md) for complete evidence.
 
-当前只有 val_unseen 标注与 11 个场景，没有训练轨迹、DAgger 或联合训练数据。
-观测日志保存摘要与哈希，不能直接作为视频训练集；训练需另建数据采集和加载流程。
-JEPA 本阶段未下载、部署或验证，可先考虑离线冻结特征、历史帧选择或停止验证等独立策略实验。
-应在另定的开发数据上调整方法，保留 val_unseen 的评估用途。
-双卡各运行一份冻结模型证明了推理部署能力；全量微调或 JEPA 训练的显存、损失和优化器
-均需按具体方案单独实测，当前结果不能证明训练资源充足或导航收益。
+Only val_unseen annotations and 11 scenes are currently available; training trajectories, DAgger data, and joint-training data are absent.
+Observation logs contain summaries and hashes and cannot directly serve as a video training dataset. Training requires a separate data collection and loading workflow.
+JEPA was not downloaded, deployed, or verified in this phase. Initial independent strategy experiments could consider offline frozen features, history-frame selection, or stop verification.
+Methods should be tuned on separately designated development data, preserving val_unseen for evaluation.
+Running a copy of a frozen model on each GPU establishes inference deployment capability.
+Memory, losses, and optimizers for full fine-tuning or JEPA training require separate measurements for the chosen setup.
+The current results do not establish sufficient training resources or navigation improvements from those methods.
 
-## 复现入口
+## Reproduction Entry Points
 
-安装、下载、分阶段运行、恢复与视频分析命令见
-[固定基线接入说明](../../integrations/streamvln/README.md)。
-运行目录保存原始 manifest、配置指纹、逐回合记录、退出码及独立审计报告。
-后续结果更新必须从这些产物计算，不能只依据启动成功或控制台进度。
+See the [fixed baseline integration guide](../../integrations/streamvln/README.md) for installation, download, staged execution, recovery, and video analysis commands.
+The runtime directory retains original manifests, configuration fingerprints, per-episode records, exit codes, and independent audit reports.
+Future result updates must be computed from these artifacts rather than inferred solely from a successful launch or console progress.

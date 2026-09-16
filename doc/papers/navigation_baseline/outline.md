@@ -1,37 +1,41 @@
-# 导航基线报告：示例大纲
+# Navigation Baseline Report: Example Outline
 
-- 状态：写作结构示例，不是已完成论文。
-- 作者与审阅者：待填写。
-- 结果状态来源：[研究状态](../../research_status.md)。
+English | [简体中文](outline.zh-CN.md)
 
-## 1. 研究问题
+> Status note: This plan retains wording from before the baseline was completed. The full 1,839-episode evaluation is now complete; see the [baseline report](../../experiments/2026-09-16_r2r_baseline.md) and [research status](../../research_status.md) for current results.
 
-说明连续观测下的指令导航任务，以及为什么需要可信、可复现的基线。区分平台搭建、工程诊断和方法研究。
+- Status: example writing structure, not a completed paper.
+- Authors and reviewers: to be filled in.
+- Source of result status: [Research status](../../research_status.md).
 
-## 2. 相关工作
+## 1. Research question
 
-介绍 StreamVLN、Habitat 和 R2R-CE 的职责与来源。作者公开报告的成绩仅作为背景引用，不作为本项目实测。
+Describe instruction-following navigation with continuous observations and the need for a trustworthy, reproducible baseline. Distinguish platform setup, engineering diagnostics, and method research.
 
-## 3. 系统设计
+## 2. Related work
 
-描述 dataset、backend、policy 和结果记录的关系，给出架构图与观测—动作循环。解释新接口与 legacy 评估桥接的边界。
+Introduce the roles and sources of StreamVLN, Habitat, and R2R-CE. Cite author-reported scores only as background, not as measurements from this project.
 
-## 4. 实验协议
+## 3. System design
 
-说明数据版本、split、清单、随机性、传感器、动作、STOP、最大步数与计分。比较实验应逐项说明控制变量。
+Describe the relationships among dataset, backend, policy, and result recording, with an architecture diagram and an observation–action loop. Explain the boundary between the new interfaces and the legacy evaluation bridge.
 
-## 5. 工程诊断
+## 4. Experiment protocol
 
-分别记录二维动作诊断、渲染、模型前向及真实公共场景闭环。历史公共闭环可引用已有诊断摘要；新接口实测需要独立记录。
+State the data version, split, manifest, randomness, sensors, actions, STOP, maximum steps, and scoring. For comparisons, describe each controlled variable.
 
-## 6. 正式基准结果
+## 5. Engineering diagnostics
 
-**待完成。** 取得真实 R2R 结果后，填写覆盖率、技术错误、SR/SPL 和相应限制。当前不要放置推测数值或用公共场景代替。
+Record the two-dimensional action diagnostic, rendering, model forward pass, and closed-loop operation in a real public scene separately. Historical public-scene closed-loop runs may cite the existing diagnostic summary; measurements through the new interfaces require independent records.
 
-## 7. 讨论与后续实验
+## 6. Formal benchmark results
 
-将已观察现象、解释假设和待验证干预分开。基线完成后，再在共同协议上评估新模块与消融项。
+**To be completed.** After obtaining real R2R results, fill in coverage, technical errors, SR/SPL, and the relevant limitations. Do not insert speculative values or substitute a public scene at this stage.
 
-## 8. 可复现性与限制
+## 7. Discussion and follow-up experiments
 
-列出公开代码和摘要的范围，以及未公开原始数据、受限场景、历史入口和新接口之间的验证差异。
+Separate observed phenomena, explanatory hypotheses, and interventions to be tested. Once the baseline is complete, evaluate new modules and ablations under a shared protocol.
+
+## 8. Reproducibility and limitations
+
+State the scope of public code and summaries, and the validation differences associated with unpublished raw data, restricted scenes, the historical entry point, and the new interfaces.

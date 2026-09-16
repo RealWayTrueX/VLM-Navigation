@@ -1,0 +1,111 @@
+# StreamVLN 固定基线接入
+
+[English](README.md) | 简体中文
+
+此目录保存可移植的安装、数据准备、模型检查、评估工程脚本和上游补丁。
+源码版本见 [upstream.lock.json](upstream.lock.json)，依赖见 [configs](configs/)。
+上游完整仓库、数据、权重和运行证据保存在外部运行目录；不会随本代码库发布。
+
+## 已有部署
+
+在仓库根目录配置 `.local/paths.env`，然后：
+
+```bash
+source scripts/activate.sh
+python scripts/bootstrap_legacy.py --check-only
+bash scripts/run_legacy.sh --stage one --run-id r2r_one --gpus 1 --preflight-only
+```
+
+桥接入口执行本仓库中的脚本，并复用运行目录的模型、数据和受控配置。
+代码移动会改变运行指纹，请使用新的 run ID；历史运行应继续使用对应历史代码恢复。
+
+## 新成员首次建立完整环境
+
+核心接口和 Grid 测试不需要以下环境。这套固定安装方案用于 Linux/CUDA 11.8 的 StreamVLN 适配。
+在有足够空间的外部磁盘配置运行目录，并在 `.local/paths.env` 中设置已有 Conda 的
+`VLN_CONDA_SH` 后执行。首次安装需要 Conda 初始化脚本；仅复用已有环境时可以省略。
+
+```bash
+source scripts/activate.sh
+python scripts/bootstrap_legacy.py
+bash integrations/streamvln/scripts/setup_env.sh
+source scripts/activate.sh
+python integrations/streamvln/scripts/prepare_data.py
+python integrations/streamvln/scripts/prepare_weights.py
+python scripts/prepare_public_scene.py
+```
+
+`bootstrap_legacy.py` 获取锁定提交、应用评估补丁，并保留已经存在的不同配置或冲突源码。
+安装脚本运行在子 shell，安装后再次激活才能让父 shell 的 `python` 使用刚建立的项目环境。
+安装脚本在独立 prefix 中安装；模型下载按官方仓库 revision 和哈希校验。
+`prepare_data.py` 生成固定 R2R 清单与运行目录内的绝对路径配置，**不会下载 MP3D 场景**。
+MP3D 场景需团队取得官方访问材料后准备。访问脚本和来源记录只放在外部运行目录的
+`private/mp3d_access/`，不要提交到 Git。已获授权的成员可执行：
+
+```bash
+python scripts/prepare_mp3d.py \
+  --official-script "$VLN_RUNTIME_ROOT/private/mp3d_access/download_mp.py" \
+  --scans-index "$VLN_RUNTIME_ROOT/private/mp3d_access/scans.txt" --workers 2
+```
+
+包装器读取官方脚本中的资源定义，通过条件 HTTP Range 获取固定验证清单所需的
+GLB 与原始 navmesh，支持中断续传。它不执行官方脚本的主函数，也不重新生成导航网格。
+进度保存在运行目录的 `docs/mp3d_download.json`；逐文件检查 ZIP CRC，并记录本地 SHA256。
+本地 SHA256 是后续复核依据，不是官方发布的哈希。
+
+## 正式基线顺序
+
+```bash
+bash scripts/run_legacy.sh --stage one --run-id r2r_one --gpus 1 --save-video
+bash scripts/run_legacy.sh --stage 20 --run-id r2r_smoke20 --gpus 1 --save-video
+```
+
+逐阶段验收，完成后再启动下一条。缺失场景时预检查以非零退出码停止。
+`--foreground` 可在已有持久会话中前台运行。单回合与 20 回合通过实际轨迹和视频验收后，
+用持久监督进程执行双卡 200 → 全量；监督器核对退出码和完整有效记录，导航成功率为零也属于有效测试结果：
+
+```bash
+python scripts/run_benchmark_pipeline.py start --pipeline-id baseline_v1 \
+  --stages 200 full --completed-stage one=r2r_one \
+  --completed-stage 20=r2r_smoke20 --video-stages one,20
+python scripts/run_benchmark_pipeline.py status --pipeline-id baseline_v1
+python scripts/run_benchmark_pipeline.py stop --pipeline-id baseline_v1
+python scripts/run_benchmark_pipeline.py resume --pipeline-id baseline_v1
+```
+
+只在需要暂停时执行 `stop`，不要把以上四行当作连续启动步骤。
+200 回合完成后会保存全量资源估计，随后继续评估。
+每个阶段使用独立目录；监督状态与历史尝试保存在 `outputs/pipelines/baseline_v1/`。
+单独运行也可使用 `--stage 200 --gpus 0,1` 或 `--stage full --gpus 0,1`。
+恢复使用原配置、代码和设备分工，加 `--resume`；汇总要求完整覆盖：
+
+```bash
+python integrations/streamvln/scripts/summarize_results.py \
+  --run-dir "$VLN_RUNTIME_ROOT/outputs/baseline_v1_full" --require-complete
+python -m unittest discover -s integrations/streamvln/tests -p 'test_*.py' -v
+```
+
+## 场景、轨迹与演示复核
+
+场景验收直接读取原始回合起点，不做吸附修正；检查传感器、导航网格和真实 GPU 映射：
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python scripts/check_mp3d_scene.py --help
+python scripts/audit_r2r_trace.py --help
+python scripts/analyze_benchmark.py \
+  --run-dir "$VLN_RUNTIME_ROOT/outputs/baseline_v1_full" \
+  --demo-run-dir "$VLN_RUNTIME_ROOT/outputs/r2r_smoke20" --demo-count 8 \
+  --output-dir "$VLN_RUNTIME_ROOT/outputs/baseline_v1_analysis"
+```
+
+分析工具从已完成记录统计可观察的失败现象，并按结果类型与场景多样性挑选现有视频。
+视频与原记录直接对应，不重新生成轨迹。`audit_r2r_trace.py` 用原 navmesh 独立重算
+SR/SPL/Oracle Success，并可对视频执行 FFprobe 与完整 FFmpeg 解码检查。
+原始指令、日志、轨迹和视频留在外部运行区；团队在 `doc/experiments/` 写去敏摘要。
+
+当前通用运行器均标为诊断实验。正式 R2R 成绩仍来自此固定入口，新适配器尚未完成真实 R2R 逐回合等价验证。
+公共场景闭环、核心单元测试或多 GPU 合成记录测试都不能充当 SR/SPL 复现结果。
+
+wrapper 的 `--model_max_length 4096` 是官方 tokenizer 参数，不是已验证的整个上下文硬上限。
+checkpoint 在单次多模态拼接阶段使用 32768 的切片值，跨调用缓存仍按上游逻辑管理。
+具体输入使用范围及可比性限制见[基线实测记录](../../doc/experiments/2026-09-16_r2r_baseline.zh-CN.md)。

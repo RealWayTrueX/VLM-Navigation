@@ -1,8 +1,10 @@
-# 论文与报告写作
+# Writing Papers and Reports
 
-每份报告建立一个目录，至少保存大纲、章节草稿和图表来源记录。先从[导航基线示例大纲](navigation_baseline/outline.md)整理论证结构。
+English | [简体中文](README.zh-CN.md)
 
-建议结构：
+Create a directory for each report, containing at least an outline, section drafts, and records of figure and table sources. Start with the [example navigation baseline outline](navigation_baseline/outline.md) to organize the argument.
+
+Suggested structure:
 
 ```text
 doc/papers/<paper_topic>/
@@ -12,13 +14,13 @@ doc/papers/<paper_topic>/
   figures/README.md
 ```
 
-示例结构不是已生成的全部文件。公开目录只放可分享稿件；包含未公开讨论或受限资料的版本使用团队受控存储。
+This example structure does not imply that all these files already exist. Keep only shareable drafts in the public directory; use controlled team storage for versions containing unpublished discussions or restricted material.
 
-## 写作约定
+## Writing conventions
 
-- 每个结果表关联实验记录、配置标识和证据编号；缺少的实验写“待完成”。
-- 将背景文献、作者报告值、本项目诊断和本项目正式基准分开表述。
-- 方法章节说明真实模型输入、任务协议和修改；不省略 depth、位姿或诊断步数变化。
-- 图表记录生成脚本、输入摘要、单位与筛选规则。示意图标为示意，不伪装成实验结果。
-- 正式基准未完成时，不写性能提升结论，不根据公共诊断构造 SR/SPL。
-- 引用论文和代码的官方来源；第三方材料的分享范围参照[第三方说明](../../THIRD_PARTY.md)。
+- Link every results table to an experiment record, configuration identifier, and evidence identifier; mark missing experiments as “to be completed.”
+- Distinguish background literature, author-reported values, this project's diagnostics, and this project's formal benchmarks.
+- In the methods section, describe actual model inputs, task protocols, and modifications; do not omit depth, pose, or changes to diagnostic step limits.
+- For figures and tables, record generation scripts, input summaries, units, and selection rules. Label schematic illustrations as such; do not present them as experiment results.
+- Before a formal benchmark is complete, do not claim performance improvements or construct SR/SPL from public-scene diagnostics.
+- Cite official sources for papers and code; consult the [third-party notice](../../THIRD_PARTY.md) for sharing restrictions on third-party material.

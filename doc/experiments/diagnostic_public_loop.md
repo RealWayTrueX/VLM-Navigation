@@ -1,31 +1,33 @@
-# 历史公共场景模型闭环诊断
+# Historical Model Closed-Loop Diagnostic in a Public Scene
 
-- 分类：`diagnostic`。
-- 协议标记：`modified_config`，不是 R2R-CE benchmark。
-- 状态：历史运行已完成；本页是去敏摘要。
-- 实现范围：既有部署入口，不是新 `vln_robot` 接口的验收记录。
-- 证据编号：`EVID-DIAG-001`，原始产物在内部记录中保留，未随公开仓库发布。
-- 审阅状态：摘要已与既有运行记录核对；团队审阅者待填写。
+English | [简体中文](diagnostic_public_loop.zh-CN.md)
 
-## 设置
+- Classification: `diagnostic`.
+- Protocol tag: `modified_config`; this is not an R2R-CE benchmark.
+- Status: the historical run is complete; this page is a sanitized summary.
+- Implementation scope: the existing deployment entry point, not an acceptance record for the new `vln_robot` interfaces.
+- Evidence ID: `EVID-DIAG-001`. Raw artifacts are retained in internal records and were not published with the public repository.
+- Review status: the summary has been checked against existing run records; the team reviewer has yet to be recorded.
 
-公共测试场景、人工指令、48 步诊断上限，关闭目标计分。机器人持续获取实际观测，由 StreamVLN 生成动作并在仿真中执行，再获得新观测。此运行不是预录观测回放，也不是 scripted policy。
+## Setup
 
-## 已观察到的结果
+A public test scene, a manual instruction, and a diagnostic limit of 48 steps, with goal scoring disabled. The robot continuously acquired actual observations, StreamVLN generated actions that were executed in the simulator, and the robot then received new observations. This run used neither prerecorded observation playback nor a scripted policy.
 
-| 项目 | 结果 |
+## Observed Results
+
+| Item | Result |
 | --- | --- |
-| 实际执行步数 | 48 |
-| 真实模型调用次数 | 12 |
-| 实测轨迹长度 | 约 8.76 米 |
-| STOP 输出 / 执行 | 该诊断限制内均未出现 |
-| 终止原因 | 达到诊断步数上限 |
-| R2R SR / SPL | 不适用，未计分 |
+| Actions actually executed | 48 |
+| Actual model calls | 12 |
+| Measured trajectory length | Approximately 8.76 meters |
+| STOP output / execution | Neither occurred within the diagnostic limit |
+| Termination reason | Reached the diagnostic step limit |
+| R2R SR / SPL | Not applicable; not scored |
 
-## 结论范围
+## Scope of Conclusions
 
-该记录支持“既有入口可以完成公共三维场景的真实模型闭环”。它不支持 R2R 成功率或失败率估计。人工任务没有 R2R 的真值目标，诊断步数也不同；未 STOP 不能独立证明停止判断存在特定缺陷。
+This record supports the conclusion that the existing entry point can run an actual model closed loop in a public three-dimensional scene. It does not support an estimate of R2R success or failure rates. The manual task has no R2R ground-truth goal, and the diagnostic step limit also differs; the absence of STOP alone cannot demonstrate a specific defect in stopping decisions.
 
-公开仓库不包含原始运行产物，外部读者不能仅凭本页独立复算结果。成员复核时使用内部证据索引；对外展示新增产物前应先去敏并核对分享范围。
+The public repository does not include the raw artifacts from this run, so external readers cannot independently recompute the results from this page alone. Members should use the internal evidence index for review. Sanitize new artifacts and verify their permitted sharing scope before presenting them publicly.
 
-下一步是分别记录新接口诊断实测，以及在授权场景上完成正式 R2R 评估，不能把本次历史结果重新标记为新框架或正式基准的通过证据。
+The next steps are to record measured diagnostics for the new interfaces separately and complete formal R2R evaluation on authorized scenes. This historical result must not be relabeled as acceptance evidence for the new framework or the formal benchmark.

@@ -1,31 +1,37 @@
-# 团队文档导航
+# Team Documentation
 
-这里保存可进入公开仓库的设计、实验摘要和协作记录。机器配置、访问凭据、原始数据与运行日志放在受控位置；公开文档只保留审阅后的必要摘要。
+English | [简体中文](README.zh-CN.md)
 
-| 要做的事 | 从这里开始 |
+This directory contains designs, experiment summaries, and collaboration records suitable for the public repository. Machine configuration, access credentials, raw data, and runtime logs belong in controlled storage; public documents contain only reviewed summaries needed by readers.
+
+## Language conventions
+
+The original filenames are the canonical English versions. Each team document or report has a Simplified Chinese companion named `<stem>.zh-CN.md`, linked below the title. Update both versions together, preserving identical numerical results, evidence references, commands, and statements of uncertainty. The repository's root README and other outward-facing entry documents remain in English.
+
+| Task | Start here |
 | --- | --- |
-| 理解组件与执行流程 | [架构](architecture.md) |
-| 确认哪些内容可以提交 | [公开与内部协作边界](collaboration.md) |
-| 查看已有证据与未完成项目 | [研究状态](research_status.md) |
-| 查看真实 R2R 基线进展 | [基线实测](experiments/2026-09-16_r2r_baseline.md) |
-| 查看已验收的导航录像与逐条结果 | [8 段研究演示](demos/2026-09-16/README.md) |
-| 复查本次接口拆分和测试 | [模块化迁移验收](experiments/modular_migration.md) |
-| 认领或交接任务 | [工作流](workstreams/README.md) |
-| 设计实验、记录结果 | [实验目录与模板](experiments/README.md) |
-| 记录重要设计选择 | [设计决策 ADR](decisions/README.md) |
-| 记录会议与行动项 | [会议](meetings/README.md) |
-| 组织论文与报告 | [写作](papers/README.md) |
-| 引用实际使用的工作 | [基线引用与版本范围](papers/references.md) |
-| 更新个人工作进展 | [成员工作日志](worklogs/README.md) |
-| 提交代码或文档 | [贡献指南](../CONTRIBUTING.md) |
-| 处理敏感资料或漏洞 | [安全说明](../SECURITY.md) |
-| 核对第三方来源与许可 | [第三方说明](../THIRD_PARTY.md) |
+| Understand components and execution | [Architecture](architecture.md) |
+| Check what can be committed | [Public and internal collaboration boundaries](collaboration.md) |
+| Review available evidence and unfinished work | [Research status](research_status.md) |
+| Review real R2R baseline progress | [Measured baseline results](experiments/2026-09-16_r2r_baseline.md) |
+| View accepted navigation recordings and individual results | [8 research demonstrations](demos/2026-09-16/README.md) |
+| Review the interface decomposition and tests | [Modular migration acceptance](experiments/modular_migration.md) |
+| Claim or hand over tasks | [Workstreams](workstreams/README.md) |
+| Design experiments and record results | [Experiment directory and template](experiments/README.md) |
+| Record important design choices | [Architecture decision records (ADRs)](decisions/README.md) |
+| Record meetings and action items | [Meetings](meetings/README.md) |
+| Organize papers and reports | [Writing](papers/README.md) |
+| Cite the work actually used | [Baseline references and version scope](papers/references.md) |
+| Update individual progress | [Team worklogs](worklogs/README.md) |
+| Contribute code or documentation | [Contribution guide](../CONTRIBUTING.md) |
+| Handle sensitive material or vulnerabilities | [Security guidance](../SECURITY.md) |
+| Check third-party sources and licenses | [Third-party notice](../THIRD_PARTY.md) |
 
-## 新成员的第一条记录
+## A new member's first record
 
-1. 阅读架构与研究状态，确认自己的任务属于诊断、工程维护还是正式基准。
-2. 在对应 `workstreams/<topic>/README.md` 中写清任务、负责人显示名和验收条件。
-3. 从工作日志模板建立记录；涉及比较实验时，再建立实验记录。
-4. 提交前检查证据、结论边界和公开范围，请另一位成员审阅。
+1. Read the architecture and research status, and identify whether your task is a diagnostic, engineering maintenance, or a formal benchmark.
+2. State the task, owner's display name, and acceptance criteria in the relevant `workstreams/<topic>/README.md`.
+3. Create a record from the worklog template; also create an experiment record for comparative experiments.
+4. Before submitting, check the evidence, limits of the conclusions, and publication scope, and ask another member to review it.
 
-新增文档应有明确标题、当前状态和相关入口链接。模板中的占位符需要填写；尚未验证的内容写“待验证”，不要把示例命令或预期结果写成实测结果。
+New documents should have a clear title, current status, and links to related entry points. Fill in template placeholders; label unverified information as “to be verified,” and do not present example commands or expected outcomes as measured results.

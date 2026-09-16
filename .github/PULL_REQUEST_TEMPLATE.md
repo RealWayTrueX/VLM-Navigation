@@ -1,11 +1,17 @@
-## 变更与原因
+## Change and motivation
 
-说明具体问题及变更后的行为；关联工作主题、实验记录或设计决策。
+Describe the concrete problem and resulting behavior. Link the workstream,
+experiment record, or design decision.
 
-## 验证
+## Validation
 
-记录实际运行的命令、结果和未验证范围。实验说明数据/模型/配置版本，区分诊断与正式基准。
+Record commands actually run, results, and unverified areas. For experiments,
+identify data, model, and configuration versions, and distinguish diagnostics
+from formal benchmarks.
 
-## 文档与公开范围
+## Documentation and publication scope
 
-链接相关 `doc/` 记录。确认公开内容已去除本机路径、访问材料、原始数据及私密讨论。
+Link the relevant `doc/` records. Update both English and Chinese versions of
+team documents and reports, keeping measured values and limitations consistent.
+Confirm that public content excludes machine-specific paths, access materials,
+raw datasets, and private discussions.

@@ -1,7 +1,9 @@
-# 设计决策记录（ADR）
+# Architecture Decision Records (ADRs)
 
-ADR 用于记录长期影响接口、数据协议、依赖或评估方式的选择。复制 [TEMPLATE.md](TEMPLATE.md)，使用 `ADR-0001_<topic>.md` 这样的文件名。
+English | [简体中文](README.zh-CN.md)
 
-一份记录回答：为什么现在需要决定、有哪些可行方案、选了什么、付出什么代价、用什么证据验证。实现完成和决策被接受分别记录。尚未形成团队决定时保留“提议”状态，不替团队填写批准者。
+Use ADRs to record choices that have a lasting effect on interfaces, data protocols, dependencies, or evaluation methods. Copy [TEMPLATE.md](TEMPLATE.md) and use a filename such as `ADR-0001_<topic>.md`.
 
-后续改变已经接受的决定时，新增 ADR 并链接旧记录；不要删除原理由。短期执行细节用工作日志，实验结果用实验记录。
+A record should answer: why a decision is needed now, which options are feasible, what was chosen, what it costs, and what evidence will validate it. Record implementation completion separately from decision acceptance. Keep the status as “proposed” until the team has made a decision; do not name an approver on the team's behalf.
+
+To change an accepted decision later, add a new ADR linking to the old record; retain the original rationale. Use worklogs for short-term execution details and experiment records for results.

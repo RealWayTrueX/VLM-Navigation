@@ -1,24 +1,26 @@
-# 实验记录
+# Experiment Records
 
-先复制 [TEMPLATE.md](TEMPLATE.md)，再运行。建议命名为 `YYYY-MM-DD_<topic>.md`；每次有独立配置或清单的运行使用独立记录与输出目录。
+English | [简体中文](README.zh-CN.md)
 
-## 实验分类
+Copy [TEMPLATE.md](TEMPLATE.md) before running an experiment. Use a filename such as `YYYY-MM-DD_<topic>.md`; each run with an independent configuration or manifest should have its own record and output directory.
 
-| 分类 | 用途 | 报告边界 |
+## Experiment categories
+
+| Category | Purpose | Reporting scope |
 | --- | --- | --- |
-| `diagnostic` | 检查接口、动作、渲染、推理或系统闭环 | 只说明测试条件下的行为与工程可运行性 |
-| `baseline` | 在明确的基准协议上测量原始方法 | 必须有真实任务、完整清单与有效计分 |
-| `comparison` | 在共同协议上比较方法或消融项 | 记录唯一变量与不一致之处，基线必须可核验 |
+| `diagnostic` | Check interfaces, actions, rendering, inference, or a closed system loop | Describe behavior and engineering operability only under the tested conditions |
+| `baseline` | Measure the original method under an explicit benchmark protocol | Requires real tasks, a complete manifest, and valid scoring |
+| `comparison` | Compare methods or ablations under a shared protocol | Record the sole changed factor and any inconsistencies; the baseline must be verifiable |
 
-使用 `modified_config` 标记相对正式协议的修改，例如诊断场景、人工指令、传感器变化或步数限制；它不能替代实验分类。
+Use `modified_config` to mark deviations from the formal protocol, such as diagnostic scenes, artificial instructions, sensor changes, or step limits; it does not replace the experiment category.
 
-公开记录只放去敏后的设置与结果。原始日志、场景、权重和运行产物存放在受控位置，用证据编号关联。技术错误、未执行和导航失败分别统计；不能将未完成基准的指标填为 0。
+Public records contain only sanitized settings and results. Store raw logs, scenes, weights, and runtime artifacts in controlled storage and associate them through evidence identifiers. Count technical errors, unexecuted episodes, and navigation failures separately; do not enter 0 for metrics of an incomplete benchmark.
 
-## 已有记录
+## Existing records
 
-- [历史公共模型闭环诊断](diagnostic_public_loop.md)：实测摘要，不是 R2R 基准。
-- [真实 R2R 基线](2026-09-16_r2r_baseline.md)：固定数据、模型和分阶段实测。
-- [场景与计分验收](2026-09-16_r2r_scene_protocol_acceptance.md)：原始起点、传感器、独立计分和视频核查。
-- [通用接口补充验收](2026-09-16_generic_runtime_hardening.md)：中断、路径、资产身份与导航网格保护。
+- [Historical public-model closed-loop diagnostic](diagnostic_public_loop.md): a summary of measured behavior, not an R2R benchmark.
+- [Real R2R baseline](2026-09-16_r2r_baseline.md): fixed data, model, and staged measurements.
+- [Scene and scoring acceptance](2026-09-16_r2r_scene_protocol_acceptance.md): original start states, sensors, independent scoring, and video checks.
+- [Additional acceptance of the generic interfaces](2026-09-16_generic_runtime_hardening.md): interruptions, paths, asset identity, and navigation-mesh protection.
 
-新 API 的测试需要新记录；历史运行通过不能自动证明重构后的接口通过。
+Tests of a new API require new records; passing historical runs do not automatically establish that refactored interfaces pass.

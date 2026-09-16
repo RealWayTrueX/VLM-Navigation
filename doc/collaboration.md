@@ -1,31 +1,33 @@
-# 公开与内部协作边界
+# Public and Internal Collaboration Boundaries
 
-公开仓库用于可分享的代码、设计与经过审阅的研究摘要。`doc/internal/` 是本机内部资料目录，必须由仓库忽略规则排除。
+English | [简体中文](collaboration.zh-CN.md)
 
-## 资料应该放在哪里
+The public repository contains shareable code, designs, and reviewed research summaries. `doc/internal/` is a local directory for internal materials and must be excluded by the repository's ignore rules.
 
-| 内容 | 位置 | 同步方式 |
+## Where Materials Belong
+
+| Content | Location | Sharing method |
 | --- | --- | --- |
-| 通用设计、模板、去敏后的实验摘要 | `doc/` 的公开子目录 | Git 提交并经团队审阅 |
-| 工作主题与公开进展 | `doc/workstreams/`、`doc/worklogs/` | Git 提交 |
-| 机器专属操作记录、受限讨论、内部证据索引 | 本机 `doc/internal/` | 本机保留；需要共享时使用团队私有仓库或受控共享盘 |
-| 既有完整部署记录 | 本机 `baseline/docs/` | 保留在原位置，不加入公开 Git 历史 |
-| 权重、场景、数据集、原始日志和视频 | 团队授权的数据或运行存储 | 按数据与产物的实际授权共享 |
-| 凭据、令牌、私密访问地址 | 团队批准的凭据管理位置 | 不写入公开文档或提交记录 |
+| General designs, templates, and sanitized experiment summaries | Public subdirectories of `doc/` | Git commits with team review |
+| Workstreams and public progress updates | `doc/workstreams/`, `doc/worklogs/` | Git commits |
+| Machine-specific operation records, restricted discussions, and internal evidence indexes | Local `doc/internal/` | Keep locally; use a team private repository or access-controlled shared drive when sharing is needed |
+| Existing full deployment records | Local `baseline/docs/` | Keep in their original location; do not add to public Git history |
+| Weights, scenes, datasets, raw logs, and videos | Data or runtime storage authorized for the team | Share according to the actual permissions for the data and artifacts |
+| Credentials, tokens, and private access URLs | A credential-management location approved by the team | Never include in public documents or commit records |
 
-**`.gitignore` 只影响 Git 对未跟踪文件的处理。**它不是加密或访问控制，也不会把内部资料自动同步给其他成员。克隆仓库不会得到别人的 `doc/internal/`。团队要共享机密材料，需另行配置有成员权限控制的私有仓库或受控盘。
+**`.gitignore` only affects Git's handling of untracked files.** It is neither encryption nor access control, and it does not automatically synchronize internal materials between members. Cloning the repository does not give you another member's `doc/internal/`. Sharing confidential materials requires a separate private repository or shared drive with member-level access controls.
 
-已经被 Git 跟踪的文件也不会因新增忽略规则自动消失。误提交的处理见[安全说明](../SECURITY.md)。
+Files already tracked by Git also do not disappear when a new ignore rule is added. See the [security notes](../SECURITY.md) for handling accidental commits.
 
-## 日常协作
+## Everyday Collaboration
 
-1. 在主题 README 写清目标、任务边界和验收条件；避免两个人同时修改同一接口而未协调。
-2. 每次阶段性交接更新工作日志：做了什么、证据在哪里、尚不能说明什么、接下来由谁做。
-3. 代码变化通过提交或 PR 关联到工作主题；设计选择用 ADR 记录原因。
-4. 实验先固定比较协议，再运行；保存失败和技术错误，不能只保留成功结果。
-5. 公开提交只附去敏摘要。用稳定的证据编号指向内部索引，不把私密盘地址或访问链接写入公开记录。
+1. State the goal, task boundaries, and acceptance criteria in the workstream README; avoid having two people change the same interface without coordination.
+2. Update the worklog at each milestone handoff: what was done, where the evidence is, what it does not yet establish, and who acts next.
+3. Link code changes to their workstream through commits or PRs; use ADRs to record the reasons for design choices.
+4. Fix the comparison protocol before running experiments. Preserve failures and technical errors, not just successful results.
+5. Attach only sanitized summaries to public commits. Use stable evidence IDs to refer to the internal index, without including private storage locations or access URLs in public records.
 
-## 提交前检查
+## Pre-Commit Checks
 
 ```bash
 git status --short
@@ -35,10 +37,10 @@ git diff --cached --stat
 git diff --cached -- doc/ CONTRIBUTING.md SECURITY.md THIRD_PARTY.md
 ```
 
-内部目录应命中忽略规则，`git ls-files doc/internal baseline` 应没有受限文件。如果不符合，先修正待提交内容，不使用 `git add -f` 绕过隔离。
+The internal directory should match an ignore rule, and `git ls-files doc/internal baseline` should list no restricted files. If this is not the case, correct the staged content first; do not bypass isolation with `git add -f`.
 
-审阅公开记录时，检查是否包含本机账户名、服务器地址、绝对路径、私人邮箱、令牌、签名下载链接或原始日志。检查图像、图注、终端截图与文件名；它们也可能暴露上述内容。
+When reviewing public records, check for local account names, server addresses, absolute paths, private email addresses, tokens, signed download URLs, and raw logs. Check images, captions, terminal screenshots, and filenames too; they can expose the same information.
 
-## 审阅状态
+## Review Status
 
-统一使用“草稿 / 待审阅 / 已审阅 / 需修订”。“已审阅”应填写审阅者显示名、日期和所依据的证据范围；它不等于实验成功或正式基准已经完成。
+Use the statuses "Draft / Awaiting review / Reviewed / Needs revision" consistently. A "Reviewed" record should include the reviewer's display name, date, and the scope of evidence reviewed. This status does not mean the experiment succeeded or the formal benchmark is complete.

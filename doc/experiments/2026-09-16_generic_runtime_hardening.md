@@ -1,50 +1,53 @@
-# 通用运行接口补充验收
+# Additional Acceptance Checks for the Generic Runtime
 
-- 日期：2026-09-16，Australia/Brisbane。
-- 类型：diagnostic；不提供正式 R2R 成绩。
-- 状态：CPU 检查、真实 Habitat GPU 复测与通用入口真实 R2R 单回合诊断均通过。
-- 设计契约：[架构说明](../architecture.md)。
+English | [简体中文](2026-09-16_generic_runtime_hardening.zh-CN.md)
 
-## 修复内容
+- Date: 2026-09-16, Australia/Brisbane.
+- Type: diagnostic; this report does not provide R2R benchmark scores.
+- Status: CPU checks, tests rerun on the actual Habitat GPU environment, and a diagnostic R2R episode through the generic entry point all passed.
+- Design contract: [Architecture](../architecture.md).
+- Evidence paths under `outputs/` refer to the external, controlled runtime directory; they are not artifacts included in this public repository.
 
-1. R2R 相对场景路径必须提供根目录，固定解析基准并拒绝越界；保留原始起点、朝向和参考字段。
-2. 观测编号从 reset 的 0 开始，每次动作含 STOP 递增 1；不符合约定时明确报错。
-3. 中断记录与技术错误分开，保留已完成 JSONL 和覆盖率汇总，CLI 返回 130。
-   可选 `end_episode(reason)` 让后端获知运行器步数上限与中断，失败 reset 不再暴露上一回合状态。
-4. 记录场景、navmesh、模型及 tokenizer 的磁盘内容身份，包括权重索引引用的子目录分片。
-   未提供资产报告的插件明确标为 `not_reported`；配置指纹仍只覆盖配置。
-5. 通用 Habitat 通过实例子类阻止自动重建 navmesh，保护实际使用网格与记录的一致性。
+## Changes
 
-这些改动位于通用接口中，未修改正在执行的正式 evaluator、启动包装器、模型、场景或运行指纹。
+1. Relative R2R scene paths require an explicit root directory, use that fixed resolution base, and reject paths escaping it. Original starting positions, orientations, and reference fields are preserved.
+2. Observation numbering starts at 0 on reset and increments by 1 for every action, including STOP. Violations of this contract produce an explicit error.
+3. Interruptions are recorded separately from technical errors. Completed JSONL records and the coverage summary are preserved, and the CLI exits with code 130.
+   The optional `end_episode(reason)` hook notifies the backend of the runner's step limit or an interruption. A failed reset no longer exposes the previous episode's state.
+4. On-disk content identities are recorded for scenes, navmeshes, the model, and the tokenizer, including shards in subdirectories referenced by weight indexes.
+   Plugins that do not provide an asset report are explicitly marked `not_reported`; the configuration fingerprint still covers configuration only.
+5. The generic Habitat backend uses a subclass for its simulator instance to prevent automatic navmesh recomputation, keeping the mesh actually used consistent with the recorded identity.
 
-## 已有证据
+These changes are confined to the generic interfaces. They did not change the formal evaluator that was running at the time, its launcher wrapper, model, scenes, or run fingerprint.
 
-| 检查 | 结果 | 外部运行区证据 |
+## Existing Evidence
+
+| Check | Result | Evidence in the external runtime directory, unless a repository test is named |
 | --- | --- | --- |
-| 仓库测试 | 84 项中 81 通过、3 项真实 GPU 测试跳过 | `outputs/r2r_deployment_20260916/repository_tests_generic_final.log` |
-| 追加索引分片支持后的资产与后端测试 | 8 项全部通过 | `outputs/r2r_deployment_20260916/asset_tests_final.log` |
-| 真实 SIGINT 中断 | 保留完成记录，生成汇总，退出码 130；包含在仓库测试中 | `tests/test_runner_lifecycle.py` |
-| 修改后 Grid CLI | 2/2 完成，技术错误和中断均为 0；`benchmark=false` | `outputs/generic_grid_hardened_20260916/` |
-| 实际模型文件 CPU 哈希 | checkpoint 13 文件、SigLIP 3 文件均匹配既有正式运行身份；无网络连接、无模型加载 | `outputs/r2r_deployment_20260916/generic_asset_provenance.json` |
-| 安装版 Habitat 0.2.4 的重建保护 | 未加载网格、网格尺寸不兼容两分支均触发保护；未创建 Simulator 或使用 GPU | `outputs/r2r_deployment_20260916/generic_navmesh_guard_verification.json` |
+| Repository tests | 81 passed out of 84; 3 tests requiring an actual GPU were skipped | `outputs/r2r_deployment_20260916/repository_tests_generic_final.log` |
+| Asset and backend tests after adding support for indexed shards | All 8 passed | `outputs/r2r_deployment_20260916/asset_tests_final.log` |
+| Actual SIGINT interruption | Completed records preserved, summary generated, exit code 130; included in the repository tests | `tests/test_runner_lifecycle.py` |
+| Grid CLI after the changes | 2/2 completed, zero technical errors or interruptions; `benchmark=false` | `outputs/generic_grid_hardened_20260916/` |
+| CPU hashing of the actual model files | All 13 checkpoint files and 3 SigLIP files matched the existing formal baseline run identity; no network connection or model loading | `outputs/r2r_deployment_20260916/generic_asset_provenance.json` |
+| Navmesh recomputation guard with the installed Habitat 0.2.4 | Both the unloaded-mesh branch and the incompatible-mesh-dimensions branch triggered the guard; no Simulator was created and no GPU was used | `outputs/r2r_deployment_20260916/generic_navmesh_guard_verification.json` |
 
-模型哈希验证时使用的目录为平铺布局；后续新增的索引分片处理另由针对性测试验证。
-磁盘文件哈希不证明内存张量身份，也不是目录整体的原子快照；运行期间应保持资产不变。
-当前策略仍需要完整 StreamVLN/Habitat 运行环境，并有进程级导入路径和离线设置，建议使用独立工作进程。
+The directory used for model hash verification had a flat layout. The subsequently added handling of indexed shards was verified separately by targeted tests.
+On-disk file hashes do not prove the identity of in-memory tensors and do not constitute an atomic snapshot of the whole directory. Assets should remain unchanged during a run.
+The current policy still requires the complete StreamVLN/Habitat runtime and changes process-wide import paths and offline settings; a dedicated worker process is recommended.
 
-## 本轮真实 GPU 验收
+## Actual GPU Acceptance Checks in This Round
 
-- Habitat 适配测试 4 项通过（1 项导入边界、3 项真实 GPU），耗时 4.886 s。
-- 13 个观测与锁定 Habitat-Lab 对照：RGB、归一化 depth、GPS、compass 最大绝对误差均为 0。
-- `R2RDataset → HabitatBackend → StreamVLNPolicy` 在回合 1460 完成 65 步并 STOP；
-  17 次模型调用，无技术错误或无效输出。回合耗时 13.211 s，总运行 32.852 s 包含加载和资产哈希。
-- 实测物理 GPU 1 / NVIDIA EGL，原 navmesh 身份已记录，内存重建保护启用；16 个模型和视觉资产哈希均匹配正式运行完整性记录。
+- All 4 Habitat adapter tests passed: 1 import-boundary test and 3 tests using an actual GPU. They took 4.886 s.
+- For 13 observations compared with the pinned Habitat-Lab reference, the maximum absolute differences in RGB, normalized depth, GPS, and compass were all 0.
+- `R2RDataset → HabitatBackend → StreamVLNPolicy` completed episode 1460 in 65 steps, ending with STOP.
+  It made 17 model calls, with no technical errors or invalid outputs. Episode time was 13.211 s; total run time was 32.852 s, including loading and asset hashing.
+- Physical GPU 1 / NVIDIA EGL was verified. The original navmesh identity was recorded and the in-memory recomputation guard was enabled. All 16 model and vision asset hashes matched the formal baseline run's integrity records.
 
-证据为 `outputs/r2r_deployment_20260916/generic_habitat_final_acceptance.log`、
-`outputs/generic_habitat_final_acceptance_20260916/comparison.json`、
-`outputs/generic_r2r_one_final_20260916/` 与 `outputs/r2r_deployment_20260916/final_checks_summary.json`。
+Evidence is stored at `outputs/r2r_deployment_20260916/generic_habitat_final_acceptance.log`,
+`outputs/generic_habitat_final_acceptance_20260916/comparison.json`,
+`outputs/generic_r2r_one_final_20260916/`, and `outputs/r2r_deployment_20260916/final_checks_summary.json`
+in the external runtime directory.
 
-该入口仍为 `benchmark=false`、无正式任务计分。其种子规则使用通用运行器的稳定回合 ID，
-本回合 seed 为 438145894，与固定基线的规范回合键种子不同；65 步与正式单回合的 56 步
-不能作为相同协议的迁移等价检验，也不能直接解释为性能回归。当前已验证真实 R2R 组件接通，
-正式计分、多卡恢复和完整协议等价仍待未来迁入；正式成绩来自[固定基线](2026-09-16_r2r_baseline.md)。
+This entry point remains `benchmark=false` and does not compute benchmark task scores. Its seed rule uses the generic runner's stable episode ID.
+For this episode, the seed was 438145894, which differs from the fixed baseline's seed derived from its canonical episode key. The 65 steps here and the formal single-episode run's 56 steps therefore cannot establish migration equivalence under the same protocol or be interpreted directly as a performance regression.
+The connection of the actual R2R components has been verified. Formal benchmark scoring, recovery across multiple GPUs, and full protocol equivalence remain future migration work. Benchmark scores come from the [fixed baseline](2026-09-16_r2r_baseline.md).
