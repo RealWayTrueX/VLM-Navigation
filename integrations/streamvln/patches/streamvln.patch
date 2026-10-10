@@ -1,8 +1,8 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..7a8a1db 100644
+index d0e8499..b822b33 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
-@@ -8,6 +8,16 @@ import copy
+@@ -8,6 +8,17 @@ import copy
  import json
  import random
  import argparse
@@ -16,10 +16,11 @@ index d0e8499..7a8a1db 100644
 +
 +from eval_support import (append_jsonl, atomic_json, completed_keys, episode_key,
 +                          stable_seed, load_manifest, valid_completed, error_type, utc_now, fingerprint, scene_grouped_keys)
++import memory_probe
  import itertools
  import quaternion
  import transformers
-@@ -52,7 +62,7 @@ class VLNEvaluator:
+@@ -52,7 +63,7 @@ class VLNEvaluator:
          args: argparse.Namespace = None,
      ):
          self.args = args
@@ -28,7 +29,7 @@ index d0e8499..7a8a1db 100644
          self.split = split
          self.env_num = env_num
          self.save_video = args.save_video
-@@ -66,6 +76,7 @@ class VLNEvaluator:
+@@ -66,6 +77,7 @@ class VLNEvaluator:
          with habitat.config.read_write(self.config):
              # self.config.habitat.task.measurements.success.success_distance=3.0
              self.config.habitat.dataset.split = self.split
@@ -36,7 +37,7 @@ index d0e8499..7a8a1db 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +195,309 @@ class VLNEvaluator:
+@@ -184,200 +196,422 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -63,7 +64,57 @@ index d0e8499..7a8a1db 100644
 +        caption = '\n'.join(lines + [f'Step {step} | {action} | playback 6 fps (not real time)'])
 +        draw.rectangle((0, 0, canvas.width, 16 * (len(lines) + 2)), fill='black')
 +        draw.multiline_text((5, 5), caption, fill='white', spacing=3)
-+        self.video_writer.append_data(np.asarray(canvas))
++        frame = np.asarray(canvas)
++        if self.memory_display is not None:
++            # Display only: shows which memory frames the model received.
++            thumbs, labels, title = self.memory_display
++            frame = np.concatenate([frame, memory_probe.render_memory_strip(
++                frame.shape[1], thumbs, labels, title)], axis=0)
++        self.video_writer.append_data(frame)
++
++    def _render_donor_views(self, env, reference_path):
++        """Render RGB at another episode's route poses, then verify the agent pose is restored."""
++        before = env.sim.get_agent_state()
++        position = np.array(before.position, dtype=np.float64, copy=True)
++        rotation = quaternion.as_float_array(before.rotation).copy()
++        started = time.perf_counter()
++        tensors, thumbs = [], []
++        for sample in memory_probe.polyline_samples(reference_path, self.num_history):
++            view = env.sim.get_observations_at(
++                np.asarray(sample['position'], dtype=np.float32),
++                quaternion.from_rotation_vector([0.0, sample['yaw'], 0.0]), keep_agent_at_new_pose=False)
++            if view is None or 'rgb' not in view:
++                raise RuntimeError('memory_probe_render_failed: donor view could not be rendered')
++            image = Image.fromarray(view['rgb']).convert('RGB')
++            tensors.append(self.image_processor.preprocess(images=image, return_tensors='pt')['pixel_values'][0])
++            thumbs.append(memory_probe.thumbnail(view['rgb']))
++        after = env.sim.get_agent_state()
++        error = max(float(np.max(np.abs(np.asarray(after.position, dtype=np.float64) - position))),
++                    float(np.max(np.abs(quaternion.as_float_array(after.rotation) - rotation))))
++        if error > 1e-5:
++            raise RuntimeError(f'memory_probe_render_moved_agent: pose restore error {error}')
++        return tensors, thumbs, {'render_seconds': time.perf_counter() - started,
++                                 'pose_restore_max_abs_error': error}
++
++    def _memory_indices(self, mode, session_start, trajectory, episode):
++        uniform = memory_probe.uniform_indices(session_start, self.num_history, self.num_future_steps)
++        extra = {}
++        if mode in ('uniform', 'foreign'):
++            indices = uniform
++        elif mode == 'recent':
++            indices = memory_probe.recent_indices(session_start, len(uniform))
++        elif mode == 'oracle':
++            states = trajectory[:session_start]
++            indices, extra = memory_probe.oracle_indices(
++                session_start, len(uniform), [s['position'] for s in states],
++                [memory_probe.yaw_from_rotation_wxyz(s['rotation_wxyz']) for s in states],
++                episode.reference_path, uniform)
++            extra['uniform_overlap'] = len(set(indices) & set(uniform))
++        else:
++            raise ValueError(f'Memory mode {mode} does not select own frames')
++        if self.num_history is not None and len(indices) != self.num_history:
++            raise ValueError(f'memory_probe_slot_mismatch: {len(indices)} frames for {self.num_history} memory slots')
++        return indices, extra
 +
      def config_env(self) -> Env:
 -        env = Env(config=self.config)
@@ -84,6 +135,20 @@ index d0e8499..7a8a1db 100644
 +        # rank's scene just to initialize the environment.
 +        pending_keys = [key for key in self.rank_keys if key not in self.done_keys]
 +        self.execution_keys = scene_grouped_keys(pending_keys)
++        # Foreign-memory donors depend only on the annotation, never on run order.
++        self.memory_donors = {}
++        if self.args.memory_mode == 'foreign':
++            routes = {}
++            for key, episode in by_key.items():
++                routes.setdefault(json.loads(key)[2], []).append(
++                    (key, episode.reference_path, episode.goals[0].position))
++            for key in self.execution_keys:
++                episode = by_key[key]
++                donor = memory_probe.select_donor(key, episode.reference_path, episode.goals[0].position,
++                                                  routes[json.loads(key)[2]])
++                if donor is None:
++                    raise ValueError(f'memory_probe_no_foreign_donor for {key}')
++                self.memory_donors[key] = {'donor_key': donor[0], 'reference_path': donor[1]}
 +        # Group this rank's remaining workload for scene reuse. The original
 +        # manifest/rank membership and the per-key seed protocol are unchanged.
 +        atomic_json(Path(self.output_path) / f'rank_{get_rank()}_execution.json', {
@@ -92,7 +157,9 @@ index d0e8499..7a8a1db 100644
 +            'order_protocol': 'canonical_scene_sorted_then_stable_manifest_order',
 +            'assigned_manifest_keys': self.rank_keys,
 +            'pending_manifest_keys': pending_keys,
-+            'planned_execution_keys': self.execution_keys})
++            'planned_execution_keys': self.execution_keys,
++            'memory_probe': memory_probe.mode_spec(self.args.memory_mode),
++            'memory_donors': {key: value['donor_key'] for key, value in self.memory_donors.items()}})
 +        dataset.episodes = [by_key[key] for key in self.execution_keys]
 +        if not dataset.episodes:
 +            return None
@@ -102,12 +169,18 @@ index d0e8499..7a8a1db 100644
 +        metadata = json.loads((Path(self.output_path) / 'run_metadata.json').read_text())
 +        self.run_id = metadata['run_id']
 +        self.signature = metadata['config_fingerprint']
++        # Runs created before the memory probe have no memory_mode: upstream uniform.
++        recorded_mode = metadata.get('identity', {}).get('parameters', {}).get(
++            'memory_mode', memory_probe.DEFAULT_MODE)
++        if recorded_mode != self.args.memory_mode:
++            raise ValueError(f'memory_mode {self.args.memory_mode} differs from run metadata ({recorded_mode})')
 +        manifest, self.manifest_keys = load_manifest(self.args.manifest)
 +        self.rank_keys = self.manifest_keys[idx::self.env_num]
 +        self.done_keys = completed_keys(self.output_path, self.signature, self.manifest_keys)
 +        self.record_path = Path(self.output_path) / f'rank_{idx}.jsonl'
 +        self.trace_path = Path(self.output_path) / f'trace_rank_{idx}.jsonl'
 +        self.video_writer = None
++        self.memory_display = None
 +        started = time.perf_counter()
          env = self.config_env()
 -        scene_episode_dict = {}
@@ -142,7 +215,7 @@ index d0e8499..7a8a1db 100644
 -                if [scene_id, episode_id, episode_instruction] in done_res:
 -                    continue
 +        atomic_json(Path(self.output_path) / f'rank_{idx}_runtime.json', {
-+            'rank': idx, 'torch_device': str(self.device),
++            'rank': idx, 'torch_device': str(self.device), 'memory_mode': self.args.memory_mode,
 +            'cuda_visible_devices': os.environ.get('CUDA_VISIBLE_DEVICES'),
 +            'habitat_gpu_device_id': self.args.sim_gpu_id,
 +            'simulator_actual_renderer': 'must be checked in Habitat EGL startup log; configured ID alone is not proof',
@@ -220,6 +293,23 @@ index d0e8499..7a8a1db 100644
 +        inference_calls = 0
 +        self.active_episode.update(trajectory=trajectory, actions=executed_actions)
 +
++        memory_mode = self.args.memory_mode
++        memory_spec = memory_probe.mode_spec(memory_mode)
++        memory_sessions = []
++        memory_record = {'protocol': memory_probe.PROTOCOL, 'mode': memory_mode,
++                         'uses_reference_path': memory_spec['uses_reference_path'],
++                         'sessions': memory_sessions}
++        display_thumbs = []  # small display copies only when recording video
++        self.memory_display = (([], [], 'no memory yet: first 32-step session')
++                               if self.video_writer is not None else None)
++        donor_tensors = donor_thumbs = None
++        if memory_mode == 'foreign':
++            donor = self.memory_donors[self.active_episode['episode_key']]
++            # Rendered before the first action; the agent pose is verified as restored.
++            donor_tensors, donor_thumbs, render_info = self._render_donor_views(env, donor['reference_path'])
++            memory_record.update(donor_key=donor['donor_key'], **render_info,
++                                 geometry_inputs='own uniform frames; unused by the pinned encode_rgbd')
++
 +        rgb_list = []
 +        depth_list = []
 +        pose_list = []
@@ -265,6 +355,8 @@ index d0e8499..7a8a1db 100644
 +            depth_list.append(torch.from_numpy(depth_image).float())
 +            pose_list.append(torch.from_numpy(tf_camera_to_episodic) @ self.get_axis_align_matrix())
 +            intrinsic_list.append(intrinsic)
++            if self.video_writer is not None:
++                display_thumbs.append(memory_probe.thumbnail(rgb))
 +
 +            info = env.get_metrics()
 +            # import ipdb; ipdb.set_trace()
@@ -272,7 +364,8 @@ index d0e8499..7a8a1db 100644
 +                if output_ids is None:
 +                    sources = copy.deepcopy(self.conversation)
 +                    sources[0]["value"] = sources[0]["value"].replace(' Where should you go next to stay on track?', f' Please devise an action sequence to follow the instruction which may include turning left or right by a certain degree, moving forward by a certain distance or stopping once the task is complete.')
-+                    if step_id != 0 :
++                    # memory_mode=none removes both the memory frames and this sentence.
++                    if step_id != 0 and memory_spec['injects_memory']:
 +                        sources[0]["value"] += f' These are your historical observations {DEFAULT_MEMORY_TOKEN}.'
 +                    sources[0]["value"] = sources[0]["value"].replace(DEFAULT_VIDEO_TOKEN+'\n', '')
 +                    sources[0]["value"] = sources[0]["value"].replace('<instruction>.', episode.instruction.instruction_text)
@@ -290,16 +383,36 @@ index d0e8499..7a8a1db 100644
 +                depths = depth_list[-1:]
 +                poses = pose_list[-1:]
 +                intrinsics = intrinsic_list[-1:]
++                memory_session = None
 +                # import ipdb; ipdb.set_trace()
 +                if step_id != 0 and step_id % self.num_frames == 0:
-+                    if self.num_history is None:
-+                        history_ids = slice(0, time_ids[0], self.num_future_steps)
++                    if not memory_spec['injects_memory']:
++                        memory_session = memory_probe.session_record(step_id, memory_mode)
++                        if self.memory_display is not None:
++                            self.memory_display = ([], [], f'memory removed (none) at step {step_id}')
 +                    else:
-+                        history_ids = slice(0, time_ids[0], (time_ids[0] // self.num_history))
-+                    images = rgb_list[history_ids] + images
-+                    depths = depth_list[history_ids] + depths
-+                    poses = pose_list[history_ids] + poses
-+                    intrinsics = intrinsic_list[history_ids] + intrinsics
++                        # 'uniform' reproduces the upstream slice range(0, time_ids[0], stride).
++                        history_ids, selection = self._memory_indices(memory_mode, time_ids[0], trajectory, episode)
++                        if memory_mode == 'foreign':
++                            images = donor_tensors + images
++                            memory_session = memory_probe.session_record(
++                                step_id, memory_mode, None, geometry_steps=history_ids,
++                                donor_key=memory_record['donor_key'])
++                            shown, labels = donor_thumbs, ['donor'] * len(donor_thumbs)
++                        else:
++                            images = [rgb_list[i] for i in history_ids] + images
++                            memory_session = memory_probe.session_record(step_id, memory_mode, history_ids, **selection)
++                            shown = [display_thumbs[i] for i in history_ids] if display_thumbs else []
++                            labels = [f's{i}' for i in history_ids]
++                        depths = [depth_list[i] for i in history_ids] + depths
++                        poses = [pose_list[i] for i in history_ids] + poses
++                        intrinsics = [intrinsic_list[i] for i in history_ids] + intrinsics
++                        if self.memory_display is not None:
++                            self.memory_display = (shown, labels, f'memory ({memory_mode}) given at step {step_id}')
++                    memory_sessions.append(memory_session)
++                elif output_ids is None and step_id != 0 and memory_spec['injects_memory']:
++                    # Upstream would fail later with an opaque None subscript.
++                    raise ValueError(f'memory_session_misaligned: new session at step {step_id} without memory frames')
 +
 +                input_dict = {'images':torch.stack(images).unsqueeze(0), 'depths':torch.stack(depths).unsqueeze(0), \
 +                                'poses':torch.stack(poses).unsqueeze(0), 'intrinsics':torch.stack(intrinsics).unsqueeze(0), 'inputs':input_ids, 'env_id':idx, 'time_ids':[time_ids],'task_type':[0]}
@@ -329,12 +442,13 @@ index d0e8499..7a8a1db 100644
 +                append_jsonl(self.trace_path, dict(self._record_identity(),
 +                    status='generation', step=step_id, raw_text=llm_outputs,
 +                    parsed_actions=list(action_seq), invalid_output=invalid_output,
-+                    inference_seconds=call_seconds, input_conversations=conversations))
++                    inference_seconds=call_seconds, input_conversations=conversations,
++                    input_frames=len(images), memory_mode=memory_mode, memory_session=memory_session))
 +                if len(action_seq) == 0: ## preserve the official invalid-output STOP policy
 +                    invalid_output_count += 1
 +                    action_seq = [0]
 +            action = action_seq.pop(0)
-+            # Display frames never enter the model and are not retained in RAM.
++            # Display frames never enter the model; only small thumbnails are kept for the memory strip.
 +            if self.video_writer is not None:
 +                self._write_video(observations, info, episode_instruction, step_id,
 +                                  {0: 'STOP', 1: 'MOVE FORWARD', 2: 'TURN LEFT', 3: 'TURN RIGHT'}[action])
@@ -528,22 +642,24 @@ index d0e8499..7a8a1db 100644
 +                    termination_reason=reason, path_length=path_length,
 +                    inference_seconds=inference_seconds, inference_calls=inference_calls,
 +                    timing_scope='CUDA-synchronized model.generate wall time; no warmup excluded',
-+                    invalid_output_count=invalid_output_count,
++                    invalid_output_count=invalid_output_count, memory_probe=memory_record,
 +                    video_path=str(video_path) if video_path else None)
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +621,9 @@ def eval():
+@@ -501,6 +735,11 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
 +    parser.add_argument('--manifest', required=True, help='Project manifest; local engineering addition')
 +    parser.add_argument('--seed', type=int, default=20260915,
 +                        help='Base seed for stable SHA256 episode seeding; local addition')
++    parser.add_argument('--memory_mode', choices=sorted(memory_probe.MODES), default=memory_probe.DEFAULT_MODE,
++                        help='Memory-slot intervention (G1 diagnostic); uniform is the upstream rule; local addition')
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +636,32 @@ def eval():
+@@ -513,8 +752,32 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -576,7 +692,7 @@ index d0e8499..7a8a1db 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -550,35 +697,22 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +813,22 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

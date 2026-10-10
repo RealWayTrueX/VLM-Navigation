@@ -1,0 +1,116 @@
+# Experiment: G1 counterfactual memory-utilization diagnostic on frozen StreamVLN
+
+English | [简体中文](2026-10-10_g1_memory_probe.zh-CN.md)
+
+## Identity and status
+
+- Date: 2026-10-10 (Asia/Dubai)
+- Experiment ID: G1 / `memory-probe-v1` (`streamvln-memory-probe-v1`)
+- Category: `diagnostic` (`modified_config` relative to the formal protocol: memory-slot content only)
+- Status: **planned**. Code and offline tests are complete; nothing has run on the server and this page contains no navigation result.
+- Background: Gap 1 in the [memory-retrieval survey](../papers/memory_retrieval/2026-10-10_survey_and_gaps.zh-CN.md).
+- Review status: draft
+
+## Question and pre-specified protocol
+
+**Question.** Does the frozen StreamVLN checkpoint use the *content* of its memory frames when it acts, and if so, is there headroom in choosing different frames?
+
+**Upstream mechanism (verified in the source at pinned commit `e48f6ff`).** The evaluator resets its KV cache every 32 actions. The first generation of each new session receives 8 memory frames sampled uniformly from all earlier observations at stride `session_start // 8`, each pooled to 196 tokens. `encode_rgbd` treats the first `num_history` views as memory and uses **RGB only**; depth, pose, and intrinsics do not enter its computation. Memory therefore enters at steps 32, 64, 96, …; actions 0–31 never depend on it.
+
+**Interventions (`--memory-mode`, changing only what fills the 8 memory slots):**
+
+| Mode | Memory-slot content | Question answered |
+| --- | --- | --- |
+| `uniform` | Upstream rule, reproduced exactly (replay-noise estimate) | Baseline |
+| `none` | No memory frames and no "These are your historical observations" sentence | Total contribution of memory |
+| `foreign` | 8 views rendered along another route in the same scene (different route, goal ≥ 3 m away); token count and positions unchanged | Content versus mere presence of memory tokens |
+| `oracle` | Own earlier frames chosen with the reference path: per route node, the frame within 2 m best aligned with the route direction; uniform fill | Upper bound for better selection (G2). Uses ground truth: diagnostic only |
+| `recent` | The 8 frames immediately before the session | Optional recency control |
+
+**Unchanged:** manifest, per-episode seeds, prompt template, action parser, `generate` call, action scales, 500-step limit, scoring. The `SourceProtocol` check and the CPU replay harness confirm that `uniform` feeds the model frame-for-frame the same inputs as the previous patch.
+
+**Primary endpoint (fixed before results):** paired ΔSR between `none` and `uniform` on memory-exposed episodes, meaning baseline episodes with more than 32 actions, the only ones where memory entered the model. Report an episode-bootstrap 95% CI, a scene-cluster bootstrap CI (11 scenes), and an exact McNemar test.
+
+**Secondary endpoints:** the same comparison for `foreign` and `oracle`; ΔSPL; the outcome-class transition matrix (same classes as 2026-09-17); the share of exposed episodes whose action sequence is unchanged, and how many actions after memory entry the first divergence occurs; resources.
+
+**Built-in determinism control:** the first 32 actions must match the baseline in every mode. Mismatches there measure GPU replay noise (or a rendering side effect in `foreign`) and must be reported, never counted as a memory effect.
+
+**Decision rules (written in advance, equivalence margin ±2 pp):**
+
+| Observation | Conclusion | Consequence |
+| --- | --- | --- |
+| Exposed ΔSR 95% CIs for both `none` and `foreign` lie within ±2 pp | The frozen policy barely uses memory content; the strong form of the hypothesis holds | Re-selecting frames inside StreamVLN (G2) has little value; prioritize external verification/retrieval (G3/G4) |
+| `none` and `foreign` clearly worse, `oracle` ≈ baseline | Content is used, but re-selecting existing frames has no headroom | Deprioritize G2; prioritize G3/G4 |
+| `oracle` clearly better (CI excludes 0) | Selection has headroom | G2 is worth pursuing; the oracle gain bounds it |
+| `none` worse but `foreign` ≈ baseline | The policy relies on the presence/format of memory tokens, not their content | Inspect attention; selection methods have limited upside |
+
+## Reproducible setup
+
+- Code: branch `online-debug`. Upstream evaluation patch `integrations/streamvln/patches/streamvln.patch` (v2); the previous patch is kept in `patches/previous/streamvln.v1.patch` for upgrades.
+- Selection logic: `integrations/streamvln/scripts/memory_probe.py` (standard library, unit-tested). Its SHA256 and `memory_mode` are part of the run fingerprint, so runs in different modes cannot resume each other.
+- Model, data, config, and devices as in the [baseline record](2026-09-16_r2r_baseline.md).
+- Paired baseline: `r2r_baseline_20260916_full` (1,839 episodes); 20-episode baseline with videos: `r2r_smoke20_20260916`.
+
+### Server steps
+
+```bash
+# 0) Update code and upgrade the runtime upstream patch (replaces only a recorded older patch)
+git fetch origin && git checkout online-debug && git pull
+source scripts/activate.sh
+python scripts/bootstrap_legacy.py --upgrade-patch
+python scripts/bootstrap_legacy.py --check-only
+python integrations/streamvln/tests/memory_probe_harness.py --upstream "$VLN_STREAMVLN_ROOT"
+PYTHONPATH=src python -m unittest discover -s tests
+
+# 1) Single-episode smoke tests on GPU 1 (foreign rendering and oracle are the riskiest paths)
+bash scripts/run_legacy.sh --stage one --run-id g1_one_foreign --gpus 1 --memory-mode foreign --save-video
+bash scripts/run_legacy.sh --stage one --run-id g1_one_oracle  --gpus 1 --memory-mode oracle  --save-video
+
+# 2) 20 episodes with videos for visual inspection
+for mode in uniform none oracle foreign; do
+  bash scripts/run_legacy.sh --stage 20 --run-id g1_20_$mode --gpus 1 --memory-mode $mode --save-video --foreground
+done
+
+# 3) Full set on both GPUs (~6.5 h per mode); run inside tmux
+for mode in none oracle foreign; do
+  bash scripts/run_legacy.sh --stage full --run-id g1_full_$mode --gpus 0,1 --memory-mode $mode --foreground
+done
+```
+
+Without `--foreground`, the launcher returns immediately and a detached supervisor continues. Check `summary.json` or `launcher.log` in `$VLN_RUNTIME_ROOT/outputs/<run-id>/`. After an interruption, rerun the same command with `--resume`.
+
+### Analysis and publication
+
+```bash
+O="$VLN_RUNTIME_ROOT/outputs"
+python scripts/analyze_memory_probe.py --baseline-run "$O/r2r_baseline_20260916_full" \
+  --probe-run "$O/g1_full_none" --probe-run "$O/g1_full_oracle" --probe-run "$O/g1_full_foreign" \
+  --output-dir "$O/g1_analysis_full" \
+  --public-output doc/analysis/g1_memory_probe_full.json \
+  --public-markdown doc/analysis/g1_memory_probe_full.md
+
+# Side-by-side videos for the 20-episode runs, ranked by success flips and earliest divergence
+python scripts/analyze_memory_probe.py --baseline-run "$O/r2r_smoke20_20260916" \
+  --probe-run "$O/g1_20_none" --probe-run "$O/g1_20_oracle" --probe-run "$O/g1_20_foreign" \
+  --output-dir "$O/g1_analysis_20"
+python scripts/compose_probe_videos.py --baseline-run "$O/g1_20_uniform" \
+  --probe-run "$O/g1_20_none" --probe-run "$O/g1_20_foreign" \
+  --report "$O/g1_analysis_20/report.json" --top 6 --output-dir "$O/g1_videos_20"
+```
+
+New videos carry a display-only strip under each frame with the 8 memory frames actually given to the model, labelled by source step (or donor/removed). Publishing a video still follows the [doc/demos](../demos/2026-09-16/README.md) process: review it, copy it to `doc/demos/<date>/`, and add its SHA256 to `scripts/check_publication.py` before pushing. The public JSON and Markdown contain aggregates and compact case rows only, with no instructions, trajectories, or paths.
+
+## Results and coverage
+
+| Run | Planned | Valid completed | Technical errors | Status |
+| --- | --- | --- | --- | --- |
+| `g1_full_none` | 1,839 | pending | pending | not run |
+| `g1_full_oracle` | 1,839 | pending | pending | not run |
+| `g1_full_foreign` | 1,839 | pending | pending | not run |
+
+## Evidence, conclusions, and limitations
+
+- Completed checks (offline; not navigation results): the CPU replay harness executes the real patched `_eval_episode` against a synthetic environment and a scripted fake model. It confirms that `uniform` reproduces the previous patch's inputs frame for frame, `none` removes the frames and the memory sentence, `recent` and `oracle` feed the selected frames, the `foreign` render restores the agent pose exactly, a misaligned session raises a clear error, and video frames keep a constant size. The patch upgrade, selection rules, paired statistics, and video composition have unit tests.
+- Limitations: `oracle` uses the reference path and `foreign` uses another episode's reference path, so both are diagnostic only and must never be reported as methods. The `val_unseen` set has already been inspected in detail; it is acceptable for this diagnostic, but any method development (for example G2) needs separate development data. With 11 scenes, scene-cluster intervals will be wide.
+- Not supported by this record: G1 proposes no method and claims no navigation gain. An `oracle` gain only bounds what re-selection could achieve.
+- Next: run steps 0–3 on the server, generate the report, fill in the results table, and push.

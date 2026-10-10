@@ -18,6 +18,7 @@ Public records contain only sanitized settings and results. Store raw logs, scen
 
 ## Existing records
 
+- [G1 memory-utilization diagnostic (planned)](2026-10-10_g1_memory_probe.md): paired memory-removed / foreign / oracle-selected comparisons on frozen StreamVLN; code ready, not yet run.
 - [Full failure analysis](2026-09-17_failure_analysis.md): all 804 failures, success controls, exact rules, sensitivity and next experiments.
 - [Reviewed failure cases](2026-09-17_failure_case_review.md): observed bottlenecks in seven selected failures and one success control.
 - [Baseline context](2026-09-17_baseline_context.md): seven representative methods, explicit versions and source-backed comparisons.

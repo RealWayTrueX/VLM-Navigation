@@ -18,6 +18,7 @@
 
 ## 已有记录
 
+- [G1 记忆利用度诊断（计划）](2026-10-10_g1_memory_probe.zh-CN.md)：冻结 StreamVLN 的记忆置空/外来/oracle 选帧配对对比；代码已就绪，尚未运行。
 - [全量失败分析](2026-09-17_failure_analysis.zh-CN.md)：804 个失败、成功对照、精确规则、敏感性及后续实验。
 - [失败案例复核](2026-09-17_failure_case_review.zh-CN.md)：7 个选定失败与 1 个成功对照中的实际卡点。
 - [基线背景](2026-09-17_baseline_context.zh-CN.md)：7 个代表方法，附明确版本与来源核对。

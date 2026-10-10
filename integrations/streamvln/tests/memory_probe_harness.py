@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""CPU replay harness for the memory-probe changes in the patched StreamVLN evaluator.
+
+Builds the evaluator twice from a pristine upstream checkout (the pinned commit
+in upstream.lock.json): once with the previous patch and once with the current
+patch from this repository. Both run ``VLNEvaluator._eval_episode`` against a
+synthetic environment and a scripted fake model. No simulator, GPU, weights,
+dataset, or R2R episode is involved, so this checks control flow and the exact
+model inputs only. It is not a navigation result.
+
+Usage on the server or a development machine with numpy and Pillow:
+
+    python integrations/streamvln/tests/memory_probe_harness.py \
+        --upstream "$VLN_STREAMVLN_ROOT"
+"""
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import io
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+
+import numpy as np
+from PIL import Image
+
+BUNDLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BUNDLE / 'scripts'))
+import memory_probe  # noqa: E402
+from eval_support import valid_completed  # noqa: E402
+
+UPSTREAM = None  # set by main() or the VLN_STREAMVLN_ROOT environment variable
+EVAL_PATH = 'streamvln/streamvln_eval.py'
+
+
+# --------------------------------------------------------------------------- stubs
+class FakeTensor(np.ndarray):
+    def float(self):
+        return np.asarray(self, dtype=np.float32).view(FakeTensor)
+
+    def double(self):
+        return np.asarray(self, dtype=np.float64).view(FakeTensor)
+
+    def to(self, *args, **kwargs):
+        return self
+
+    def unsqueeze(self, dim):
+        return np.expand_dims(np.asarray(self), dim).view(FakeTensor)
+
+    @property
+    def device(self):
+        return 'cpu'
+
+
+def _tensor(value):
+    return np.asarray(value).view(FakeTensor)
+
+
+class FakeQuaternion:
+    def __init__(self, w, x, y, z):
+        self.w, self.x, self.y, self.z = float(w), float(x), float(y), float(z)
+
+
+def _module(name, **attrs):
+    module = types.ModuleType(name)
+    module.__dict__.update(attrs)
+    return module
+
+
+def stub_modules():
+    torch = _module('torch', Tensor=FakeTensor, bfloat16='bfloat16', float32='float32',
+                    stack=lambda xs, dim=0: np.stack([np.asarray(x) for x in xs], axis=dim).view(FakeTensor),
+                    cat=lambda xs, dim=0: np.concatenate([np.asarray(x) for x in xs], axis=dim).view(FakeTensor),
+                    from_numpy=_tensor, tensor=lambda data, **kw: _tensor(np.array(data)),
+                    device=lambda *args: ('device',) + args, inference_mode=contextlib.nullcontext,
+                    manual_seed=lambda seed: None)
+    torch.cuda = types.SimpleNamespace(synchronize=lambda *a: None, max_memory_allocated=lambda *a: 0,
+                                       max_memory_reserved=lambda *a: 0, reset_peak_memory_stats=lambda *a: None,
+                                       manual_seed_all=lambda seed: None, is_available=lambda: True)
+    rnn = _module('torch.nn.utils.rnn', pad_sequence=lambda *a, **k: None)
+    utils_nn = _module('torch.nn.utils', rnn=rnn)
+    nn = _module('torch.nn', utils=utils_nn)
+    torch.nn = nn
+    torch_dist = _module('torch.distributed', is_available=lambda: False, is_initialized=lambda: False)
+    torch.distributed = torch_dist
+    try:
+        import quaternion as real_quaternion  # noqa: F401
+        quaternion_module = None
+    except ImportError:
+        def as_float_array(q):
+            return np.array([q.w, q.x, q.y, q.z], dtype=np.float64)
+
+        def from_rotation_vector(vector):
+            vector = np.asarray(vector, dtype=np.float64)
+            angle = float(np.linalg.norm(vector))
+            if angle == 0:
+                return FakeQuaternion(1, 0, 0, 0)
+            axis = vector / angle
+            s = math.sin(angle / 2)
+            return FakeQuaternion(math.cos(angle / 2), *(axis * s))
+
+        def as_rotation_matrix(q):
+            w, x, y, z = as_float_array(q)
+            return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                             [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                             [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        quaternion_module = _module('quaternion', quaternion=FakeQuaternion, as_float_array=as_float_array,
+                                    from_rotation_vector=from_rotation_vector,
+                                    as_rotation_matrix=as_rotation_matrix)
+    modules = {
+        'torch': torch, 'torch.nn': nn, 'torch.nn.utils': utils_nn, 'torch.nn.utils.rnn': rnn,
+        'torch.distributed': torch_dist,
+        'tqdm': _module('tqdm', tqdm=lambda iterable, **k: iterable),
+        'imageio': _module('imageio'), 'imageio.v2': _module('imageio.v2', get_writer=FakeWriter),
+        'transformers': _module('transformers', PreTrainedTokenizer=object),
+        'transformers.image_utils': _module('transformers.image_utils', to_numpy_array=np.asarray),
+        'omegaconf': _module('omegaconf', OmegaConf=types.SimpleNamespace(to_container=lambda c, **k: {},
+                                                                          to_yaml=lambda c: '')),
+        'depth_camera_filtering': _module('depth_camera_filtering', filter_depth=lambda depth, blur_type=None: depth),
+        'habitat': _module('habitat', logger=None, Env=object),
+        'habitat_extensions': _module('habitat_extensions', measures=None),
+        'habitat.config': _module('habitat.config'),
+        'habitat.config.default': _module('habitat.config.default', get_agent_config=lambda c: None),
+        'habitat.config.default_structured_configs': _module(
+            'habitat.config.default_structured_configs', CollisionsMeasurementConfig=dict,
+            FogOfWarConfig=dict, TopDownMapMeasurementConfig=dict),
+        'habitat.utils': _module('habitat.utils'),
+        'habitat.utils.visualizations': _module('habitat.utils.visualizations', maps=None),
+        'habitat.utils.visualizations.utils': _module(
+            'habitat.utils.visualizations.utils', images_to_video=lambda *a, **k: None,
+            observations_to_image=lambda obs, info: np.zeros((96, 256, 3), np.uint8)),
+        'habitat_baselines': _module('habitat_baselines'),
+        'habitat_baselines.config': _module('habitat_baselines.config'),
+        'habitat_baselines.config.default': _module('habitat_baselines.config.default', get_config=None),
+        'model': _module('model'),
+        'model.stream_video_vln': _module('model.stream_video_vln', StreamVLNForCausalLM=object),
+        'utils': _module('utils'),
+        'utils.utils': _module('utils.utils', dict_to_cuda=lambda d, device: d, IMAGE_TOKEN_INDEX=-200,
+                               DEFAULT_IMAGE_TOKEN='<image>', DEFAULT_VIDEO_TOKEN='<video>',
+                               MEMORY_TOKEN_INDEX=-300, DEFAULT_MEMORY_TOKEN='<memory>'),
+        'utils.dist': _module('utils.dist', get_rank=lambda: 0, get_world_size=lambda: 1,
+                              init_distributed_mode=lambda args: None),
+    }
+    if quaternion_module is not None:
+        modules['quaternion'] = quaternion_module
+    return modules
+
+
+class FakeWriter:
+    instances = []
+
+    def __init__(self, path, **kwargs):
+        self.path, self.frames, self.closed = path, [], False
+        FakeWriter.instances.append(self)
+
+    def append_data(self, frame):
+        self.frames.append(np.asarray(frame).copy())
+
+    def close(self):
+        self.closed = True
+
+
+def load_evaluator(source, name):
+    stubs = stub_modules()
+    saved = {key: sys.modules.get(key) for key in stubs}
+    sys.modules.update(stubs)
+    try:
+        spec = importlib.util.spec_from_file_location(name, source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                sys.modules.pop(key, None)
+            else:
+                sys.modules[key] = value
+    return module
+
+
+def build_sources(upstream, workdir):
+    """Pristine upstream evaluator + previous patch, and + current patch."""
+    lock = json.loads((BUNDLE / 'upstream.lock.json').read_text())['StreamVLN']
+    pristine = subprocess.check_output(['git', '-C', str(upstream), 'show', f"{lock['commit']}:{EVAL_PATH}"])
+    sources = {}
+    patches = {'previous': BUNDLE / lock['previous_patches'][-1], 'current': BUNDLE / lock['patch']}
+    for label, patch in patches.items():
+        root = Path(workdir) / label
+        (root / 'streamvln').mkdir(parents=True)
+        (root / EVAL_PATH).write_bytes(pristine)
+        subprocess.run(['git', 'apply', str(patch)], cwd=root, check=True, capture_output=True)
+        sources[label] = root / EVAL_PATH
+    return sources
+
+
+# ---------------------------------------------------------------------- simulator
+class AgentState:
+    def __init__(self, position, rotation):
+        self.position, self.rotation = position, rotation
+
+
+def render(x, z, yaw, size=(12, 16)):
+    digest = hashlib.sha256(f'{x:.4f},{z:.4f},{yaw:.4f}'.encode()).digest()
+    rng = np.random.RandomState(int.from_bytes(digest[:4], 'big'))
+    return rng.randint(0, 256, size=size + (3,), dtype=np.uint8)
+
+
+class FakeSim:
+    def __init__(self, quaternion, break_restore=False):
+        self.q, self.x, self.z, self.yaw = quaternion, 0.0, 0.0, 0.0
+        self.break_restore = break_restore
+        self.render_calls = []
+
+    def rotation(self, yaw):
+        return self.q.from_rotation_vector([0.0, yaw, 0.0])
+
+    def get_agent_state(self):
+        return AgentState(np.array([self.x, 0.0, self.z], dtype=np.float32), self.rotation(self.yaw))
+
+    def get_observations_at(self, position, rotation, keep_agent_at_new_pose=False):
+        saved = (self.x, self.z, self.yaw)
+        yaw = memory_probe.yaw_from_rotation_wxyz(self.q.as_float_array(rotation))
+        self.x, self.z, self.yaw = float(position[0]), float(position[2]), yaw
+        self.render_calls.append((self.x, self.z, yaw))
+        rgb = render(self.x, self.z, yaw)
+        if not keep_agent_at_new_pose:
+            self.x, self.z, self.yaw = saved
+            if self.break_restore:
+                self.x += 0.01
+        return {'rgb': rgb, 'depth': np.full(rgb.shape[:2] + (1,), 0.5, np.float32)}
+
+
+class FakeEnv:
+    def __init__(self, quaternion, max_steps=500, **kwargs):
+        self.sim = FakeSim(quaternion, **kwargs)
+        self.max_steps, self.steps, self.episode_over = max_steps, 0, False
+
+    def observations(self):
+        s = self.sim
+        return {'rgb': render(s.x, s.z, s.yaw), 'depth': np.full((12, 16, 1), 0.5, np.float32),
+                'gps': np.array([-s.z, s.x], np.float32), 'compass': np.array([s.yaw], np.float32)}
+
+    def step(self, action):
+        s = self.sim
+        if action == 1:
+            s.x += -0.25 * math.sin(s.yaw)
+            s.z += -0.25 * math.cos(s.yaw)
+        elif action == 2:
+            s.yaw += math.radians(15)
+        elif action == 3:
+            s.yaw -= math.radians(15)
+        self.steps += 1
+        self.episode_over = action == 0 or self.steps >= self.max_steps
+        return self.observations()
+
+    def get_metrics(self):
+        distance = math.hypot(self.sim.x - 2.0, self.sim.z + 6.0)
+        return {'success': float(distance < 3 and self.episode_over), 'spl': 0.0,
+                'oracle_success': float(distance < 3), 'distance_to_goal': distance, 'top_down_map': None}
+
+
+# -------------------------------------------------------------------------- model
+class FakeOutputs:
+    def __init__(self, sequences):
+        self.sequences, self.past_key_values = sequences, object()
+
+
+class FakeModel:
+    """Deterministic policy whose actions depend on every input image's content."""
+    def __init__(self, stop_step=72, short_chunk_step=None):
+        self.calls, self.stop_step, self.short_chunk_step = [], stop_step, short_chunk_step
+        self.text = ''
+
+    def eval(self):
+        return self
+
+    def reset_for_env(self, idx):
+        pass
+
+    def generate(self, images, inputs, time_ids, **kwargs):
+        images = np.asarray(images)
+        step = time_ids[0][-1]
+        self.calls.append({'step': step, 'images': images.copy(), 'num_views': images.shape[1]})
+        if step >= self.stop_step:
+            self.text = 'STOP'
+        else:
+            digest = hashlib.sha256(images.tobytes()).digest()
+            count = 3 if self.short_chunk_step is not None and step >= self.short_chunk_step else 4
+            self.text = ''.join('↑↑←→'[b % 4] for b in digest[:count])
+        return FakeOutputs(_tensor(np.asarray(inputs)))
+
+
+class FakeTokenizer:
+    def __init__(self, model):
+        self.model = model
+
+    def batch_decode(self, ids, skip_special_tokens=False):
+        return [self.model.text]
+
+
+class FakeProcessor:
+    crop_size = {'height': 8, 'width': 8}
+
+    def __init__(self):
+        self.outputs = []  # every preprocessed RGB, in call order
+
+    def preprocess(self, images, return_tensors=None):
+        array = np.asarray(images.resize((8, 8)), dtype=np.float32) / 255.0
+        self.outputs.append(_tensor(array.transpose(2, 0, 1)))
+        return {'pixel_values': [self.outputs[-1]]}
+
+
+def make_evaluator(module, workdir, mode, model, save_video=False, donors=None):
+    cls = module.VLNEvaluator
+    ev = cls.__new__(cls)
+    ev.args = types.SimpleNamespace(memory_mode=mode, seed=1)
+    ev.device = 'cpu'
+    ev.image_processor = FakeProcessor()
+    ev.model, ev.tokenizer = model, FakeTokenizer(model)
+    ev.conversation = [{'from': 'human', 'value': '<video>\nYou are an autonomous navigation assistant. '
+                        'Your task is to <instruction>. Devise an action sequence.'},
+                       {'from': 'gpt', 'value': ''}]
+    from collections import OrderedDict
+    ev.actions2idx = OrderedDict({'STOP': [0], '↑': [1], '←': [2], '→': [3]})
+    ev.num_frames, ev.num_history, ev.num_future_steps = 32, 8, 4
+    ev._camera_height, ev._min_depth, ev._max_depth = 1.25, 0.0, 10.0
+    ev.save_video, ev.output_path = save_video, str(workdir)
+    ev.video_writer, ev.memory_display = None, None
+    ev.trace_path = Path(workdir) / f'trace_{mode}.jsonl'
+    ev.config = types.SimpleNamespace(habitat=types.SimpleNamespace(
+        environment=types.SimpleNamespace(max_episode_steps=500)))
+    ev.memory_donors = donors or {}
+    ev.prompts = []
+
+    def preprocess_qwen(sources, tokenizer, has_image, add_system=False):
+        ev.prompts.append(sources[0][0]['value'])
+        return _tensor(np.zeros((1, 2), np.int64)), [sources[0][0]['value']]
+    ev.preprocess_qwen = preprocess_qwen
+    key = '["R2R_VLNCE_v1-3","val_unseen","mp3d/s/s.glb","1","9"]'
+    ev.active_episode = {'run_id': 'harness', 'config_fingerprint': 'harness', 'episode_key': key,
+                         'scene_id': 'mp3d/s/s.glb', 'episode_id': '1', 'instruction_id': '9',
+                         'seed': 1, 'rank': 0, 'dataset': 'R2R_VLNCE_v1-3', 'split': 'val_unseen',
+                         'episode_instruction': 'walk forward', 'steps': 0, 'actions': [], 'trajectory': []}
+    return ev
+
+
+EPISODE = types.SimpleNamespace(
+    instruction=types.SimpleNamespace(instruction_text='walk forward', instruction_id='9'),
+    reference_path=[[0.0, 0.0, 0.0], [0.0, 0.0, -2.0], [1.0, 0.0, -4.0], [2.0, 0.0, -6.0]],
+    goals=[types.SimpleNamespace(position=[2.0, 0.0, -6.0])], scene_id='mp3d/s/s.glb', episode_id='1')
+DONOR_PATH = [[5.0, 0.0, 5.0], [7.0, 0.0, 5.0], [9.0, 0.0, 7.0]]
+
+
+def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
+    model = model or FakeModel()
+    donors = {'["R2R_VLNCE_v1-3","val_unseen","mp3d/s/s.glb","1","9"]':
+              {'donor_key': 'donor-key', 'reference_path': DONOR_PATH}}
+    save_video = kwargs.pop('save_video', False)
+    ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors)
+    env = FakeEnv(quaternion, **kwargs)
+    FakeWriter.instances.clear()
+    with contextlib.redirect_stdout(io.StringIO()):  # upstream prints prompts and actions
+        result = ev._eval_episode(env, EPISODE, 0, env.observations(), np.eye(4))
+    writer = FakeWriter.instances[-1] if FakeWriter.instances else None
+    return ev, env, model, result, writer
+
+
+class EvaluatorMemoryProbe(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if UPSTREAM is None:
+            raise unittest.SkipTest('Pass --upstream or set VLN_STREAMVLN_ROOT to a pinned StreamVLN checkout')
+        cls.temporary = tempfile.TemporaryDirectory(prefix='memory_probe_harness_')
+        sources = build_sources(UPSTREAM, cls.temporary.name)
+        cls.previous = load_evaluator(sources['previous'], 'streamvln_eval_previous')
+        cls.current = load_evaluator(sources['current'], 'streamvln_eval_current')
+        cls.quaternion = cls.current.quaternion
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temporary.cleanup()
+
+    def workdir(self, name):
+        path = Path(self.temporary.name) / name
+        path.mkdir(exist_ok=True)
+        return path
+
+    def test_uniform_mode_reproduces_previous_inputs_and_actions_exactly(self):
+        _, _, old_model, old, _ = run_episode(self.previous, self.workdir('old'), 'uniform', self.quaternion)
+        ev, _, new_model, new, _ = run_episode(self.current, self.workdir('new'), 'uniform', self.quaternion)
+        self.assertEqual(old['actions'], new['actions'])
+        self.assertEqual(old['trajectory'], new['trajectory'])
+        self.assertEqual(len(old_model.calls), len(new_model.calls))
+        for a, b in zip(old_model.calls, new_model.calls):
+            self.assertEqual(a['step'], b['step'])
+            np.testing.assert_array_equal(a['images'], b['images'])
+        sessions = new['memory_probe']['sessions']
+        self.assertEqual([s['step'] for s in sessions], [32, 64])
+        self.assertEqual(sessions[0]['frame_steps'], list(range(0, 32, 4)))
+        self.assertEqual(sessions[1]['frame_steps'], list(range(0, 64, 8)))
+        self.assertGreater(new['steps'], 64)
+        self.assertTrue(valid_completed(new, 'harness'))
+
+    def test_none_removes_frames_and_memory_sentence(self):
+        ev, _, model, result, _ = run_episode(self.current, self.workdir('none'), 'none', self.quaternion)
+        session_calls = [c for c in model.calls if c['step'] in (32, 64)]
+        self.assertTrue(session_calls)
+        self.assertTrue(all(c['num_views'] == 1 for c in model.calls))
+        self.assertFalse(any('historical observations' in p for p in ev.prompts))
+        self.assertTrue(all(s['injected'] is False for s in result['memory_probe']['sessions']))
+
+    def test_recent_and_oracle_feed_the_selected_own_frames(self):
+        uniform_ev, _, uniform_model, uniform, _ = run_episode(
+            self.current, self.workdir('u2'), 'uniform', self.quaternion)
+        for mode in ('recent', 'oracle'):
+            ev, _, model, result, _ = run_episode(self.current, self.workdir(mode), mode, self.quaternion)
+            first = result['memory_probe']['sessions'][0]
+            self.assertEqual(first['step'], 32)
+            self.assertEqual(len(first['frame_steps']), 8)
+            if mode == 'recent':
+                self.assertEqual(first['frame_steps'], list(range(24, 32)))
+            else:
+                self.assertIn('anchor_steps', first)
+                self.assertTrue(set(first['anchor_steps']) <= set(first['frame_steps']))
+            # Before step 32 nothing differs: same prefix of actions and identical first inputs.
+            self.assertEqual(result['actions'][:32], uniform['actions'][:32])
+            call = next(c for c in model.calls if c['step'] == 32)
+            self.assertEqual(call['num_views'], 9)
+            # Memory views are exactly the observations processed at the selected steps.
+            for slot, step in enumerate(first['frame_steps']):
+                np.testing.assert_array_equal(call['images'][0, slot], ev.image_processor.outputs[step])
+            np.testing.assert_array_equal(call['images'][0, 8], ev.image_processor.outputs[32])
+
+    def test_foreign_renders_donor_route_and_restores_pose(self):
+        ev, env, model, result, _ = run_episode(self.current, self.workdir('foreign'), 'foreign', self.quaternion)
+        record = result['memory_probe']
+        self.assertEqual(record['donor_key'], 'donor-key')
+        self.assertEqual(record['pose_restore_max_abs_error'], 0.0)
+        self.assertEqual(len(env.sim.render_calls), 8)
+        call = next(c for c in model.calls if c['step'] == 32)
+        expected = [FakeProcessor().preprocess(images=Image.fromarray(render(x, z, yaw)))['pixel_values'][0]
+                    for x, z, yaw in env.sim.render_calls]
+        for slot in range(8):
+            np.testing.assert_array_equal(call['images'][0, slot], expected[slot])
+            np.testing.assert_array_equal(call['images'][0, slot], ev.image_processor.outputs[slot])
+        # Donor views follow the donor route: first sample is the donor start pose.
+        self.assertEqual(env.sim.render_calls[0][:2], (5.0, 5.0))
+        self.assertEqual(result['trajectory'][0]['position'], [0.0, 0.0, 0.0])
+        _, _, _, uniform, _ = run_episode(self.current, self.workdir('u3'), 'uniform', self.quaternion)
+        self.assertEqual(result['actions'][:32], uniform['actions'][:32])
+
+    def test_foreign_render_that_moves_agent_is_a_technical_error(self):
+        with self.assertRaisesRegex(RuntimeError, 'memory_probe_render_moved_agent'):
+            run_episode(self.current, self.workdir('broken'), 'foreign', self.quaternion, break_restore=True)
+
+    def test_misaligned_session_raises_clear_error(self):
+        model = FakeModel(stop_step=200, short_chunk_step=20)
+        with self.assertRaisesRegex(ValueError, 'memory_session_misaligned'):
+            run_episode(self.current, self.workdir('misaligned'), 'uniform', self.quaternion, model=model)
+
+    def test_video_strip_shows_memory_frames_with_constant_frame_size(self):
+        _, _, _, result, writer = run_episode(self.current, self.workdir('video'), 'uniform',
+                                              self.quaternion, save_video=True)
+        shapes = {frame.shape for frame in writer.frames}
+        self.assertEqual(len(shapes), 1)
+        self.assertEqual(len(writer.frames), result['steps'] + 1)
+
+    def test_trace_rows_carry_memory_sessions(self):
+        workdir = self.workdir('trace')
+        run_episode(self.current, workdir, 'oracle', self.quaternion)
+        rows = [json.loads(line) for line in (workdir / 'trace_oracle.jsonl').read_text().splitlines()]
+        generations = [row for row in rows if row['status'] == 'generation']
+        sessions = [row for row in generations if row['memory_session']]
+        self.assertEqual([row['step'] for row in sessions], [32, 64])
+        self.assertTrue(all(row['memory_mode'] == 'oracle' for row in generations))
+        self.assertEqual(sessions[0]['input_frames'], 9)
+
+
+def main():
+    global UPSTREAM
+    import os
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--upstream', default=os.environ.get('VLN_STREAMVLN_ROOT'))
+    args, rest = parser.parse_known_args()
+    UPSTREAM = args.upstream
+    unittest.main(argv=[sys.argv[0]] + rest, verbosity=2)
+
+
+if __name__ == '__main__':
+    main()

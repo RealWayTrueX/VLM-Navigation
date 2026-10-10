@@ -18,10 +18,12 @@ Working directory for the follow-up to the course proposal *Fine-Grained Languag
 
 ## Candidate gaps (summary)
 
-1. Counterfactual memory-utilization diagnostic on the frozen StreamVLN checkpoint (memory emptied, shuffled, or replaced by oracle keyframes).
+1. Counterfactual memory-utilization diagnostic on the frozen StreamVLN checkpoint (memory removed, replaced by another route's views, or chosen with the reference path).
 2. Training-free instruction- or progress-aware re-selection of the 8 memory frames in place of uniform stride sampling.
 3. Comparative STOP verification on the frozen policy with false-STOP and false-reject accounting on the full validation set.
 4. Retrieval keyed to unresolved instruction conditions combined with verification (the proposal's core).
 5. Offline indoor view re-identification benchmark comparing V-JEPA 2.1, DINOv2, and SigLIP.
+
+G1 is implemented as the [memory-probe diagnostic](../../experiments/2026-10-10_g1_memory_probe.md) (planned, not yet run).
 
 The selection among these is a team decision and will be recorded as a [design decision](../../decisions/TEMPLATE.md) once made.
