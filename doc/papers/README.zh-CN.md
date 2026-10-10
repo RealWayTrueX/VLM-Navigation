@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-每份报告建立一个目录，至少保存大纲、章节草稿和图表来源记录。先从[导航基线示例大纲](navigation_baseline/outline.zh-CN.md)整理论证结构。
+每份报告建立一个目录，至少保存大纲、章节草稿和图表来源记录。先从[导航基线示例大纲](navigation_baseline/outline.zh-CN.md)整理论证结构。[记忆检索综述](memory_retrieval/README.zh-CN.md)记录了 JEPA 视觉记忆与目标验证 proposal 背后的文献脉络和候选 gap。
 
 建议结构：
 
