@@ -29,8 +29,25 @@ class SelectionRules(unittest.TestCase):
         with self.assertRaises(ValueError):
             mp.recent_indices(4, 8)
 
+    def test_format_preserving_and_order_controls(self):
+        self.assertEqual(mp.current_indices(64, 8), [64] * 8)
+        with self.assertRaises(ValueError):
+            mp.current_indices(0, 8)
+        uniform = mp.uniform_indices(64, 8)
+        self.assertEqual(mp.reversed_indices(uniform), uniform[::-1])
+        shuffled = mp.shuffled_indices(uniform, episode_seed=123, session_start=64)
+        self.assertEqual(sorted(shuffled), uniform)
+        self.assertNotEqual(shuffled, uniform)
+        self.assertEqual(shuffled, mp.shuffled_indices(uniform, 123, 64))            # deterministic
+        self.assertNotEqual(shuffled, mp.shuffled_indices(uniform, 123, 64, memory_seed=1))
+        self.assertNotEqual(shuffled, mp.shuffled_indices(uniform, 124, 64))
+        self.assertEqual(mp.shuffled_indices([5], 1, 32), [5])
+        self.assertEqual(mp.FORMAT_PRESERVING_NULLS, ('current', 'black'))
+        self.assertTrue(all(mp.mode_spec(m)['injects_memory'] for m in mp.FORMAT_PRESERVING_NULLS + mp.ORDER_CONTROLS))
+
     def test_modes_are_explicit_and_only_uniform_is_not_diagnostic(self):
-        self.assertEqual(set(mp.MODES), {'uniform', 'none', 'recent', 'oracle', 'foreign'})
+        self.assertEqual(set(mp.MODES), {'uniform', 'none', 'recent', 'oracle', 'foreign',
+                                         'current', 'shuffle', 'reverse', 'black'})
         self.assertFalse(mp.is_diagnostic('uniform'))
         self.assertTrue(all(mp.is_diagnostic(m) for m in mp.MODES if m != 'uniform'))
         self.assertFalse(mp.mode_spec('none')['injects_memory'])

@@ -88,7 +88,7 @@ python -m unittest discover -s integrations/streamvln/tests -p 'test_*.py' -v
 
 ## Memory-Probe Diagnostic (G1)
 
-`run_eval.sh --memory-mode uniform|none|recent|oracle|foreign` changes only what fills the 8 memory slots
+`run_eval.sh --memory-mode uniform|none|recent|oracle|foreign|current|shuffle|reverse|black [--memory-seed N]` changes only what fills the 8 memory slots
 at each 32-step session start; `uniform` (the default) is the upstream rule. The mode is part of the run
 fingerprint, and summaries mark every other mode as a diagnostic intervention. Patch v2 adds this option;
 an existing runtime checkout with the v1 patch is upgraded with `python scripts/bootstrap_legacy.py --upgrade-patch`,

@@ -7,6 +7,7 @@
 | 文件 | 内容 | 状态 |
 | --- | --- | --- |
 | [2026-10-10_survey_and_gaps.zh-CN.md](2026-10-10_survey_and_gaps.zh-CN.md) | 四条技术脉络（video-LLM 历史记忆、显式检索记忆、查询感知关键帧选择、停止与验证、JEPA/世界模型），原假设与文献及 804 个失败分析的对照，以及五个候选 gap 的最小实验、算力估计和投稿风险 | 综述；尚未运行任何新实验 |
+| [2026-10-12_g1_review_and_rsi.zh-CN.md](2026-10-12_g1_review_and_rsi.zh-CN.md) | 对照文献与开源代码复盘 G1 结果（训练中从不出现无记忆的非起始窗口；格式 vs 内容探针；STOP 坍塌；OSR 膨胀），可执行的修订清单（M1–M12、R1–R6），逐条重评 gap 并给出 HPC 版本与文献报告的训练成本，以及 RSI（Recursive/Reflective Self-Improvement）分支建议（Frame-Voyager 式、由冻结策略自评的记忆槽选择器，train split，P1 协议） | 综述；仅为建议 |
 | [notes/](notes/) | 每条脉络的原始调研笔记，所有引用数字均附 arXiv ID 或 URL；`project_context.md` 总结了综述所对照的仓库事实 | 综述的证据；仅英文 |
 
 ## 如何理解其中的数字
@@ -24,6 +25,6 @@
 4. 以未解决的指令条件为查询的检索加验证（proposal 的核心）。
 5. 离线室内视图重识别基准：V-JEPA 2.1、DINOv2、SigLIP 对比。
 
-G1 已实现为[记忆利用度诊断](../../experiments/2026-10-10_g1_memory_probe.zh-CN.md)（计划中，尚未运行）。
+G1 已实现为[记忆利用度诊断](../../experiments/2026-10-10_g1_memory_probe.zh-CN.md)（全量 `none` 已完成；`oracle`/`foreign` 运行中；2026-10-12 修订协议并新增格式保持对照）。
 
 从中选择哪一个由团队决定，决定后将记录为一条[设计决策](../../decisions/TEMPLATE.zh-CN.md)。

@@ -87,7 +87,7 @@ python -m unittest discover -s integrations/streamvln/tests -p 'test_*.py' -v
 
 ## 记忆干预诊断（G1）
 
-`run_eval.sh --memory-mode uniform|none|recent|oracle|foreign` 只改变每段 32 步会话开始时 8 个记忆槽的内容；
+`run_eval.sh --memory-mode uniform|none|recent|oracle|foreign|current|shuffle|reverse|black [--memory-seed N]` 只改变每段 32 步会话开始时 8 个记忆槽的内容；
 默认值 `uniform` 即上游规则。该模式计入运行指纹，汇总文件会把其他模式标记为诊断干预。补丁 v2 引入此选项；
 已打过 v1 补丁的运行目录用 `python scripts/bootstrap_legacy.py --upgrade-patch` 升级，它只会反向撤销已记录的 v1 补丁，
 不会重置其他修改。无需 GPU 或模拟器即可验证补丁后的评测器：

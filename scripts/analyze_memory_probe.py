@@ -34,6 +34,8 @@ MEMORY_START_ACTION = 32  # actions with index >= 32 can depend on memory (num_f
 CATEGORIES = ('success', 'stop_after_entering', 'limit_after_entering',
               'stop_never_entered_near', 'stop_never_entered_far', 'limit_never_entered')
 NEAR_MISS_UPPER_M = 4.0
+GOAL_RADIUS_M = 3.0
+MEMORY_CRITICAL_FLAGS = ('spatial_revisit', 'goal_entered_then_left', 'late_distance_regression')
 # Identity fields that must match for a paired comparison; source files differ by design.
 COMPARABLE_IDENTITY = ('annotation_sha256', 'config_sha256', 'model', 'model_integrity')
 COMPARABLE_PARAMETERS = ('num_frames', 'num_history', 'num_future_steps', 'model_max_length', 'seed')
@@ -152,6 +154,8 @@ def pair_rows(baseline_rows, probe_rows):
                 'episode_id': str(probe['episode_id']), 'exposed': exposed,
                 'category_baseline': outcome_category(base), 'category_probe': outcome_category(probe),
                 'steps_baseline': base['steps'], 'steps_probe': probe['steps'],
+                'limit_baseline': base['termination_reason'] == 'max_episode_steps',
+                'limit_probe': probe['termination_reason'] == 'max_episode_steps',
                 'first_divergence_action': divergence,
                 'identical_actions': divergence is None,
                 'prefix_mismatch': divergence is not None and divergence < prefix,
@@ -160,6 +164,12 @@ def pair_rows(baseline_rows, probe_rows):
                             ('distance', 'distance_to_goal')):
             pair[f'{name}_baseline'] = float(base['metrics'][field])
             pair[f'{name}_probe'] = float(probe['metrics'][field])
+        # JanusVLN-style scoring: an episode that hits the action limit is scored at its final
+        # position as if STOP had been forced there. The difference to Habitat scoring is the
+        # share of episodes that reached the goal but did not stop.
+        for side, row in (('baseline', base), ('probe', probe)):
+            forced = row['metrics']['success'] or (pair[f'limit_{side}'] and row['metrics']['distance_to_goal'] < GOAL_RADIUS_M)
+            pair[f'forced_stop_success_{side}'] = float(bool(forced))
         for name in ('elapsed_seconds', 'inference_seconds', 'inference_calls', 'peak_gpu_allocated_bytes'):
             pair[f'{name}_baseline'] = base.get(name)
             pair[f'{name}_probe'] = probe.get(name)
@@ -185,7 +195,57 @@ def memory_statistics(probe_rows):
     return stats
 
 
-def summarize_probe(pairs, resamples, seed):
+def stop_endpoints(pairs, resamples, rng):
+    """STOP-centric co-primary endpoints: how often the agent fails to stop, and how it does when it stops."""
+    sides = {}
+    for side in ('baseline', 'probe'):
+        stoppers = [p for p in pairs if not p[f'limit_{side}']]
+        sides[side] = {
+            'limit_hits': sum(p[f'limit_{side}'] for p in pairs),
+            'limit_hit_rate': mean(float(p[f'limit_{side}']) for p in pairs),
+            'stoppers': len(stoppers),
+            'sr_among_stoppers': mean(p[f'success_{side}'] for p in stoppers),
+            'stop_after_entering_among_stoppers': sum(p[f'category_{side}'] == 'stop_after_entering' for p in stoppers),
+            'median_steps': statistics.median([p[f'steps_{side}'] for p in pairs]) if pairs else None,
+            'median_stop_step': statistics.median([p[f'steps_{side}'] for p in stoppers]) if stoppers else None,
+            'median_final_distance_among_stoppers_m': (statistics.median([p[f'distance_{side}'] for p in stoppers])
+                                                       if stoppers else None),
+            'forced_stop_sr': mean(p[f'forced_stop_success_{side}'] for p in pairs),
+            'reached_goal_without_stopping': sum(p[f'forced_stop_success_{side}'] > p[f'success_{side}'] for p in pairs),
+        }
+    return dict(sides, definitions={
+        'limit_hit': 'termination_reason == max_episode_steps (never emitted STOP)',
+        'forced_stop_sr': f'success, or limit hit with final distance < {GOAL_RADIUS_M} m (JanusVLN-style scoring)',
+        'reached_goal_without_stopping': 'episodes counted as success only under forced-stop scoring'},
+        forced_stop_sr_paired=paired_delta(pairs, 'forced_stop_success', resamples, rng),
+        limit_hit_paired=paired_delta([dict(p, limit_hit_baseline=float(p['limit_baseline']),
+                                            limit_hit_probe=float(p['limit_probe'])) for p in pairs],
+                                      'limit_hit', resamples, rng))
+
+
+def subset_summary(pairs, members, resamples, rng):
+    rows = [p for p in pairs if (p['scene'], p['episode_id']) in members]
+    if not rows:
+        return {'episodes': 0}
+    gained = sum(p['success_probe'] > p['success_baseline'] for p in rows)
+    lost = sum(p['success_probe'] < p['success_baseline'] for p in rows)
+    return {'episodes': len(rows), 'requested': len(members),
+            'success_baseline': mean(p['success_baseline'] for p in rows),
+            'success_probe': mean(p['success_probe'] for p in rows),
+            'success_delta': paired_delta(rows, 'success', resamples, rng),
+            'success_flips': {'gained': gained, 'lost': lost, 'mcnemar_exact_p': mcnemar_exact(gained, lost)},
+            'limit_hit_rate': {side: mean(float(p[f'limit_{side}']) for p in rows) for side in ('baseline', 'probe')},
+            'identical_action_sequences': sum(p['identical_actions'] for p in rows)}
+
+
+def memory_critical_members(failure_modes_path, flags=MEMORY_CRITICAL_FLAGS):
+    """Baseline failures whose recorded behaviour flags suggest memory or route tracking mattered."""
+    data = json.loads(Path(failure_modes_path).read_text())
+    return {(row['scene_id'], str(row['episode_id'])) for row in data['failures']
+            if any(flag in row.get('flags', []) for flag in flags)}
+
+
+def summarize_probe(pairs, resamples, seed, subsets=None):
     rng = random.Random(seed)
     exposed = [p for p in pairs if p['exposed']]
     gained = sum(p['success_probe'] > p['success_baseline'] for p in pairs)
@@ -248,6 +308,8 @@ def summarize_probe(pairs, resamples, seed):
                               'sr_probe': mean(p['success_probe'] for p in rows)}
                       for scene, rows in sorted(scenes.items())},
         'resources': resources,
+        'stop_endpoints': stop_endpoints(pairs, resamples, rng),
+        'subsets': {name: subset_summary(pairs, members, resamples, rng) for name, members in (subsets or {}).items()},
     }
 
 
@@ -307,6 +369,28 @@ def markdown(report):
                   '| --- | ' + ' | '.join('---:' for _ in CATEGORIES) + ' |']
         for a in CATEGORIES:
             lines.append(f'| {a} | ' + ' | '.join(str(s['category_transitions'][a][b]) for b in CATEGORIES) + ' |')
+        st = s['stop_endpoints']
+        lines += ['', '**STOP endpoints** (co-primary):',
+                  '', '| | Baseline | Probe |', '| --- | ---: | ---: |']
+        for label, key, digits in (('Limit hits (never stopped)', 'limit_hits', 0), ('Limit-hit rate', 'limit_hit_rate', 4),
+                                   ('Episodes that stopped', 'stoppers', 0), ('SR among stoppers', 'sr_among_stoppers', 4),
+                                   ('Stopped after entering, among stoppers', 'stop_after_entering_among_stoppers', 0),
+                                   ('Median steps (all)', 'median_steps', 1), ('Median stop step (stoppers)', 'median_stop_step', 1),
+                                   ('Median final distance among stoppers (m)', 'median_final_distance_among_stoppers_m', 3),
+                                   ('Forced-stop SR (limit scored at final position)', 'forced_stop_sr', 4),
+                                   ('Reached goal but never stopped', 'reached_goal_without_stopping', 0)):
+            lines.append(f"| {label} | {fmt(st['baseline'][key], digits)} | {fmt(st['probe'][key], digits)} |")
+        lines += ['', f"Paired Δ forced-stop SR {interval(st['forced_stop_sr_paired'], 100)} pp; "
+                  f"paired Δ limit-hit rate {interval(st['limit_hit_paired'], 100)} pp. "
+                  'Forced-stop scoring follows the JanusVLN evaluation protocol and is reported alongside, never instead of, Habitat scoring.']
+        for name, sub in s.get('subsets', {}).items():
+            if not sub.get('episodes'):
+                lines += ['', f'Subset `{name}`: no paired episodes.']
+                continue
+            lines += ['', f"Subset `{name}` ({sub['episodes']} paired episodes): SR {fmt(sub['success_baseline'])} → "
+                      f"{fmt(sub['success_probe'])}, Δ {interval(sub['success_delta'], 100)} pp, flips "
+                      f"+{sub['success_flips']['gained']} / −{sub['success_flips']['lost']} (p = {fmt(sub['success_flips']['mcnemar_exact_p'])}); "
+                      f"limit-hit rate {fmt(sub['limit_hit_rate']['baseline'])} → {fmt(sub['limit_hit_rate']['probe'])}."]
         r = s['resources']
         lines += ['', f"Mean wall seconds per episode {fmt(r['elapsed_seconds']['baseline'], 1)} → "
                   f"{fmt(r['elapsed_seconds']['probe'], 1)}; model calls {fmt(r['inference_calls']['baseline'], 1)} → "
@@ -326,7 +410,7 @@ def public_view(report):
     return view
 
 
-def analyze(baseline_dir, probe_dirs, resamples=2000, seed=20261010, allow_protocol_difference=False):
+def analyze(baseline_dir, probe_dirs, resamples=2000, seed=20261010, allow_protocol_difference=False, subsets=None):
     baseline_dir = Path(baseline_dir)
     _, baseline_rows, baseline_history = read_verified_run(baseline_dir)
     baseline_metadata, baseline_identity, baseline_mode = run_identity(baseline_dir)
@@ -353,7 +437,7 @@ def analyze(baseline_dir, probe_dirs, resamples=2000, seed=20261010, allow_proto
             'config_fingerprint': metadata['config_fingerprint'],
             'technical_error_attempts': history['technical_error_attempts'],
             'protocol_differences': differences,
-            'summary': summarize_probe(pairs, resamples, seed + index),
+            'summary': summarize_probe(pairs, resamples, seed + index, subsets),
             'memory_statistics': memory_statistics(probe_rows),
             'pairs': pairs})
     return report
@@ -369,11 +453,17 @@ def main(argv=None):
     parser.add_argument('--resamples', type=int, default=2000)
     parser.add_argument('--seed', type=int, default=20261010)
     parser.add_argument('--allow-protocol-difference', action='store_true')
+    parser.add_argument('--memory-critical-subset', type=Path,
+                        help='Public failure_modes JSON; selects baseline failures flagged '
+                             + ', '.join(MEMORY_CRITICAL_FLAGS))
     args = parser.parse_args(argv)
+    subsets = {}
+    if args.memory_critical_subset:
+        subsets['memory_critical_failures'] = memory_critical_members(args.memory_critical_subset)
     targets = [args.output_dir] + [p for p in (args.public_output, args.public_markdown) if p]
     if any(path.exists() for path in targets):
         parser.error('Refusing to overwrite an existing output; choose new paths')
-    report = analyze(args.baseline_run, args.probe_run, args.resamples, args.seed, args.allow_protocol_difference)
+    report = analyze(args.baseline_run, args.probe_run, args.resamples, args.seed, args.allow_protocol_difference, subsets)
     args.output_dir.mkdir(parents=True)
     (args.output_dir / 'report.json').write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
     text = markdown(report)

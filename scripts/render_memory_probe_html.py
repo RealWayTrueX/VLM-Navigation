@@ -56,7 +56,14 @@ TEXT = {
         'decision': 'Pre-registered interpretation',
         'decision_basis': 'Decision basis',
         'diagnostic_warning': 'oracle and foreign use reference-path information and are diagnostic interventions, not navigation methods.',
-        'rules': 'Equivalence uses the memory-exposed episode-bootstrap ΔSR 95% CI wholly inside ±2 percentage points. A positive oracle effect requires its ΔSR 95% CI to exclude zero above.',
+        'rules': 'Equivalence uses the memory-exposed episode-bootstrap ΔSR 95% CI wholly inside ±2 percentage points. A positive oracle effect requires its ΔSR 95% CI to exclude zero above. Revised rules (2026-10-12): none removes the prompt format and is only an upper bound; the content effect is read from foreign and oracle; STOP endpoints (limit-hit rate, SR among stoppers, forced-stop SR) are co-primary.',
+        'stop': 'STOP endpoints',
+        'limit_hits': 'Limit hits (never stopped)',
+        'sr_stoppers': 'SR among stoppers',
+        'median_stop': 'Median stop step',
+        'forced_sr': 'Forced-stop SR (limit scored at final position)',
+        'reached_no_stop': 'Reached goal, never stopped',
+        'subsets': 'Pre-registered subsets',
     },
     'zh-CN': {
         'title': 'G1 记忆探针',
@@ -97,7 +104,14 @@ TEXT = {
         'decision': '按预注册规则判读',
         'decision_basis': '判读依据',
         'diagnostic_warning': 'oracle 与 foreign 使用参考路径信息，只能作为诊断干预，不能当作导航方法。',
-        'rules': '等价判断使用记忆暴露回合的逐回合 bootstrap ΔSR 95% CI 完全落入 ±2 个百分点；oracle 明显提升要求其 ΔSR 95% CI 高于 0。',
+        'rules': '等价判断使用记忆暴露回合的逐回合 bootstrap ΔSR 95% CI 完全落入 ±2 个百分点；oracle 明显提升要求其 ΔSR 95% CI 高于 0。修订规则（2026-10-12）：none 去掉了提示格式，只能作为上界；内容效应由 foreign 与 oracle 判读；STOP 指标（超时率、停止者内 SR、强制停止 SR）为共同主终点。',
+        'stop': 'STOP 指标',
+        'limit_hits': '跑满步数上限（从未 STOP）',
+        'sr_stoppers': '发出 STOP 的回合内 SR',
+        'median_stop': '停止步数中位数',
+        'forced_sr': '强制停止记分 SR（到上限按终点记分）',
+        'reached_no_stop': '到过目标但从未停止',
+        'subsets': '预注册子集',
     },
 }
 
@@ -143,17 +157,36 @@ def classify(probes):
             'meaningful_positive': low > bounds[1],
             'positive_excludes_zero': low > 0,
         }
+    for mode in ('current', 'black', 'shuffle', 'reverse', 'recent'):
+        probe = by_mode.get(mode)
+        entry = probe['summary']['memory_exposed']['success_delta'] if probe else None
+        if entry:
+            low, high = entry['ci95'][0] * 100, entry['ci95'][1] * 100
+            effects[mode] = {'estimate': entry['delta'] * 100, 'low': low, 'high': high,
+                             'equivalent': low >= bounds[0] and high <= bounds[1],
+                             'meaningful_negative': high < bounds[0], 'meaningful_positive': low > bounds[1],
+                             'positive_excludes_zero': low > 0}
     none_effect = effects.get('none')
     foreign_effect = effects.get('foreign')
     oracle_effect = effects.get('oracle')
-    if none_effect and foreign_effect and none_effect['equivalent'] and foreign_effect['equivalent']:
-        key = 'memory_content_unused'
-    elif oracle_effect and oracle_effect['positive_excludes_zero']:
+    nulls = [effects[m] for m in ('current', 'black') if m in effects]
+    none_probe = by_mode.get('none')
+    stop_collapse = False
+    if none_probe and none_probe['summary'].get('stop_endpoints'):
+        st = none_probe['summary']['stop_endpoints']
+        stop_collapse = st['probe']['limit_hit_rate'] > 5 * max(st['baseline']['limit_hit_rate'], 0.01)
+    if oracle_effect and oracle_effect['positive_excludes_zero']:
         key = 'oracle_improves'
-    elif none_effect and foreign_effect and none_effect['meaningful_negative'] and foreign_effect['meaningful_negative'] and oracle_effect and oracle_effect['equivalent']:
+    elif foreign_effect and foreign_effect['equivalent'] and nulls and all(n['equivalent'] for n in nulls):
+        key = 'memory_content_unused'
+    elif none_effect and foreign_effect and none_effect['equivalent'] and foreign_effect['equivalent']:
+        key = 'memory_content_unused'
+    elif foreign_effect and foreign_effect['meaningful_negative'] and oracle_effect and oracle_effect['equivalent']:
         key = 'content_used_no_reselection_gain'
     elif none_effect and foreign_effect and none_effect['meaningful_negative'] and foreign_effect['equivalent']:
-        key = 'token_format_dependence'
+        key = 'phase_cue_dependence' if stop_collapse else 'token_format_dependence'
+    elif none_effect and none_effect['meaningful_negative'] and stop_collapse and not foreign_effect:
+        key = 'none_stop_collapse_pending'
     else:
         key = 'mixed_or_inconclusive'
     labels = {
@@ -172,6 +205,14 @@ def classify(probes):
         'token_format_dependence': (
             'Removing memory hurts while foreign memory remains equivalent, suggesting dependence on token presence or format rather than content.',
             '删除记忆明显有害、foreign 记忆却与基线等价，提示模型依赖 token 的存在或格式，而非具体内容。',
+        ),
+        'phase_cue_dependence': (
+            'Removing memory mainly stops the agent from ever emitting STOP (limit-hit rate explodes) while foreign memory is equivalent: the memory block acts as an episode-phase cue that gates STOP, not as content. Prioritize external STOP verification (G3) and treat memory re-selection (G2) as bounded by the oracle effect.',
+            '删除记忆主要导致智能体不再发出 STOP（超时率暴涨），而 foreign 记忆与基线等价：记忆块起的是"回合阶段线索"作用并门控 STOP，而非提供内容。优先做外部 STOP 核验（G3），记忆重选（G2）的收益以 oracle 效应为上限。',
+        ),
+        'none_stop_collapse_pending': (
+            'Removing memory collapses the STOP decision (most episodes hit the action limit). none removes the prompt format and is only an upper bound; the content effect must wait for the full foreign and oracle runs.',
+            '删除记忆导致 STOP 决策坍塌（多数回合跑满步数上限）。none 去掉了提示格式，只能作为上界；内容效应要等全量 foreign 与 oracle 完成后判读。',
         ),
         'mixed_or_inconclusive': (
             'The pre-registered patterns do not yield a single strong conclusion; inspect the confidence intervals, replay mismatches, and case transitions.',
@@ -236,6 +277,26 @@ def render_probe(probe, lang):
         for scene, values in per_scene.items()
     )
     memory_json = escape(json.dumps(probe['memory_statistics'], sort_keys=True, ensure_ascii=False))
+    stop_block = ''
+    st = summary.get('stop_endpoints')
+    if st:
+        b, pr = st['baseline'], st['probe']
+        stop_block = (
+            f'<h4>{escape(labels["stop"])}</h4><table><thead><tr><th></th><th>{escape(labels["baseline"])}</th>'
+            f'<th>{escape(labels["probe"])}</th></tr></thead><tbody>'
+            f'<tr><th>{escape(labels["limit_hits"])}</th><td>{b["limit_hits"]} ({b["limit_hit_rate"] * 100:.2f}%)</td><td>{pr["limit_hits"]} ({pr["limit_hit_rate"] * 100:.2f}%)</td></tr>'
+            f'<tr><th>{escape(labels["sr_stoppers"])}</th><td>{fmt(b["sr_among_stoppers"])}</td><td>{fmt(pr["sr_among_stoppers"])}</td></tr>'
+            f'<tr><th>{escape(labels["median_stop"])}</th><td>{fmt(b["median_stop_step"], 1)}</td><td>{fmt(pr["median_stop_step"], 1)}</td></tr>'
+            f'<tr><th>{escape(labels["forced_sr"])}</th><td>{fmt(b["forced_stop_sr"])}</td><td>{fmt(pr["forced_stop_sr"])}</td></tr>'
+            f'<tr><th>{escape(labels["reached_no_stop"])}</th><td>{b["reached_goal_without_stopping"]}</td><td>{pr["reached_goal_without_stopping"]}</td></tr>'
+            f'</tbody></table><p class="small">Δ forced-stop SR {escape(interval(st["forced_stop_sr_paired"], 100))} pp · Δ limit-hit {escape(interval(st["limit_hit_paired"], 100))} pp</p>'
+        )
+    subset_block = ''
+    for name, sub in (summary.get('subsets') or {}).items():
+        if sub.get('episodes'):
+            subset_block += (f'<p class="small"><strong>{escape(labels["subsets"])} · {escape(name)}</strong> ({sub["episodes"]}): '
+                             f'SR {sub["success_baseline"] * 100:.2f}% → {sub["success_probe"] * 100:.2f}% · '
+                             f'{escape(interval(sub["success_delta"], 100))} pp · +{sub["success_flips"]["gained"]} / −{sub["success_flips"]["lost"]}</p>')
     return f"""
 <article class="probe">
   <h3><code>{escape(probe['mode'])}</code> · {escape(probe['run_id'])}</h3>
@@ -252,6 +313,8 @@ def render_probe(probe, lang):
     <div><strong>{escape(labels['divergence'])}</strong><br>{escape(labels['median'])} {fmt(divergence['median_actions'])} · 0–3: {divergence['within_first_chunk_0_3']} · 4–31: {divergence['actions_4_31']} · 32+: {divergence['actions_32_plus']}</div>
   </div>
   <p><strong>{escape(labels['determinism'])}:</strong> {escape(labels['prefix_mismatches'])} = {determinism['prefix_mismatches']}; {escape(labels['unexposed_mismatches'])} = {determinism['unexposed_mismatches']} / {determinism['unexposed_episodes']}</p>
+  {stop_block}
+  {subset_block}
   <details><summary>{escape(labels['category_transitions'])}</summary>
     <table><thead><tr><th>{escape(labels['baseline_rows'])} \\ {escape(labels['probe_rows'])}</th>{transition_head}</tr></thead><tbody>{transition_rows}</tbody></table>
   </details>

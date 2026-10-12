@@ -315,10 +315,10 @@ class FakeProcessor:
         return {'pixel_values': [self.outputs[-1]]}
 
 
-def make_evaluator(module, workdir, mode, model, save_video=False, donors=None):
+def make_evaluator(module, workdir, mode, model, save_video=False, donors=None, memory_seed=0):
     cls = module.VLNEvaluator
     ev = cls.__new__(cls)
-    ev.args = types.SimpleNamespace(memory_mode=mode, seed=1)
+    ev.args = types.SimpleNamespace(memory_mode=mode, seed=1, memory_seed=memory_seed)
     ev.device = 'cpu'
     ev.image_processor = FakeProcessor()
     ev.model, ev.tokenizer = model, FakeTokenizer(model)
@@ -361,7 +361,8 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
     donors = {'["R2R_VLNCE_v1-3","val_unseen","mp3d/s/s.glb","1","9"]':
               {'donor_key': 'donor-key', 'reference_path': DONOR_PATH}}
     save_video = kwargs.pop('save_video', False)
-    ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors)
+    memory_seed = kwargs.pop('memory_seed', 0)
+    ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors, memory_seed=memory_seed)
     env = FakeEnv(quaternion, **kwargs)
     FakeWriter.instances.clear()
     with contextlib.redirect_stdout(io.StringIO()):  # upstream prints prompts and actions
@@ -453,6 +454,41 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertEqual(result['trajectory'][0]['position'], [0.0, 0.0, 0.0])
         _, _, _, uniform, _ = run_episode(self.current, self.workdir('u3'), 'uniform', self.quaternion)
         self.assertEqual(result['actions'][:32], uniform['actions'][:32])
+
+    def test_format_preserving_controls_keep_format_and_change_only_slot_content(self):
+        _, _, _, uniform, _ = run_episode(self.current, self.workdir('u4'), 'uniform', self.quaternion)
+        uniform_first = uniform['memory_probe']['sessions'][0]['frame_steps']
+        for mode in ('current', 'shuffle', 'reverse', 'black'):
+            ev, _, model, result, _ = run_episode(self.current, self.workdir(mode), mode, self.quaternion)
+            self.assertTrue(any('historical observations' in p for p in ev.prompts), mode)
+            first = result['memory_probe']['sessions'][0]
+            self.assertEqual(first['step'], 32)
+            call = next(c for c in model.calls if c['step'] == 32)
+            self.assertEqual(call['num_views'], 9, mode)
+            self.assertEqual(result['actions'][:32], uniform['actions'][:32], mode)
+            if mode == 'current':
+                self.assertEqual(first['frame_steps'], [32] * 8)
+                for slot in range(8):
+                    np.testing.assert_array_equal(call['images'][0, slot], ev.image_processor.outputs[32])
+            elif mode == 'reverse':
+                self.assertEqual(first['frame_steps'], uniform_first[::-1])
+            elif mode == 'shuffle':
+                self.assertEqual(sorted(first['frame_steps']), uniform_first)
+                self.assertNotEqual(first['frame_steps'], uniform_first)
+                self.assertEqual(first['memory_seed'], 0)
+                for slot, step in enumerate(first['frame_steps']):
+                    np.testing.assert_array_equal(call['images'][0, slot], ev.image_processor.outputs[step])
+            elif mode == 'black':
+                self.assertIsNone(first['frame_steps'])
+                self.assertEqual(first['geometry_steps'], uniform_first)
+                for slot in range(8):
+                    self.assertTrue(np.all(np.asarray(call['images'][0, slot]) == np.asarray(call['images'][0, 0])))
+                    self.assertFalse(np.array_equal(call['images'][0, slot], ev.image_processor.outputs[32]))
+        # A different memory seed gives a different, still valid, shuffle.
+        _, _, _, other, _ = run_episode(self.current, self.workdir('shuffle2'), 'shuffle', self.quaternion, memory_seed=1)
+        first_other = other['memory_probe']['sessions'][0]['frame_steps']
+        self.assertEqual(sorted(first_other), uniform_first)
+        self.assertEqual(other['memory_probe']['sessions'][0]['memory_seed'], 1)
 
     def test_foreign_render_that_moves_agent_is_a_technical_error(self):
         with self.assertRaisesRegex(RuntimeError, 'memory_probe_render_moved_agent'):

@@ -7,6 +7,7 @@ Working directory for the follow-up to the course proposal *Fine-Grained Languag
 | File | Content | Status |
 | --- | --- | --- |
 | [2026-10-10_survey_and_gaps.zh-CN.md](2026-10-10_survey_and_gaps.zh-CN.md) | Four technical lineages (video-LLM history memory, explicit retrieval memory, query-aware keyframe selection, stopping and verification, JEPA/world models), a check of the original hypothesis against the literature and the 804-failure analysis, and five candidate gaps with minimal experiments, compute estimates, and submission risk | Survey; no new experiment has been run |
+| [2026-10-12_g1_review_and_rsi.zh-CN.md](2026-10-12_g1_review_and_rsi.zh-CN.md) | Review of the G1 results against the literature and open-source code (training never contains a memory-less non-initial window; format vs content probes; STOP collapse; OSR inflation), an executable revision checklist (M1–M12, R1–R6), a gap-by-gap reassessment with HPC versions and reported training costs, and a Recursive/Reflective Self-Improvement branch proposal (Frame-Voyager-style policy-scored memory selector on the train split, P1 protocol) | Review; recommendations only |
 | [notes/](notes/) | Raw research notes per lineage, with arXiv IDs and URLs for every quoted number; `project_context.md` summarizes the repository facts the survey was checked against | Evidence for the survey; English only |
 
 ## How to read the numbers
@@ -24,6 +25,6 @@ Working directory for the follow-up to the course proposal *Fine-Grained Languag
 4. Retrieval keyed to unresolved instruction conditions combined with verification (the proposal's core).
 5. Offline indoor view re-identification benchmark comparing V-JEPA 2.1, DINOv2, and SigLIP.
 
-G1 is implemented as the [memory-probe diagnostic](../../experiments/2026-10-10_g1_memory_probe.md) (planned, not yet run).
+G1 is implemented as the [memory-probe diagnostic](../../experiments/2026-10-10_g1_memory_probe.md) (full `none` complete; `oracle`/`foreign` running; protocol amended on 2026-10-12 with format-preserving controls).
 
 The selection among these is a team decision and will be recorded as a [design decision](../../decisions/TEMPLATE.md) once made.

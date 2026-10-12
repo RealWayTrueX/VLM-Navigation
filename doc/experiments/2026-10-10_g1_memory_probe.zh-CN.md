@@ -7,7 +7,7 @@
 - 日期：2026-10-10（Asia/Dubai）
 - 实验 ID：G1 / `memory-probe-v1`（`streamvln-memory-probe-v1`）
 - 分类：`diagnostic`（相对正式协议有 `modified_config`：仅改变记忆槽内容）
-- 状态：**部分完成**。代码、离线验证、单回合冒烟、20 回合三种干预和全量 `none` 已完成；全量 `oracle` 与 `foreign` 待运行。G1 尚未完成，不合并 `main`。
+- 状态：**部分完成，协议于 2026-10-12 修订**。代码、离线验证、单回合冒烟、20 回合三种干预和全量 `none` 已完成；全量 `oracle` 与 `foreign` 待运行；在 `none` 结果之后新增四个格式保持对照（`current`、`black`、`shuffle`、`reverse`，见下文修订）。G1 尚未完成，不合并 `main`。
 - 背景：[记忆检索综述与候选 gap](../papers/memory_retrieval/2026-10-10_survey_and_gaps.zh-CN.md) 中的 Gap 1。
 - 审阅状态：草稿
 
@@ -120,10 +120,63 @@ python scripts/compose_probe_videos.py --baseline-run "$O/g1_20_uniform" \
 | `g1_full_none` | 1,839 | 1,839 | 0 | 完成 |
 | `g1_full_oracle` | 1,839 | 0 | 0 | 待运行 |
 | `g1_full_foreign` | 1,839 | 0 | 0 | 待运行 |
+| `g1_full_current` | 1,839 | 0 | 0 | 计划（修订新增） |
+| `g1_full_black` | 1,839 | 0 | 0 | 计划（修订新增） |
+| `g1_full_shuffle_s0` / `_s1` | 1,839 | 0 | 0 | 计划（修订新增） |
+| `g1_full_reverse` | 1,839 | 0 | 0 | 计划（修订新增） |
 
 全量 `none` 的 SR 从基线 56.28% 降至 12.56%，配对 ΔSR = −43.72 个百分点，回合 bootstrap 95% CI [−46.22, −41.11]；SPL 从 50.05 降至 6.93。1,804 个记忆暴露回合的 ΔSR = −44.57 个百分点，95% CI [−47.23, −41.91]，成功翻转 +66/−870，exact McNemar p ≈ 8.32e−180。前 32 个动作的确定性对照不一致数为 0。详见[中英双语 HTML 报告](../analysis/g1_memory_probe_full_none.html)。
 
 当前只能得出：移除记忆后性能显著下降。`foreign` 判断模型是否使用记忆*内容*，`oracle` 给出改进选帧（G2）的诊断上限；两者都必须完成全量后才能作 G1 判读。
+
+## 修订 2026-10-12：STOP 坍塌、格式保持的空对照、判读规则修订
+
+本修订写于全量 `none` 完成之后、全量 `oracle` / `foreign` 完成之前。它改变了上文预注册表可以得出的结论；原表保留作为记录。
+
+### 全量 `none` 显示了什么
+
+- 1,839 个回合里有 1,375 个（74.8%）跑满 500 步上限而从未发出 STOP，基线只有 82 个。步数中位数 60 → 500。基线的 1,035 个成功回合中，638 个变成 `limit_after_entering`、112 个变成 `limit_never_entered`，只有 165 个仍然成功。
+- 在 464 个仍然发出 STOP 的 `none` 回合中，231 个成功（49.8%），接近基线中停止者的成功率（1,035 / 1,757 = 58.9%）。损失集中在"是否停"，而不是"停下时在哪"。
+- Oracle success 从 63.89% 升到 76.73%。这主要是机械效应：游荡 500 步的智能体比第 60 步就停下的有更多机会经过 3 m 范围（Anderson 等，arXiv 1807.06757，明确反对给"碰巧靠近目标"记分）。不能读成路线跟随变好。
+- 1,795 个暴露回合中有 1,200 个恰好在第 32 个动作分歧，即第一段记忆会话的第一个动作。分母 1,795 = 1,804 个记忆暴露回合减去 9 个动作序列完全相同的回合。
+
+### 为什么 `none` 不能度量记忆内容
+
+固定提交 e48f6ff 的训练代码（`streamvln/dataset/vln_action_dataset.py`）按 32 个动作一个窗口构造样本；窗口当且仅当不从第 0 步开始时才带 8 帧记忆和那句 "These are your historical observations: <memory>."，并且每条轨迹末尾都补一个 STOP。没有任何记忆 dropout。因此"非起始会话却没有记忆"在训练中从未出现：在 `none` 里，检查点在每个会话边界看到的都是一个像"回合刚开始"的输入。`none` 属于删除式反事实（Hase 等，arXiv 2106.00786：这类输入是分布外的，解释结果不可靠）；它给出记忆总效应的上界，但把 (a) 信息丢失与 (b) 标记"回合已进行了一段时间"的提示格式丢失混在一起。另外注意：评测句（上游与本仓库）没有冒号而训练句有冒号；这是官方评测协议，基线就是在此协议下测得的。
+
+`foreign` 保留格式、替换内容；在 20 集子集上 SR 不变（35% → 35%），回合正常停止，17/20 在第一个动作块内分歧。若这在全量上复现，则记忆内容被弱利用、而记忆的*存在*门控 STOP。最接近的已发表类比是 StreamingLLM（ICLR 2024，arXiv 2309.17453）：4 个 "\n" 占位符几乎恢复了 4 个真实起始 token 的全部效果；以及 JanusVLN（ICLR 2026，arXiv 2509.22548）：去掉其 8 个 "attention sink" 起始帧的 KV 只损失 1.8 SR。
+
+### 新增对照（`--memory-mode`，全部保持格式）
+
+| 模式 | 记忆槽 | 分离的因素 |
+| --- | --- | --- |
+| `current` | 8 份会话起始观测；记忆句照旧 | 格式保持、历史信息为零（分布内图像） |
+| `black` | 8 张黑帧；记忆句照旧（NaVILA 用黑帧补齐缺失历史） | 格式保持、像素分布外 |
+| `shuffle` | 8 张 uniform 帧按种子打乱（`--memory-seed`，跑两个种子） | 时间顺序 |
+| `reverse` | 8 张 uniform 帧倒序 | 时间顺序（方向） |
+
+几何张量始终来自自身的 uniform 帧；固定的 `encode_rgbd` 不使用它们。`--memory-seed` 计入运行指纹。`oracle_distinct`（强制 oracle 帧与 uniform 集合不同，因为 20 集 oracle 与 uniform 平均重合 6.22/8 槽）已列入计划但尚未实现。
+
+### 新增终点（`scripts/analyze_memory_probe.py`）
+
+- STOP 指标，与 SR 并列为共同主终点：超时率、停止者内 SR、停止步数中位数、停止者终距中位数、到过目标却从未停止的回合数。
+- 强制停止记分：跑满上限的回合按终点位置记分，如同在那里被强制 STOP（JanusVLN 评测协议在 400 步上限处强制 STOP）。与 Habitat 记分并列报告，绝不替代；两者之差就是"会走但不会停"的份额。
+- 预注册子集 `memory_critical_failures`：2026-09-17 分析中带 `spatial_revisit`、`goal_entered_then_left` 或 `late_distance_regression` 标志的基线失败（`--memory-critical-subset doc/analysis/failure_modes_2026-09-17.json`）。"内容不敏感"的结论必须在该子集上同样成立。
+
+### 判读规则修订（替换上文四行表）
+
+- R1 格式效应：先比超时率、再比 SR，把 `current` / `black` 与 `none` 对照。若格式保持的空对照让停止恢复正常（超时率接近基线的 4.5%），则 `none` 的损失归因于格式缺失，`none` 只作为记忆总效应的上界报告。
+- R2 内容效应：全量 1,839 集上的 SR(`uniform`) − SR(`foreign`) 与 SR(`oracle`) − SR(`uniform`)，带逐回合 bootstrap CI、场景聚类 CI 与 exact McNemar。"不显著"不等于"等价"：内容不敏感要求 95% CI 落在 ±2 pp 之内。
+- R3 任何 SR 变化都必须附 STOP 指标；只改变"何时停"而不改变"去哪"（强制停止 SR 与停止者终距不变）的效应归为停止效应，而非记忆内容效应。
+- R4 内容结论必须在 `memory_critical_failures` 子集上复现。
+- R5 G2 的 go/no-go：SR(`oracle`) − SR(`uniform`) 低于等价边界（跑了 `oracle_distinct` 时同样适用）意味着训练无关的重选在该检查点上余量太小；G3/G4 按"外部核验器"故事推进。
+- R6 每个模式同时报告两种记分（Habitat 与强制停止）。
+
+### 运行顺序与成本
+
+先跑完排队中的全量 `oracle` 与 `foreign`。之后按 `current`、`shuffle`（seed 0）、`black`、`shuffle`（seed 1）、`reverse` 顺序。正常停止的模式约需基线的双卡 6.54 h；触发大面积超时的模式约 30 h（`none` 为 119.8 s/集）。先看 `current`：如果它恢复了停止，后面的空对照都很便宜。
+
+操作提示：任何代码改动都会改变运行指纹（`eval_support_sha256`、`memory_probe_sha256`、补丁后源码哈希），因此拉取本次提交后无法续跑正在进行的运行。只在两次运行之间拉取与升级；若必须续跑在旧提交下启动的运行，先检出那个提交。
 
 ## 证据、结论与限制
 

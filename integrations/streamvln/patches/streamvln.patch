@@ -1,5 +1,5 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..b822b33 100644
+index d0e8499..a0fbfb2 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
 @@ -8,6 +8,17 @@ import copy
@@ -37,7 +37,7 @@ index d0e8499..b822b33 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +196,422 @@ class VLNEvaluator:
+@@ -184,200 +196,444 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -97,12 +97,21 @@ index d0e8499..b822b33 100644
 +                                 'pose_restore_max_abs_error': error}
 +
 +    def _memory_indices(self, mode, session_start, trajectory, episode):
++        """Which own frames fill the memory slots (geometry slots for foreign/black)."""
 +        uniform = memory_probe.uniform_indices(session_start, self.num_history, self.num_future_steps)
 +        extra = {}
-+        if mode in ('uniform', 'foreign'):
++        if mode in ('uniform', 'foreign', 'black'):
 +            indices = uniform
 +        elif mode == 'recent':
 +            indices = memory_probe.recent_indices(session_start, len(uniform))
++        elif mode == 'current':
++            indices = memory_probe.current_indices(session_start, len(uniform))
++        elif mode == 'shuffle':
++            indices = memory_probe.shuffled_indices(uniform, self.active_episode['seed'], session_start,
++                                                    self.args.memory_seed)
++            extra['memory_seed'] = int(self.args.memory_seed)
++        elif mode == 'reverse':
++            indices = memory_probe.reversed_indices(uniform)
 +        elif mode == 'oracle':
 +            states = trajectory[:session_start]
 +            indices, extra = memory_probe.oracle_indices(
@@ -174,6 +183,9 @@ index d0e8499..b822b33 100644
 +            'memory_mode', memory_probe.DEFAULT_MODE)
 +        if recorded_mode != self.args.memory_mode:
 +            raise ValueError(f'memory_mode {self.args.memory_mode} differs from run metadata ({recorded_mode})')
++        recorded_seed = metadata.get('identity', {}).get('parameters', {}).get('memory_seed', 0)
++        if int(recorded_seed) != int(self.args.memory_seed):
++            raise ValueError(f'memory_seed {self.args.memory_seed} differs from run metadata ({recorded_seed})')
 +        manifest, self.manifest_keys = load_manifest(self.args.manifest)
 +        self.rank_keys = self.manifest_keys[idx::self.env_num]
 +        self.done_keys = completed_keys(self.output_path, self.signature, self.manifest_keys)
@@ -303,6 +315,7 @@ index d0e8499..b822b33 100644
 +        self.memory_display = (([], [], 'no memory yet: first 32-step session')
 +                               if self.video_writer is not None else None)
 +        donor_tensors = donor_thumbs = None
++        black_tensor = black_thumb = None  # built from the first observation's size (mode 'black')
 +        if memory_mode == 'foreign':
 +            donor = self.memory_donors[self.active_episode['episode_key']]
 +            # Rendered before the first action; the agent pose is verified as restored.
@@ -357,6 +370,10 @@ index d0e8499..b822b33 100644
 +            intrinsic_list.append(intrinsic)
 +            if self.video_writer is not None:
 +                display_thumbs.append(memory_probe.thumbnail(rgb))
++            if memory_mode == 'black' and black_tensor is None:
++                black = Image.new('RGB', image_size, (0, 0, 0))
++                black_tensor = self.image_processor.preprocess(images=black, return_tensors='pt')['pixel_values'][0]
++                black_thumb = memory_probe.thumbnail(np.zeros(np.asarray(rgb).shape, dtype=np.uint8))
 +
 +            info = env.get_metrics()
 +            # import ipdb; ipdb.set_trace()
@@ -399,6 +416,11 @@ index d0e8499..b822b33 100644
 +                                step_id, memory_mode, None, geometry_steps=history_ids,
 +                                donor_key=memory_record['donor_key'])
 +                            shown, labels = donor_thumbs, ['donor'] * len(donor_thumbs)
++                        elif memory_mode == 'black':
++                            images = [black_tensor] * len(history_ids) + images
++                            memory_session = memory_probe.session_record(
++                                step_id, memory_mode, None, geometry_steps=history_ids)
++                            shown, labels = [black_thumb] * len(history_ids), ['black'] * len(history_ids)
 +                        else:
 +                            images = [rgb_list[i] for i in history_ids] + images
 +                            memory_session = memory_probe.session_record(step_id, memory_mode, history_ids, **selection)
@@ -647,7 +669,7 @@ index d0e8499..b822b33 100644
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +735,11 @@ def eval():
+@@ -501,6 +757,13 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -656,10 +678,12 @@ index d0e8499..b822b33 100644
 +                        help='Base seed for stable SHA256 episode seeding; local addition')
 +    parser.add_argument('--memory_mode', choices=sorted(memory_probe.MODES), default=memory_probe.DEFAULT_MODE,
 +                        help='Memory-slot intervention (G1 diagnostic); uniform is the upstream rule; local addition')
++    parser.add_argument('--memory_seed', type=int, default=0,
++                        help='Extra seed for the shuffle control; recorded for every mode; local addition')
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +752,32 @@ def eval():
+@@ -513,8 +776,32 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -692,7 +716,7 @@ index d0e8499..b822b33 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -550,35 +813,22 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +837,22 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

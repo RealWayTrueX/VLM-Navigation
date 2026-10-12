@@ -6,11 +6,12 @@ usage() {
   cat <<'EOF'
 Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1]
        [--manifest FILE] [--config FILE] [--model DIR] [--sim-gpu-ids 0|0,1]
-       [--seed 20260915] [--memory-mode uniform|none|recent|oracle|foreign]
+       [--seed 20260915] [--memory-mode MODE] [--memory-seed 0]
        [--save-video] [--resume] [--foreground] [--preflight-only]
 Default is persistent nohup/setsid. --gpus chooses CUDA_VISIBLE_DEVICES;
 --memory-mode other than uniform is a G1 diagnostic intervention (memory_probe.py)
 and never replaces the baseline; uniform reproduces the upstream memory rule.
+MODE: uniform|none|recent|oracle|foreign|current|shuffle|reverse|black.
 --sim-gpu-ids supplies Habitat EGL device IDs (default rank-local IDs).
 Single-card CUDA_VISIBLE_DEVICES=1 maps Torch to cuda:0; EGL mapping must be measured.
 EOF
@@ -24,6 +25,7 @@ config="$VLN_PROJECT_ROOT/configs/vln_r2r.yaml"
 model="$VLN_MODEL_DIR"
 seed=20260915
 memory_mode=uniform
+memory_seed=0
 save_video=0
 resume=0
 foreground=0
@@ -40,6 +42,7 @@ while (($#)); do
     --model) model=$2; shift 2;;
     --seed) seed=$2; shift 2;;
     --memory-mode) memory_mode=$2; shift 2;;
+    --memory-seed) memory_seed=$2; shift 2;;
     --save-video) save_video=1; shift;;
     --resume) resume=1; shift;;
     --foreground) foreground=1; shift;;
@@ -51,7 +54,8 @@ done
 [[ "$stage" =~ ^(one|20|200|full)$ ]] || { echo 'Invalid stage' >&2; exit 2; }
 [[ "$gpus" =~ ^[01](,[01])?$ && "$gpus" != '0,0' && "$gpus" != '1,1' ]] || { echo 'Use --gpus 0, 1, 0,1, or 1,0' >&2; exit 2; }
 [[ -n "$run_id" && "$run_id" =~ ^[A-Za-z0-9_.-]+$ && "$run_id" != '.' && "$run_id" != '..' ]] || { echo 'A safe --run-id is required' >&2; exit 2; }
-[[ "$memory_mode" =~ ^(uniform|none|recent|oracle|foreign)$ ]] || { echo 'Invalid --memory-mode' >&2; exit 2; }
+[[ "$memory_mode" =~ ^(uniform|none|recent|oracle|foreign|current|shuffle|reverse|black)$ ]] || { echo 'Invalid --memory-mode' >&2; exit 2; }
+[[ "$memory_seed" =~ ^[0-9]+$ ]] || { echo '--memory-seed must be a non-negative integer' >&2; exit 2; }
 if [[ -z "$manifest" ]]; then
   manifest_stage="$stage"
   [[ "$stage" == one ]] && manifest_stage=1
@@ -142,7 +146,7 @@ prepare_flags=()
 python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" prepare-run \
   --project-root "$VLN_PROJECT_ROOT" --manifest "$manifest" --config "$config" --model "$model" \
   --run-dir "$run_dir" --gpus "$gpus" --sim-gpu-ids "$sim_gpu_ids" --seed "$seed" \
-  --memory-mode "$memory_mode" "${prepare_flags[@]}"
+  --memory-mode "$memory_mode" --memory-seed "$memory_seed" "${prepare_flags[@]}"
 # Do not remove an earlier exitcode until the fingerprint/resume checks pass.
 if [[ -f "$run_dir/exitcode" ]]; then mv "$run_dir/exitcode" "$run_dir/exitcode.previous.$(date +%s)"; fi
 printf '%s\n' "$$" > "$run_dir/supervisor.pid"
@@ -165,7 +169,7 @@ python -m torch.distributed.run --standalone --nnodes=1 --nproc_per_node="$worke
   --habitat_config_path "$run_dir/habitat_config.yaml" --eval_split val_unseen \
   --output_path "$run_dir" --manifest "$run_dir/manifest.json" --seed "$seed" \
   --num_frames 32 --num_history 8 --num_future_steps 4 --model_max_length 4096 \
-  --memory_mode "$memory_mode" "${extra[@]}"
+  --memory_mode "$memory_mode" --memory_seed "$memory_seed" "${extra[@]}"
 eval_code=$?
 python "$VLN_LEGACY_CODE_ROOT/scripts/summarize_results.py" --run-dir "$run_dir" --require-complete
 summary_code=$?

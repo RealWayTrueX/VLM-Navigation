@@ -7,7 +7,7 @@ English | [简体中文](2026-10-10_g1_memory_probe.zh-CN.md)
 - Date: 2026-10-10 (Asia/Dubai)
 - Experiment ID: G1 / `memory-probe-v1` (`streamvln-memory-probe-v1`)
 - Category: `diagnostic` (`modified_config` relative to the formal protocol: memory-slot content only)
-- Status: **partially complete**. Code, offline validation, single-episode smoke tests, all three 20-episode interventions, and full `none` are complete; full `oracle` and `foreign` remain pending. G1 is not complete, so do not merge `main`.
+- Status: **partially complete, protocol amended 2026-10-12**. Code, offline validation, single-episode smoke tests, all three 20-episode interventions, and full `none` are complete; full `oracle` and `foreign` remain pending; four format-preserving controls (`current`, `black`, `shuffle`, `reverse`) were added after the `none` result (see the amendment below). G1 is not complete, so do not merge `main`.
 - Background: Gap 1 in the [memory-retrieval survey](../papers/memory_retrieval/2026-10-10_survey_and_gaps.zh-CN.md).
 - Review status: draft
 
@@ -120,10 +120,63 @@ All three interventions have complete 20-episode results. See the [bilingual HTM
 | `g1_full_none` | 1,839 | 1,839 | 0 | complete |
 | `g1_full_oracle` | 1,839 | 0 | 0 | pending |
 | `g1_full_foreign` | 1,839 | 0 | 0 | pending |
+| `g1_full_current` | 1,839 | 0 | 0 | planned (amendment) |
+| `g1_full_black` | 1,839 | 0 | 0 | planned (amendment) |
+| `g1_full_shuffle_s0` / `_s1` | 1,839 | 0 | 0 | planned (amendment) |
+| `g1_full_reverse` | 1,839 | 0 | 0 | planned (amendment) |
 
 For full `none`, SR fell from the paired baseline's 56.28% to 12.56%, with paired ΔSR = −43.72 percentage points and episode-bootstrap 95% CI [−46.22, −41.11]; SPL fell from 50.05 to 6.93. Across 1,804 memory-exposed episodes, ΔSR = −44.57 points, 95% CI [−47.23, −41.91], with success flips +66/−870 and exact McNemar p ≈ 8.32e−180. The determinism prefix check found 0 mismatches before action 32. See the [bilingual HTML report](../analysis/g1_memory_probe_full_none.html).
 
 The current evidence only establishes a large performance loss when memory is removed. `foreign` tests whether the model uses memory *content*, while `oracle` provides the diagnostic upper bound for improved frame selection (G2); both full runs are required before deciding G1.
+
+## Amendment 2026-10-12: STOP collapse, format-preserving null controls, revised decision rules
+
+This amendment is written after the full `none` run and before the full `oracle` / `foreign` runs finish. It changes what the pre-registered table above may conclude; the original table stays in place for the record.
+
+### What the full `none` run shows
+
+- 1,375 of 1,839 episodes (74.8%) ran to the 500-action limit without emitting STOP, against 82 in the baseline. Median steps 60 → 500. Of the 1,035 baseline successes, 638 became `limit_after_entering` and 112 `limit_never_entered`; only 165 stayed successful.
+- Among the 464 `none` episodes that did emit STOP, 231 succeeded (49.8%), close to the baseline's rate among stoppers (1,035 / 1,757 = 58.9%). The loss is concentrated in *whether* the agent stops, not in where it goes when it does.
+- Oracle success rose 63.89% → 76.73%. This is largely mechanical: an agent that wanders for 500 steps has more chances to pass within 3 m than one that stops at step 60 (Anderson et al., arXiv 1807.06757, warn against crediting "stumbling upon the goal"). It must not be read as better route following.
+- 1,200 of 1,795 exposed episodes diverge at exactly action 32, the first action of the first memory session. The denominator 1,795 is the 1,804 memory-exposed episodes minus the 9 whose action sequences were identical.
+
+### Why `none` cannot measure memory content
+
+The pinned training code (`streamvln/dataset/vln_action_dataset.py` at commit e48f6ff) builds one sample per 32-action window; a window gets 8 memory frames and the sentence "These are your historical observations: <memory>." if and only if it does not start at step 0, and STOP is appended to the end of every trajectory. There is no memory dropout. A non-initial session without memory therefore never occurs in training: in `none` the checkpoint sees an input that looks like an episode start at every session boundary. `none` is a delete-type counterfactual (Hase et al., arXiv 2106.00786: such inputs are out of distribution and explanations become unreliable); it bounds the total effect of memory but confounds (a) loss of information with (b) loss of the prompt format that marks "the episode has been running". Note also that the evaluation sentence (upstream and here) has no colon while the training sentence has one; this is the official evaluation protocol and the baseline was measured with it.
+
+`foreign` keeps the format and replaces the content; on the 20-episode subset it left SR unchanged (35% → 35%), episodes stopped normally, and 17/20 diverged within the first chunk. If this replicates on the full set, memory content is weakly used while memory *presence* gates STOP. The nearest published analogues are StreamingLLM (ICLR 2024, arXiv 2309.17453), where four "\n" placeholders recover almost all of the effect of the four real initial tokens, and JanusVLN (ICLR 2026, arXiv 2509.22548), where removing the KV of its 8 "attention sink" initial frames costs only 1.8 SR.
+
+### Added controls (`--memory-mode`, all format-preserving)
+
+| Mode | Slots | Isolates |
+| --- | --- | --- |
+| `current` | 8 copies of the session-start observation; memory sentence kept | format with zero historical information (in-distribution image) |
+| `black` | 8 black frames; memory sentence kept (NaVILA pads missing history with black frames) | format with out-of-distribution pixels |
+| `shuffle` | the 8 uniform frames in a seeded order (`--memory-seed`; run two seeds) | temporal order |
+| `reverse` | the 8 uniform frames reversed | temporal order (directional) |
+
+Geometry tensors always come from the own uniform frames; the pinned `encode_rgbd` ignores them. `--memory-seed` is part of the run fingerprint. An `oracle_distinct` variant (oracle frames forced to differ from the uniform set, since the 20-episode oracle overlapped the uniform frames in 6.22 of 8 slots) is planned but not implemented.
+
+### Added endpoints (`scripts/analyze_memory_probe.py`)
+
+- STOP endpoints, co-primary with SR: limit-hit rate, SR among stoppers, median stop step, median final distance among stoppers, and the number of episodes that reached the goal but never stopped.
+- Forced-stop scoring: an episode that hits the limit is scored at its final position as if STOP had been forced (the JanusVLN evaluation protocol forces STOP at its 400-step cap). Reported alongside, never instead of, Habitat scoring; the difference is the share of "walks but does not stop".
+- Pre-registered subset `memory_critical_failures`: baseline failures flagged `spatial_revisit`, `goal_entered_then_left`, or `late_distance_regression` in the 2026-09-17 analysis (`--memory-critical-subset doc/analysis/failure_modes_2026-09-17.json`). A content-insensitivity claim must also hold on this subset.
+
+### Revised decision rules (replace the four-row table above)
+
+- R1 Format effect: compare `current` / `black` with `none` on limit-hit rate first and SR second. If the format-preserving nulls restore normal stopping (limit-hit rate near the baseline's 4.5%), the `none` loss is attributed to the missing format, and `none` is reported only as an upper bound of the total memory effect.
+- R2 Content effect: SR(`uniform`) − SR(`foreign`) and SR(`oracle`) − SR(`uniform`) on all 1,839 episodes with episode-bootstrap and scene-cluster CIs and exact McNemar. "Not significant" is not "equivalent": content insensitivity requires the 95% CI inside ±2 pp.
+- R3 Any SR change is reported with the STOP endpoints; an effect that changes when the agent stops but not where it goes (forced-stop SR and stoppers' final distance unchanged) is a stopping effect, not a memory-content effect.
+- R4 The content claim must replicate on the `memory_critical_failures` subset.
+- R5 G2 go/no-go: SR(`oracle`) − SR(`uniform`) below the equivalence margin (also for `oracle_distinct` when run) means training-free re-selection has too little headroom on this checkpoint; G3/G4 proceed as an external-verifier story.
+- R6 Both scorings (Habitat and forced-stop) are reported for every mode.
+
+### Run order and cost
+
+Full `oracle` and `foreign` first (queued). Then `current`, `shuffle` (seed 0), `black`, `shuffle` (seed 1), `reverse`. A mode that stops normally costs about the baseline's 6.54 h on two GPUs; a mode that triggers mass timeouts costs about 30 h (119.8 s per episode in `none`). Check `current` first: if it restores stopping, the remaining nulls are cheap.
+
+Operational note: every code change alters the run fingerprint (`eval_support_sha256`, `memory_probe_sha256`, patched source hashes), so an in-flight run cannot be resumed after pulling this commit. Pull and upgrade only between runs; if a run started under the previous commit must be resumed, check out that commit first.
 
 ## Evidence, conclusions, and limitations
 

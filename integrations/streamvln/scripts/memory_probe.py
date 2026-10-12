@@ -14,13 +14,19 @@ library only so that the selection rules are unit-tested without a simulator,
 GPU, or model. ``uniform`` reproduces the upstream selection exactly; all other
 modes are diagnostic interventions and must never be reported as the baseline.
 """
+import hashlib
 import math
+import random
 
-PROTOCOL = 'streamvln-memory-probe-v1'
+PROTOCOL = 'streamvln-memory-probe-v2'
 DEFAULT_MODE = 'uniform'
 ORACLE_RADIUS_M = 2.0
 DONOR_MIN_GOAL_SEPARATION_M = 3.0
 
+# Format-preserving null controls keep the 8 memory slots and the memory
+# sentence (the prompt format the checkpoint was trained with) and vary only
+# the information in the slots. 'none' removes the format itself and is an
+# out-of-distribution upper bound, not a measure of memory content.
 MODES = {
     'uniform': {
         'description': 'Upstream rule: 8 frames from all earlier observations at stride session_start // 8.',
@@ -47,7 +53,28 @@ MODES = {
                        'Geometry tensors are the own uniform frames; the pinned encoder ignores them.',
         'injects_memory': True, 'source': 'other_episode_render', 'uses_reference_path': True,
         'renders_extra_views': True},
+    'current': {
+        'description': 'Format-preserving null control: all 8 slots hold the observation at the session start '
+                       '(the current view), so the memory block carries no information about the past.',
+        'injects_memory': True, 'source': 'own_history', 'uses_reference_path': False,
+        'renders_extra_views': False},
+    'shuffle': {
+        'description': 'Permutation control: the 8 uniform frames in a seeded random order '
+                       '(seed derived from the episode seed, the session start and --memory-seed).',
+        'injects_memory': True, 'source': 'own_history', 'uses_reference_path': False,
+        'renders_extra_views': False},
+    'reverse': {
+        'description': 'Reversal control: the 8 uniform frames in reverse chronological order.',
+        'injects_memory': True, 'source': 'own_history', 'uses_reference_path': False,
+        'renders_extra_views': False},
+    'black': {
+        'description': 'Format-preserving null control: 8 black frames with the memory sentence kept '
+                       '(NaVILA pads missing history with black frames). Geometry tensors are the own uniform frames.',
+        'injects_memory': True, 'source': 'constant_image', 'uses_reference_path': False,
+        'renders_extra_views': False},
 }
+FORMAT_PRESERVING_NULLS = ('current', 'black')
+ORDER_CONTROLS = ('shuffle', 'reverse')
 
 
 def mode_spec(mode):
@@ -74,6 +101,36 @@ def recent_indices(session_start, count):
     if session_start < count:
         raise ValueError('Not enough earlier observations for recent memory')
     return list(range(session_start - count, session_start))
+
+
+def current_indices(session_start, count):
+    """The observation taken at the session start, repeated in every slot."""
+    if session_start <= 0:
+        raise ValueError('Memory is only injected at a positive session start')
+    return [session_start] * count
+
+
+def shuffle_seed(episode_seed, session_start, memory_seed=0):
+    digest = hashlib.sha256(f'{int(episode_seed)}\0{int(session_start)}\0{int(memory_seed)}'.encode()).digest()
+    return int.from_bytes(digest[:8], 'big')
+
+
+def shuffled_indices(indices, episode_seed, session_start, memory_seed=0):
+    """A seeded permutation that is never the identity when more than one frame is present."""
+    order = list(indices)
+    if len(order) < 2:
+        return order
+    rng = random.Random(shuffle_seed(episode_seed, session_start, memory_seed))
+    for _ in range(64):
+        candidate = list(order)
+        rng.shuffle(candidate)
+        if candidate != order:
+            return candidate
+    return order[::-1]
+
+
+def reversed_indices(indices):
+    return list(indices)[::-1]
 
 
 def _distance(a, b):

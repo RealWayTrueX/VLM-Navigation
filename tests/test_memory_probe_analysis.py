@@ -7,7 +7,8 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+CODE_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE_ROOT / 'scripts'))
 from analyze_memory_probe import (analyze, first_divergence, main, mcnemar_exact,  # noqa: E402
                                   outcome_category)
 from eval_support import append_jsonl, atomic_json, episode_key, fingerprint, sha256_file, stable_seed  # noqa: E402
@@ -17,7 +18,8 @@ EPISODES = [{'scene_id': f'mp3d/scene{i % 2}/scene{i % 2}.glb', 'episode_id': st
 
 def metrics(category, distance=None):
     table = {'success': (1, 1, 1.5), 'stop_after_entering': (0, 1, 3.5), 'stop_never_entered_far': (0, 0, 8.0),
-             'stop_never_entered_near': (0, 0, 3.5), 'limit_never_entered': (0, 0, 9.0)}
+             'stop_never_entered_near': (0, 0, 3.5), 'limit_never_entered': (0, 0, 9.0),
+             'limit_after_entering': (0, 1, 2.0)}
     success, oracle, default = table[category]
     return {'success': success, 'spl': 0.8 * success, 'oracle_success': oracle,
             'distance_to_goal': default if distance is None else distance}
@@ -113,6 +115,44 @@ class PairedReport(unittest.TestCase):
         self.assertEqual(summary['category_transitions']['success']['stop_never_entered_far'], 1)
         self.assertAlmostEqual(summary['metrics']['success']['paired']['delta'], 0.0)
         self.assertEqual(report['probes'][0]['memory_statistics']['sessions'], 3)  # steps 37, 40, 40
+
+    def test_stop_endpoints_forced_stop_scoring_and_subsets(self):
+        probe = self.probe()
+        subset = {('scene1', '1'), ('scene1', '3'), ('scene0', '99')}
+        report = analyze(self.baseline, [probe], resamples=100, subsets={'memory_critical_failures': subset})
+        st = report['probes'][0]['summary']['stop_endpoints']
+        # Baseline: episode 3 hit the limit (never entered, 9 m); probe: nobody hits the limit.
+        self.assertEqual(st['baseline']['limit_hits'], 1)
+        self.assertEqual(st['probe']['limit_hits'], 0)
+        self.assertEqual(st['baseline']['stoppers'], 3)
+        self.assertAlmostEqual(st['baseline']['sr_among_stoppers'], 2 / 3)
+        self.assertEqual(st['baseline']['reached_goal_without_stopping'], 0)
+        self.assertAlmostEqual(st['baseline']['forced_stop_sr'], 0.5)
+        self.assertAlmostEqual(st['probe']['forced_stop_sr'], 0.5)
+        sub = report['probes'][0]['summary']['subsets']['memory_critical_failures']
+        self.assertEqual(sub['episodes'], 2)
+        self.assertEqual(sub['requested'], 3)
+        self.assertEqual(sub['success_flips'], {'gained': 1, 'lost': 1, 'mcnemar_exact_p': 1.0})
+        text = __import__('analyze_memory_probe').markdown(report)
+        self.assertIn('STOP endpoints', text)
+        self.assertIn('memory_critical_failures', text)
+
+    def test_limit_hit_inside_goal_counts_only_under_forced_stop_scoring(self):
+        episodes = [(BASE[0], 'success'), (BASE[1], 'success'), (BASE[2], 'stop_after_entering'),
+                    ([1] * 500, 'limit_after_entering')]
+        probe = self.probe('probe_limit', 'none', episodes)  # limit episode ends 2.0 m from the goal
+        report = analyze(self.baseline, [probe], resamples=50)
+        st = report['probes'][0]['summary']['stop_endpoints']
+        self.assertEqual(st['probe']['limit_hits'], 1)
+        self.assertEqual(st['probe']['reached_goal_without_stopping'], 1)
+        self.assertAlmostEqual(st['probe']['forced_stop_sr'], 0.75)
+        self.assertAlmostEqual(report['probes'][0]['summary']['metrics']['success']['probe'], 0.5)
+
+    def test_memory_critical_members_reads_public_failure_modes(self):
+        from analyze_memory_probe import memory_critical_members
+        members = memory_critical_members(CODE_ROOT / 'doc/analysis/failure_modes_2026-09-17.json')
+        self.assertGreater(len(members), 100)
+        self.assertTrue(all(isinstance(scene, str) and isinstance(ep, str) for scene, ep in members))
 
     def test_prefix_difference_is_reported_as_nondeterminism(self):
         changed = list(BASE[0])

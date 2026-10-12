@@ -328,7 +328,8 @@ def prepare_run(args):
                        'model_max_length': 4096, 'seed': args.seed, 'save_video': args.save_video,
                        'cuda_visible_devices': args.gpus, 'world_size': len(args.gpus.split(',')),
                        'sim_gpu_ids': args.sim_gpu_ids,
-                       'memory_mode': getattr(args, 'memory_mode', memory_probe.DEFAULT_MODE)},
+                       'memory_mode': getattr(args, 'memory_mode', memory_probe.DEFAULT_MODE),
+                       'memory_seed': int(getattr(args, 'memory_seed', 0))},
         'seed_protocol': 'first four SHA256 bytes of decimal base seed + NUL + canonical episode key',
     }
     run.mkdir(parents=True, exist_ok=True)
@@ -369,6 +370,7 @@ def main():
     init.add_argument('--sim-gpu-ids', required=True)
     init.add_argument('--seed', type=int, default=20260915)
     init.add_argument('--memory-mode', default=memory_probe.DEFAULT_MODE, choices=sorted(memory_probe.MODES))
+    init.add_argument('--memory-seed', type=int, default=0)
     init.add_argument('--save-video', action='store_true')
     init.add_argument('--resume', action='store_true')
     args = parser.parse_args()
