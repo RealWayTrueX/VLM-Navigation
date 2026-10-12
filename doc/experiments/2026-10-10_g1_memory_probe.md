@@ -7,7 +7,7 @@ English | [简体中文](2026-10-10_g1_memory_probe.zh-CN.md)
 - Date: 2026-10-10 (Asia/Dubai)
 - Experiment ID: G1 / `memory-probe-v1` (`streamvln-memory-probe-v1`)
 - Category: `diagnostic` (`modified_config` relative to the formal protocol: memory-slot content only)
-- Status: **planned**. Code and offline tests are complete; nothing has run on the server and this page contains no navigation result.
+- Status: **partially complete**. Code, offline validation, single-episode smoke tests, all three 20-episode interventions, and full `none` are complete; full `oracle` and `foreign` remain pending. G1 is not complete, so do not merge `main`.
 - Background: Gap 1 in the [memory-retrieval survey](../papers/memory_retrieval/2026-10-10_survey_and_gaps.zh-CN.md).
 - Review status: draft
 
@@ -102,15 +102,32 @@ New videos carry a display-only strip under each frame with the 8 memory frames 
 
 ## Results and coverage
 
+### 20 episodes with videos
+
+| Run | Planned | Valid completed | Technical errors | SR | Status |
+| --- | --- | --- | --- | --- | --- |
+| `g1_20_uniform` | 20 | 20 | 0 | 35% | complete |
+| `g1_20_none` | 20 | 20 | 0 | 15% | complete |
+| `g1_20_oracle` | 20 | 20 | 0 | 50% | complete |
+| `g1_20_foreign` | 20 | 20 | 0 | 35% | complete |
+
+All three interventions have complete 20-episode results. See the [bilingual HTML report](../analysis/g1_memory_probe_20.html) for episode-paired analysis and the [demo directory](../demos/2026-10-11_g1_memory_probe_20/README.md) for six manually reviewed side-by-side videos and the sanitized manifest.
+
+### Full 1,839-episode runs
+
 | Run | Planned | Valid completed | Technical errors | Status |
 | --- | --- | --- | --- | --- |
-| `g1_full_none` | 1,839 | pending | pending | not run |
-| `g1_full_oracle` | 1,839 | pending | pending | not run |
-| `g1_full_foreign` | 1,839 | pending | pending | not run |
+| `g1_full_none` | 1,839 | 1,839 | 0 | complete |
+| `g1_full_oracle` | 1,839 | 0 | 0 | pending |
+| `g1_full_foreign` | 1,839 | 0 | 0 | pending |
+
+For full `none`, SR fell from the paired baseline's 56.28% to 12.56%, with paired ΔSR = −43.72 percentage points and episode-bootstrap 95% CI [−46.22, −41.11]; SPL fell from 50.05 to 6.93. Across 1,804 memory-exposed episodes, ΔSR = −44.57 points, 95% CI [−47.23, −41.91], with success flips +66/−870 and exact McNemar p ≈ 8.32e−180. The determinism prefix check found 0 mismatches before action 32. See the [bilingual HTML report](../analysis/g1_memory_probe_full_none.html).
+
+The current evidence only establishes a large performance loss when memory is removed. `foreign` tests whether the model uses memory *content*, while `oracle` provides the diagnostic upper bound for improved frame selection (G2); both full runs are required before deciding G1.
 
 ## Evidence, conclusions, and limitations
 
 - Completed checks (offline; not navigation results): the CPU replay harness executes the real patched `_eval_episode` against a synthetic environment and a scripted fake model. It confirms that `uniform` reproduces the previous patch's inputs frame for frame, `none` removes the frames and the memory sentence, `recent` and `oracle` feed the selected frames, the `foreign` render restores the agent pose exactly, a misaligned session raises a clear error, and video frames keep a constant size. The patch upgrade, selection rules, paired statistics, and video composition have unit tests.
 - Limitations: `oracle` uses the reference path and `foreign` uses another episode's reference path, so both are diagnostic only and must never be reported as methods. The `val_unseen` set has already been inspected in detail; it is acceptable for this diagnostic, but any method development (for example G2) needs separate development data. With 11 scenes, scene-cluster intervals will be wide.
 - Not supported by this record: G1 proposes no method and claims no navigation gain. An `oracle` gain only bounds what re-selection could achieve.
-- Next: run steps 0–3 on the server, generate the report, fill in the results table, and push.
+- Next: resume full `oracle` and `foreign`, generate the combined three-mode report and videos, then apply the pre-registered decision rules to choose G2/G3/G4. Merge `main` only after all G1 runs are complete.
