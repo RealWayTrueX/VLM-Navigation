@@ -11,6 +11,8 @@ require their own adapters.
 
 **Team documentation: [English](doc/README.md) / [Chinese](doc/README.zh-CN.md)** · [Research status](doc/research_status.md) · [Experiment report](doc/experiments/2026-09-16_r2r_baseline.md) · [Demo videos](doc/demos/2026-09-16/README.md) · [Contributing](CONTRIBUTING.md)
 
+**[Project overview (bilingual HTML, 2026-10-12)](doc/overview/2026-10-12_project_overview.html)** — status, G1 results, revised plan, gap reassessment and the server-agent checklist; download the file and open it locally.
+
 **[Interactive bilingual research atlas](doc/dashboard/README.md)** — environment,
 model, measured results, versioned baseline comparisons, and all 804 failed
 episodes with filters, reviewed videos, and distance curves. Download the HTML

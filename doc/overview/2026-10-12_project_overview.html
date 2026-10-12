@@ -1,0 +1,540 @@
+<title>VLM-Navigation 项目总览</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* Layout: one reading column (72ch) with full-width data tables; a sticky top bar holds the language switch and status chips. */
+:root {
+  --bg: #f4f6f7; --surface: #ffffff; --fg: #18232c; --muted: #5b6b78; --line: #d6dde2;
+  --accent: #0f6e73; --accent-soft: #e0f0f0; --warn: #a65b00; --warn-soft: #fbefdc;
+  --crit: #a1283b; --crit-soft: #f9e3e7; --ok: #2a6f3d; --ok-soft: #e2f1e6; --code-bg: #eef2f4;
+  --display: "IBM Plex Serif", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", Georgia, serif;
+  --body: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121a20; --surface: #1a242c; --fg: #e4ebf0; --muted: #9fb0bc; --line: #2f3d48;
+  --accent: #5fc3c6; --accent-soft: #163a3c; --warn: #f0b35c; --warn-soft: #3d2a10;
+  --crit: #f08a9a; --crit-soft: #44202a; --ok: #86cf9c; --ok-soft: #1f3a28; --code-bg: #0f161b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121a20; --surface: #1a242c; --fg: #e4ebf0; --muted: #9fb0bc; --line: #2f3d48;
+  --accent: #5fc3c6; --accent-soft: #163a3c; --warn: #f0b35c; --warn-soft: #3d2a10;
+  --crit: #f08a9a; --crit-soft: #44202a; --ok: #86cf9c; --ok-soft: #1f3a28; --code-bg: #0f161b; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.55; font-size: 15.5px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 0 56px; padding-inline: 16px; }
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.topbar .name { font-family: var(--display); font-weight: 600; font-size: 1.05rem; }
+.lang { margin-left: auto; display: flex; gap: 6px; }
+.lang button { font: inherit; font-size: .85rem; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.lang button:focus-visible, a:focus-visible, .copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: clamp(1.6rem, 3.5vw, 2.2rem); line-height: 1.2; text-wrap: balance; margin: 28px 0 6px; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 44px 0 12px; text-wrap: balance; border-top: 1px solid var(--line); padding-top: 18px; }
+h3 { font-size: 1.02rem; font-weight: 600; margin: 22px 0 8px; }
+p, li { max-width: 72ch; }
+.eyebrow { font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.meta { color: var(--muted); font-size: .9rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.chip { font-size: .8rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+.chip.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.chip.run { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.chip.plan { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.bluf { background: var(--surface); border-left: 4px solid var(--accent); padding: 14px 18px; margin: 18px 0; }
+.bluf p { margin: 6px 0; }
+.callout { background: var(--warn-soft); border-left: 4px solid var(--warn); padding: 12px 16px; margin: 16px 0; }
+.callout.crit { background: var(--crit-soft); border-left-color: var(--crit); }
+.callout.ok { background: var(--ok-soft); border-left-color: var(--ok); }
+.tablewrap { overflow-x: auto; margin: 12px 0 18px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; min-width: 560px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; background: var(--surface); }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+tbody tr:hover { background: var(--surface); }
+code, pre { font-family: var(--mono); font-size: .86em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); padding: 14px 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; line-height: 1.5; max-width: 100%; white-space: pre; }
+pre code { background: none; padding: 0; }
+.prompt { position: relative; }
+.copy { position: absolute; top: 10px; right: 10px; font: inherit; font-size: .8rem; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); cursor: pointer; }
+.timeline { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.timeline li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: baseline; max-width: none; }
+.timeline .d { font-family: var(--mono); font-size: .85rem; color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 14px 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.card h3 { margin-top: 0; }
+.chart { margin: 14px 0 6px; }
+.chart svg { width: 100%; height: auto; max-width: 100%; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .82rem; color: var(--muted); margin-bottom: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--sw); }
+.small { font-size: .86rem; color: var(--muted); }
+ul.tight li { margin: 4px 0; }
+a { color: var(--accent); }
+section[lang] { display: none; }
+section[lang].active { display: block; }
+@media (max-width: 520px) { .timeline li { grid-template-columns: 1fr; gap: 2px; } table { min-width: 480px; } }
+@media (prefers-reduced-motion: no-preference) { .chart rect { transition: opacity .2s; } }
+</style>
+
+<div class="wrap">
+<div class="topbar">
+  <span class="name">VLM-Navigation</span>
+  <span class="meta">online-debug · ad61851 · 2026-10-12</span>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" id="btn-zh" aria-pressed="true" data-lang="zh">中文</button>
+    <button type="button" id="btn-en" aria-pressed="false" data-lang="en">English</button>
+  </div>
+</div>
+
+<!-- ======================================================= 中文 ======================================================= -->
+<section lang="zh-CN" class="active" id="zh">
+<p class="eyebrow">课程项目 → CVPR 拓展 · 冻结 StreamVLN · R2R-CE val_unseen · 2 × RTX 4090</p>
+<h1>G1 记忆诊断：记忆块门控了 STOP，内容是否被用尚待全量 foreign/oracle 判定</h1>
+<p class="meta">本页只写入已在仓库中落地的代码与已完成的实测；文献数字均标 arXiv ID。生成日期 2026-10-12（Asia/Dubai）。</p>
+<div class="chips">
+  <span class="chip ok">基线 1,839 集：SR 56.28 / SPL 50.05</span>
+  <span class="chip ok">全量 none 完成</span>
+  <span class="chip run">全量 oracle / foreign 排队中</span>
+  <span class="chip plan">新增 current / black / shuffle / reverse 待跑</span>
+  <span class="chip">未合并 main</span>
+</div>
+
+<div class="bluf">
+  <p><strong>一句话。</strong> 去掉记忆后 SR 从 56.28% 掉到 12.56%，但 74.8% 的回合是跑满 500 步从未发 STOP，而不是走错；在仍然发 STOP 的 464 个回合里成功率 49.8%，接近基线中停止者的 58.9%。所以 <code>none</code> 测到的主要是"记忆块不在了，模型不知道该停"，不是"记忆信息没了"。</p>
+  <p><strong>为什么。</strong> 固定提交 e48f6ff 的训练代码里，"窗口不从第 0 步开始"与"带 8 帧记忆 + 记忆句"是完全绑定的，没有任何记忆 dropout；STOP 标签补在每条轨迹末尾。无记忆的非起始会话在训练中从未出现，<code>none</code> 是分布外输入。</p>
+  <p><strong>所以改什么。</strong> 新增四个保留格式的空对照（<code>current</code>、<code>black</code>、<code>shuffle</code>、<code>reverse</code>），把超时率、停止者内 SR、强制停止记分升为共同主终点，判读规则改为以 <code>foreign</code>（内容错、格式对）和 <code>oracle</code>（内容上界）为主。代码、测试、文档已推到 <code>online-debug</code>（ad61851）。</p>
+</div>
+
+<h2>1 · 进展</h2>
+<ul class="timeline">
+  <li><span class="d">09-16</span><span>正式基线：StreamVLN v1-3，全部 1,839 集 val_unseen，SR 56.28%、SPL 0.5005，双卡 6.54 h，独立 CPU 复核误差 0。</span></li>
+  <li><span class="d">09-17</span><span>804 个失败穷尽分类：入圈后停错 136、入圈后超时 4、未入圈近停 48、未入圈远停 538、未入圈超时 78；hindsight 停止上限 +7.61 pp。</span></li>
+  <li><span class="d">10-10</span><span>文献综述与 5 个候选 gap；G1 代码（<code>--memory-mode</code>、配对分析、CPU 回放 harness）推送。</span></li>
+  <li><span class="d">10-11</span><span>服务器：单回合冒烟；20 集 uniform / none / oracle / foreign 全部完成；6 段并排视频与双语 HTML 报告发布。</span></li>
+  <li><span class="d">10-12</span><span>全量 <code>none</code> 完成（0 技术错误，前 32 步确定性检查 0 不一致）；本次修订：新对照、新终点、规则 R1–R6、文献与代码复盘、RSI 分支建议。</span></li>
+</ul>
+
+<h2>2 · G1 实测结果</h2>
+<h3>全量 1,839 集：<code>none</code> vs 基线（配对）</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>指标</th><th class="num">基线 uniform</th><th class="num">none</th><th>Δ（逐回合 bootstrap 95% CI）</th><th>Δ（11 场景聚类 CI）</th></tr></thead>
+<tbody>
+<tr><td>SR (pp)</td><td class="num">56.28</td><td class="num">12.56</td><td>−43.72 [−46.22, −41.11]</td><td>−43.72 [−48.48, −39.57]</td></tr>
+<tr><td>SPL (×100)</td><td class="num">50.05</td><td class="num">6.93</td><td>−43.12 [−45.35, −41.09]</td><td>−43.12 [−48.73, −37.81]</td></tr>
+<tr><td>Oracle SR (pp)</td><td class="num">63.89</td><td class="num">76.73</td><td>+12.83 [+10.49, +15.23]</td><td>+12.83 [+9.80, +15.88]</td></tr>
+<tr><td>终距 (m)</td><td class="num">4.86</td><td class="num">7.09</td><td>+2.23 [+1.92, +2.55]</td><td>+2.23 [+1.55, +3.19]</td></tr>
+<tr><td>跑满 500 步（从未 STOP）</td><td class="num">82 (4.5%)</td><td class="num">1,375 (74.8%)</td><td colspan="2">由公开 JSON 的逐集记录统计；新分析脚本将把它作为共同主终点输出</td></tr>
+<tr><td>发出 STOP 的回合内 SR</td><td class="num">58.9% (1,035/1,757)</td><td class="num">49.8% (231/464)</td><td colspan="2">停下时的成功率接近，损失集中在"是否停"</td></tr>
+<tr><td>步数中位数 / 均值</td><td class="num">60 / 86.0</td><td class="num">500 / 423.5</td><td colspan="2">墙钟 24.9 → 119.8 s/集；模型调用 21.8 → 106</td></tr>
+<tr><td>成功翻转</td><td class="num" colspan="2">+66 / −870</td><td colspan="2">exact McNemar p ≈ 8e−180；首次分歧中位数 0 个动作，1,200/1,795 恰在第 32 个动作（1,795 = 1,804 暴露回合 − 9 个序列完全相同）</td></tr>
+</tbody></table></div>
+
+<div class="chart" id="chart-zh"></div>
+<p class="small">图：基线与 <code>none</code> 的结局分类（1,839 集，按真实计数等比绘制）。<code>none</code> 的 1,019 个 limit_after_entering 是"到过目标 3 m 内但从未停下"。</p>
+
+<h3>20 集工程子集（固定子集，仅作工程验收，置信区间都跨 0）</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>模式</th><th class="num">SR</th><th class="num">SPL</th><th class="num">翻转 +/−</th><th class="num">跑满 500 步</th><th>观察</th></tr></thead>
+<tbody>
+<tr><td>uniform（基线）</td><td class="num">35%</td><td class="num">28.06</td><td class="num">—</td><td class="num">1</td><td>—</td></tr>
+<tr><td>none</td><td class="num">15%</td><td class="num">7.93</td><td class="num">+3 / −7</td><td class="num">14</td><td>与全量一致：不停</td></tr>
+<tr><td>oracle</td><td class="num">50%</td><td class="num">40.44</td><td class="num">+4 / −1</td><td class="num">1</td><td>平均只换了 ≈1.8/8 槽（与 uniform 重合 6.22）；6/20 动作序列完全不变</td></tr>
+<tr><td>foreign</td><td class="num">35%</td><td class="num">31.25</td><td class="num">+3 / −3</td><td class="num">1</td><td>格式保留、内容错：照常停止，17/20 在第一个动作块内分歧但 SR 不变；位姿复原误差 0.0</td></tr>
+</tbody></table></div>
+
+<h2>3 · 机制解释与文献对照</h2>
+<div class="grid2">
+  <div class="card"><h3>训练数据里的绑定（代码审计）</h3><p><code>vln_action_dataset.py</code>（commit e48f6ff）：每 32 个动作开一个窗口；<code>time_ids[0] != 0</code> 时以 <code>start//8</code> 为步长取 8 帧并追加 "These are your historical observations: &lt;memory&gt;."；STOP 补在每条轨迹末尾；无 dropout / 打乱 / 遮蔽。位置编码每个会话从 0 重排，模型读不到绝对时间。评测句无冒号、训练句有冒号（官方协议即如此，基线按此测得）。</p></div>
+  <div class="card"><h3>"占位比内容重要"的先例</h3><p>StreamingLLM（ICLR 2024，arXiv 2309.17453）：用 4 个 "\n" 顶替前 4 个真实 token，PPL 5158 → 5.60（真 token 5.40）。JanusVLN（ICLR 2026，arXiv 2509.22548）：去掉 8 个"attention sink"起始帧的 KV 只掉 1.8 SR；而 <code>none</code> 掉 43.72 pp。Power of Noise（SIGIR 2024，arXiv 2401.14887）：随机文档无害、语义相近的干扰文档有害，所以 <code>foreign</code>（同场景他路线）≈ 基线是强证据。</p></div>
+  <div class="card"><h3>删除式反事实是分布外的</h3><p>Hase 等（NeurIPS 2021，arXiv 2106.00786）：删除输入得到的反事实是 OOD，解释会被模型先验污染，应优先用分布内替换。Wijmans 等（arXiv 2301.13261）的 blind-agent 三元对照（全零记忆 / 未训练 agent 的记忆 / 训练后记忆）是最接近的模板：对应 none / foreign / uniform。</p></div>
+  <div class="card"><h3>STOP 与"步数时钟"</h3><p>VLN-CE 训练集平均 55.88 个动作、STOP 占 2%（arXiv 2004.02857）；Thomason 等（NAACL 2019）的 action-only agent 靠"走典型步数再停"拿到分数；L2Stop（EMNLP 2020 Findings，arXiv 2009.13112）把 learned time embedding 喂给 Stop Indicator。Copycat / causal confusion（NeurIPS 2020；arXiv 1905.11979）解释了历史如何成为 nuisance 线索。</p></div>
+</div>
+<div class="callout"><strong>Oracle SR 上升 12.83 pp 是机械效应。</strong> 跑满 500 步的智能体比第 60 步就停的更有机会经过 3 m 范围。Anderson 等（arXiv 1807.06757）明确反对给"碰巧靠近"记分。新脚本将报告"强制停止记分"（到上限按终点位置记分，JanusVLN 评测协议即如此）与 Habitat 记分并列，两者之差就是"会走但不会停"的份额。</div>
+
+<h2>4 · 计划修订（已落地到代码与实验记录）</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>模式</th><th>记忆槽内容</th><th>分离的因素</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td><code>uniform</code></td><td>上游规则，逐字节复现</td><td>基线</td><td>全量完成（基线）</td></tr>
+<tr><td><code>none</code></td><td>无帧、无记忆句</td><td>总效应上界（格式 + 内容 + 阶段）</td><td>全量完成</td></tr>
+<tr><td><code>foreign</code></td><td>同场景他路线 8 张渲染视图</td><td>内容错、格式对 → 内容效应</td><td>20 集完成，全量排队</td></tr>
+<tr><td><code>oracle</code></td><td>借参考路径挑自己的帧</td><td>内容上界（仅诊断）</td><td>20 集完成，全量排队</td></tr>
+<tr><td><code>current</code> <span class="chip plan">新</span></td><td>8 份会话起始帧，记忆句照旧</td><td>格式对、历史信息为零（分布内图像）</td><td>代码+测试完成，待跑</td></tr>
+<tr><td><code>black</code> <span class="chip plan">新</span></td><td>8 张黑帧，记忆句照旧（NaVILA 代码用黑帧补齐历史）</td><td>格式对、像素 OOD</td><td>待跑</td></tr>
+<tr><td><code>shuffle</code> <span class="chip plan">新</span></td><td>uniform 帧按种子打乱（<code>--memory-seed</code>，跑两个种子）</td><td>时间顺序</td><td>待跑</td></tr>
+<tr><td><code>reverse</code> <span class="chip plan">新</span></td><td>uniform 帧倒序</td><td>时间顺序（方向）</td><td>待跑</td></tr>
+</tbody></table></div>
+<h3>新增终点（<code>scripts/analyze_memory_probe.py</code>）</h3>
+<ul class="tight">
+  <li>STOP 指标与 SR 并列：超时率、停止者内 SR、停止步数中位数、停止者终距中位数、到过目标却从未停止的回合数。</li>
+  <li>强制停止记分（JanusVLN 协议）与 Habitat 记分并报。</li>
+  <li>预注册子集 <code>memory_critical_failures</code>：09-17 分析中带 revisit / goal-entered-then-left / late-regression 标志的失败，"内容不敏感"必须在该子集复现（<code>--memory-critical-subset</code>）。</li>
+</ul>
+<h3>判读规则 R1–R6（写在看到 oracle/foreign 全量之前）</h3>
+<ul class="tight">
+  <li><strong>R1 格式效应</strong>：<code>current</code>/<code>black</code> 若把超时率拉回基线量级（≈4.5%），<code>none</code> 的损失归因于格式缺失，只作上界报告。</li>
+  <li><strong>R2 内容效应</strong>：SR(uniform) − SR(foreign) 与 SR(oracle) − SR(uniform)，双 CI + McNemar；等价要求 95% CI 落在 ±2 pp 内，"不显著"≠"等价"。</li>
+  <li><strong>R3</strong> 任何 SR 变化都附 STOP 指标；只改"何时停"不改"去哪"的归为停止效应。</li>
+  <li><strong>R4</strong> 内容结论须在记忆关键子集上复现。</li>
+  <li><strong>R5 G2 go/no-go</strong>：oracle − uniform 低于等价边界 → 训练无关重选余量太小，G3/G4 按"外部核验器"推进。</li>
+  <li><strong>R6</strong> 每个模式同时报两种记分。</li>
+</ul>
+<div class="callout crit"><strong>操作警告。</strong> 任何代码改动都会改变运行指纹（<code>eval_support_sha256</code>、<code>memory_probe_sha256</code>、补丁后源码哈希），拉取 ad61851 后无法 <code>--resume</code> 正在进行的运行。只在两次运行之间拉取并执行 <code>bootstrap_legacy.py --upgrade-patch</code>。</div>
+<p class="small">运行顺序与成本：先跑完排队的 oracle、foreign；再 current → shuffle(s0) → black → shuffle(s1) → reverse。正常停止的模式约 6.5 h 双卡；若像 none 一样大面积超时约 30 h（119.8 s/集推算）。先看 current 是否恢复停止。</p>
+
+<h2>5 · Gap 重评：是否真实、是否够 CVPR、4090 vs HPC</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Gap</th><th>G1 后是否成立</th><th>新颖性</th><th>双 4090</th><th>HPC 版本（文献报告的成本）</th><th>投稿风险</th></tr></thead>
+<tbody>
+<tr><td><strong>G1</strong> 记忆反事实诊断</td><td>成立且变强：冻结 video-LLM 导航器上的推理时记忆反事实、超时率、格式 vs 内容分解均无先例</td><td>高（作为分析）</td><td>已验证；补 4 个对照约 26–52 h</td><td>记忆 dropout 重训阶段一 StreamVLN 再重跑 G1（因果闭环；无先例）。锚点：StreamVLN ≈1,500 A100 GPU-h（arXiv 2507.05240）；DecoVLN ≈600 GPU-h / 8×A800（arXiv 2603.13133）</td><td>中：须配修复或第二检查点</td></tr>
+<tr><td><strong>G2</strong> 训练无关记忆重选</td><td>变弱：若 foreign 全量零效应，冻结策略几乎不读槽内容；上限由 oracle − uniform 封顶（20 集 +15 pp 但 n=20）</td><td>中；DecoVLN 已在 CVPR 2026 占"指令感知选 8 帧"（+3.6 SR，需重训）</td><td>可行，每配置 ≈6.5 h；Efficient-VLN 示警推理时换采样器掉 1.0–2.8 SR</td><td>内容感知记忆监督重训；或 Dual-Anchoring 式进度 token（IPA 单独 +3.9 SR，32×H200；arXiv 2604.17473）</td><td>高（单独投）；作为 G4 组件可接受</td></tr>
+<tr><td><strong>G3</strong> 冻结策略上的 STOP 核验</td><td>变强：G1 证明 STOP 是最脆弱环节且由格式/阶段线索驱动；上限仍是 140 集 +7.61 pp</td><td>中-高：无人在冻结训练式 VLN-CE 策略上做全量 false-STOP / 误拒核算</td><td>可行：裁判只在 STOP 时稀疏调用，GPU1 跑 Qwen2.5-VL-7B，≈7–8 h/配置</td><td>BudVLN 式 LoRA+GRPO 停止后训练：27 H800 GPU-h，+0.6 SR（arXiv 2602.06356）</td><td>中：增益封顶，但与 G1 机制合写叙事完整</td></tr>
+<tr><td><strong>G4</strong> 条件化检索 + 核验（proposal 核心）</td><td>成立但需改写：若策略不读内容，检索帧只能给裁判用，故事从"记忆增强"改为"外部证据核验器"</td><td>高（空位未被占）</td><td>可行，≈8–10 h/配置</td><td>把检索/核验信号蒸馏回策略（Dual-Anchoring MLA 式辅助头 +5.6 SR）</td><td>中：要同时打败 recent 与 uniform</td></tr>
+<tr><td><strong>G5</strong> 视图重识别编码器基准</td><td>不变</td><td>中（无人在 VPR/MP3D 上测过 V-JEPA 2/2.1）</td><td>完全离线，小时级</td><td>不需要</td><td>低（workshop 级）</td></tr>
+</tbody></table></div>
+<div class="grid2">
+  <div class="card"><h3>CVPR 门槛（已确认的接收论文）</h3><p>CVPR 2026：NavForesee（66.2/59.7，64×H20）、DecoVLN、AwareVLN；ICLR 2026：JanusVLN、NavFoM；RSS 2025：NaVILA；ICCV 2025：NavMorph。共同结构：R2R-CE + RxR-CE val_unseen、15–22 行基线、3–5 张消融表，几乎不报种子/方差，也不报 STOP 或回合长度。SOTA 已到 65–66 SR（Dual-Anchoring 65.6，32×H200）。结论：建立在 StreamVLN 56.9 上的论文只能是"机制 + 可迁移的训练无关修复 + 第二检查点复现"，不能是榜单条目；我们的超时率、stoppers 内 SR、bootstrap/McNemar 在被检索的 2026 记忆论文里都没有，这是真实的证据贡献。</p></div>
+  <div class="card"><h3>HPC 能做什么 / 4090 的边界</h3><p><strong>HPC（如 8×A100 一到两周 ≈1,300–2,700 GPU-h，推算）</strong>：最有意思的不是更大的记忆，而是因果闭环——给模型显式进度通道（Dual-Anchoring IPA +3.9 SR；AwareVLN "progress division"，abstract only；NavFoM temporal-horizon tokens）或记忆 dropout 重训，再重跑 none：若 STOP 不再坍塌，G1 的机制从相关变成因果。一次 StreamVLN 级完整配方 ≈1,500 A100 GPU-h；Efficient-VLN v1 配方 282 H800 GPU-h（3B）；Goal2Pixel-2B 80 GPU-h（2×H100）。<strong>双 4090</strong>：没有任何已发表工作在 24 GB 卡上 LoRA/QLoRA 微调过 VLN-CE video-LLM；可做的是冻结策略诊断、NavMorph 式侧模块（单张 3090 +4.1 SR）、G3/G4 旁路裁判、G5 离线基准。</p></div>
+</div>
+
+<h2>6 · RSI 分支：在不改原方案的前提下加一个小分支</h2>
+<p>RSI 五个家族里只有"改外部记忆内容"与"小侧模块"能保持 7B 冻结、提示不变（<code>none</code> 已证明改一句话就能砸掉 43.72 pp）。跨回合在 val_unseen 累积经验的方法（EvoMemNav、VTM-Nav、CMMR-VLN）在文献中全部作为独立协议报告，不并入标准表：11 个场景平均每场景 ≈167 集，跑几集后 "unseen" 就不再 unseen（IVLN，arXiv 2210.03087；GSA-VLN，ICLR 2025）。</p>
+<div class="grid2">
+  <div class="card"><h3>首选 B1 · 冻结策略自评的记忆槽选择器（P1 协议）</h3><p>依据 Frame-Voyager（ICLR 2025，arXiv 2410.03226）：用冻结 video-LLM 自身对真实答案的损失给候选帧组合打分，训练小选择器，LLM 不更新、推理时不更新；VILA-8B 从均匀采样 +3–5 点。移植：在 R2R-CE <strong>train</strong> split 上（仓库自带的 <code>streamvln_dagger.py</code> 就跑在 train，专家为 ShortestPathFollower，≥3 m 处 STOP 交专家接管），每个会话边界枚举 K 个候选 8 帧集合（uniform / recent / oracle 式 / 随机 / 打乱），用冻结策略一次前向记录后续 4 个动作的 NLL，训练 pairwise ranking 选择器（嵌入用 G5 选出的编码器），冻结后接 <code>--memory-mode selector</code>，val_unseen 只评一次，与现有配对管线直接可比。算力全是前向。</p><p><strong>Go/no-go 前置：</strong>全量 oracle − uniform 低于等价边界 → 没有可学的余量，记为"预期零结果"。<strong>风险：</strong>采样分布错配（Efficient-VLN −1.0 到 −2.8 SR）；foreign 若零效应则本分支预期为零；ReAP 式负迁移（arXiv 2506.02158），需单独报在基线 1,035 个成功集上的误伤率。</p></div>
+  <div class="card"><h3>备选 B2 · train split 自标注的比较式 STOP 闸门（与 G3 合流）</h3><p>用 DAgger 脚本的 ≥3.0 m 特权规则在 train split 上给 STOP 正负标签，冻结 Qwen2.5-VL-7B 作裁判放 GPU1，只在策略发 STOP 时触发，用比较式（当前帧 vs 记忆帧、交换顺序、不一致即弃权）而非绝对式判断（C2Nav 绝对判断 31→21，早期笔记，PDF 本轮未再确认）。全量报 SR/SPL、>3 m 处 STOP 数（false-STOP）、1,035 个基线成功集上的误拒率（GPT-6-Astra 式 accepted/budget 双表，arXiv 2609.20116）。</p><p><strong>明确不建议：</strong>在 val_unseen 场景累积记忆/规则（P3）；测试时 LoRA（Reflective TTP rank 升高即从 53.0% 崩到 34.8%，arXiv 2602.21198）；用侧车 VLM 自评成败驱动更新（Huang 等，arXiv 2310.01798：无 oracle 的 intrinsic self-correction 让 GPT-4 GSM8K 95.5→89.0）。</p></div>
+</div>
+<p class="small">可选的回合内 P2 变体（我的建议，非文献原方）：策略在会话边界发 STOP 时，用另一个分布内记忆（recent 或 shuffle）重跑该边界一次，两次都 STOP 才接受。只在 STOP 事件触发、不用 oracle、不跨回合。</p>
+
+<h2>7 · 给服务器 agent 的指令（可直接复制）</h2>
+<div class="prompt"><button type="button" class="copy" data-copy="prompt-zh">复制</button>
+<pre id="prompt-zh"><code>角色：你在 Linux 服务器（2×RTX 4090）上管理 VLM-Navigation 的 G1 实验。仓库分支 online-debug，运行目录 $VLN_RUNTIME_ROOT。遵守仓库 doc/experiments/2026-10-10_g1_memory_probe.zh-CN.md 的"修订 2026-10-12"。
+
+0. 先检查有没有正在运行的评测（outputs/*/launcher.pid、exitcode、summary.json）。
+   如果 g1_full_oracle / g1_full_foreign 还没跑完：不要 git pull、不要升级补丁，等它们完成。
+   原因：新提交改变运行指纹，拉取后无法 --resume 旧运行。
+1. 两个全量跑完后：
+   git fetch origin &amp;&amp; git checkout online-debug &amp;&amp; git pull        # 应到 ad61851 或更新
+   source scripts/activate.sh
+   python scripts/bootstrap_legacy.py --upgrade-patch
+   python scripts/bootstrap_legacy.py --check-only
+   python integrations/streamvln/tests/memory_probe_harness.py --upstream "$VLN_STREAMVLN_ROOT"
+   PYTHONPATH=src python -m unittest discover -s tests
+2. 用新分析脚本重做三模式全量报告（含 STOP 指标、强制停止记分、记忆关键子集）：
+   O="$VLN_RUNTIME_ROOT/outputs"
+   python scripts/analyze_memory_probe.py \
+     --baseline-run "$O/r2r_baseline_20260916_full" \
+     --probe-run "$O/g1_full_none" --probe-run "$O/g1_full_oracle" --probe-run "$O/g1_full_foreign" \
+     --memory-critical-subset doc/analysis/failure_modes_2026-09-17.json \
+     --output-dir "$O/g1_analysis_full_v2" \
+     --public-output doc/analysis/g1_memory_probe_full_v2.json \
+     --public-markdown doc/analysis/g1_memory_probe_full_v2.md
+   python scripts/render_memory_probe_html.py --report doc/analysis/g1_memory_probe_full_v2.json \
+     --output doc/analysis/g1_memory_probe_full_v2.html
+   把结果表（SR/SPL/OSR、超时率、停止者内 SR、强制停止 SR、子集）填进实验记录的"结果与覆盖率"，推送。
+3. 新模式单回合冒烟（GPU 1，--foreground）：
+   for m in current black shuffle reverse; do
+     bash scripts/run_legacy.sh --stage one --run-id g1_one_$m --gpus 1 --memory-mode $m --save-video --foreground
+   done
+   检查 summary.json 无 technical_error；trace_rank_0.jsonl 中 memory_session：current 的 frame_steps 全等于会话起始步；
+   shuffle 是 uniform 的置换；reverse 是倒序；black 的 frame_steps 为 null 且 geometry_steps 等于 uniform。
+4. 全量，按顺序，在 tmux 里，--gpus 0,1 --foreground：
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_current    --gpus 0,1 --memory-mode current --foreground
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_shuffle_s0 --gpus 0,1 --memory-mode shuffle --memory-seed 0 --foreground
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_black      --gpus 0,1 --memory-mode black   --foreground
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_shuffle_s1 --gpus 0,1 --memory-mode shuffle --memory-seed 1 --foreground
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_reverse    --gpus 0,1 --memory-mode reverse --foreground
+   每个完成后立刻用第 2 步的命令加上新的 --probe-run 重新分析（新的 --output-dir 与公开文件名），推送公开 JSON/MD/HTML。
+   如果 current 也大面积超时（limit-hit 率 &gt; 30%），先停下来报告，不要继续跑 black。
+5. 报告口径：超时率、停止者内 SR、强制停止 SR 与 SR 并列；不要把 none 的 ΔSR 写成"记忆信息的价值"；
+   oracle / foreign 永远标注为诊断干预，不是方法。
+6. 推送前：python scripts/check_publication.py --staged；不推 outputs/、videos/、权重、场景；不要合并 main。
+7. 出错时把 outputs/&lt;run-id&gt;/launcher.log 与 rank_*_error.json 的相关片段贴回来。</code></pre></div>
+
+<h2>8 · 风险与未确认项</h2>
+<ul class="tight">
+  <li>20 集结果全部欠功效（CI 跨 0）；结论要等全量 oracle / foreign。</li>
+  <li>HarnessVLN 数字来自二手摘要；AwareVLN 仅摘要；C2Nav 的 31→21 来自早期笔记，本轮 PDF 不可读；Wijmans ICLR 2023、TVBench 等 venue 未经会议页确认；Nav-R1 数字未确认。</li>
+  <li>StreamVLN GitHub issues 本轮无法读取（代理限制），README 的 num_history 修复对应提交 8661872（两行改动），修复前的"显著影响"不是干净的记忆消融。</li>
+  <li>训练句有冒号、评测句无冒号：官方协议如此；可做一个 100 集开发子集的廉价检查（M5），未实现。</li>
+  <li><code>oracle_distinct</code>（强制与 uniform 不相交）已列计划、未实现；STOP-logit 探针（M10）需要额外前向，未实现（不能改 generate 调用）。</li>
+  <li>只有 11 个场景，场景聚类 CI 很宽；val_unseen 已被详细查看，任何方法开发（G2/B1）必须用 train split 或独立开发数据。</li>
+</ul>
+
+<h2>9 · 仓库里对应的文件</h2>
+<ul class="tight">
+  <li>实验记录（含修订）：<a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/experiments/2026-10-10_g1_memory_probe.zh-CN.md">doc/experiments/2026-10-10_g1_memory_probe.zh-CN.md</a></li>
+  <li>复盘报告与 RSI 分支：<a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/papers/memory_retrieval/2026-10-12_g1_review_and_rsi.zh-CN.md">doc/papers/memory_retrieval/2026-10-12_g1_review_and_rsi.zh-CN.md</a>（原始笔记在 <code>notes/</code>）</li>
+  <li>已发布结果：<a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/analysis/g1_memory_probe_full_none.md">全量 none</a> · <a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/analysis/g1_memory_probe_20.md">20 集三模式</a> · <a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/demos/2026-10-11_g1_memory_probe_20/README.zh-CN.md">并排视频</a></li>
+  <li>代码：<code>integrations/streamvln/scripts/memory_probe.py</code>、<code>patches/streamvln.patch</code>（v2）、<code>scripts/analyze_memory_probe.py</code>、<code>scripts/render_memory_probe_html.py</code>、<code>integrations/streamvln/tests/memory_probe_harness.py</code></li>
+</ul>
+</section>
+
+<!-- ======================================================= English ======================================================= -->
+<section lang="en" id="en">
+<p class="eyebrow">Course project → CVPR extension · frozen StreamVLN · R2R-CE val_unseen · 2 × RTX 4090</p>
+<h1>G1 memory diagnostic: the memory block gates STOP; whether its content is used awaits the full foreign/oracle runs</h1>
+<p class="meta">Only code that is in the repository and experiments that have finished appear here; literature figures carry arXiv IDs. Generated 2026-10-12 (Asia/Dubai).</p>
+<div class="chips">
+  <span class="chip ok">Baseline, 1,839 episodes: SR 56.28 / SPL 50.05</span>
+  <span class="chip ok">Full none complete</span>
+  <span class="chip run">Full oracle / foreign queued</span>
+  <span class="chip plan">New current / black / shuffle / reverse to run</span>
+  <span class="chip">main not merged</span>
+</div>
+
+<div class="bluf">
+  <p><strong>In one sentence.</strong> Removing memory drops SR from 56.28% to 12.56%, but 74.8% of episodes hit the 500-action limit without ever emitting STOP; among the 464 episodes that did stop, 49.8% succeeded, close to the baseline's 58.9% among stoppers. <code>none</code> mostly measures "the memory block is gone, so the model does not know it should stop", not "the memory information is gone".</p>
+  <p><strong>Why.</strong> In the pinned training code (commit e48f6ff), "window does not start at step 0" and "8 memory frames + the memory sentence" are perfectly bound, with no memory dropout, and STOP is appended to every trajectory. A memory-less non-initial session never occurs in training; <code>none</code> is out of distribution.</p>
+  <p><strong>What changes.</strong> Four format-preserving null controls (<code>current</code>, <code>black</code>, <code>shuffle</code>, <code>reverse</code>); limit-hit rate, SR among stoppers and forced-stop scoring become co-primary endpoints; the decision rules now read the content effect from <code>foreign</code> (wrong content, right format) and <code>oracle</code> (content upper bound). Code, tests and records are on <code>online-debug</code> (ad61851).</p>
+</div>
+
+<h2>1 · Progress</h2>
+<ul class="timeline">
+  <li><span class="d">09-16</span><span>Formal baseline: StreamVLN v1-3 on all 1,839 val_unseen episodes, SR 56.28%, SPL 0.5005, 6.54 h on two GPUs, independent CPU re-scoring with zero error.</span></li>
+  <li><span class="d">09-17</span><span>Exhaustive partition of the 804 failures: 136 stop-after-entering, 4 limit-after-entering, 48 near stop, 538 far stop, 78 limit-never-entered; hindsight stopping ceiling +7.61 pp.</span></li>
+  <li><span class="d">10-10</span><span>Literature survey with five candidate gaps; G1 code (<code>--memory-mode</code>, paired analysis, CPU replay harness) pushed.</span></li>
+  <li><span class="d">10-11</span><span>Server: single-episode smoke tests; all four 20-episode runs; six side-by-side videos and a bilingual HTML report published.</span></li>
+  <li><span class="d">10-12</span><span>Full <code>none</code> complete (0 technical errors, 0 determinism mismatches before action 32); this amendment: new controls, endpoints, rules R1–R6, literature and code review, RSI branch proposal.</span></li>
+</ul>
+
+<h2>2 · G1 measured results</h2>
+<h3>Full 1,839 episodes: <code>none</code> vs baseline (paired)</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Metric</th><th class="num">Baseline uniform</th><th class="num">none</th><th>Δ (episode bootstrap 95% CI)</th><th>Δ (11-scene cluster CI)</th></tr></thead>
+<tbody>
+<tr><td>SR (pp)</td><td class="num">56.28</td><td class="num">12.56</td><td>−43.72 [−46.22, −41.11]</td><td>−43.72 [−48.48, −39.57]</td></tr>
+<tr><td>SPL (×100)</td><td class="num">50.05</td><td class="num">6.93</td><td>−43.12 [−45.35, −41.09]</td><td>−43.12 [−48.73, −37.81]</td></tr>
+<tr><td>Oracle SR (pp)</td><td class="num">63.89</td><td class="num">76.73</td><td>+12.83 [+10.49, +15.23]</td><td>+12.83 [+9.80, +15.88]</td></tr>
+<tr><td>Final distance (m)</td><td class="num">4.86</td><td class="num">7.09</td><td>+2.23 [+1.92, +2.55]</td><td>+2.23 [+1.55, +3.19]</td></tr>
+<tr><td>Hit the 500-action limit (never STOP)</td><td class="num">82 (4.5%)</td><td class="num">1,375 (74.8%)</td><td colspan="2">counted from the public per-episode JSON; the updated analysis script reports it as a co-primary endpoint</td></tr>
+<tr><td>SR among episodes that stopped</td><td class="num">58.9% (1,035/1,757)</td><td class="num">49.8% (231/464)</td><td colspan="2">similar success when the agent stops; the loss is in whether it stops</td></tr>
+<tr><td>Steps, median / mean</td><td class="num">60 / 86.0</td><td class="num">500 / 423.5</td><td colspan="2">wall 24.9 → 119.8 s per episode; model calls 21.8 → 106</td></tr>
+<tr><td>Success flips</td><td class="num" colspan="2">+66 / −870</td><td colspan="2">exact McNemar p ≈ 8e−180; median first divergence 0 actions after memory entered; 1,200 of 1,795 diverge at exactly action 32 (1,795 = 1,804 exposed − 9 identical sequences)</td></tr>
+</tbody></table></div>
+
+<div class="chart" id="chart-en"></div>
+<p class="small">Outcome categories for the baseline and <code>none</code> (1,839 episodes, drawn to scale from the real counts). The 1,019 limit_after_entering episodes under <code>none</code> came within 3 m of the goal and never stopped.</p>
+
+<h3>20-episode engineering subset (fixed subset; all SR intervals include zero)</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Mode</th><th class="num">SR</th><th class="num">SPL</th><th class="num">Flips +/−</th><th class="num">Limit hits</th><th>Observation</th></tr></thead>
+<tbody>
+<tr><td>uniform (baseline)</td><td class="num">35%</td><td class="num">28.06</td><td class="num">—</td><td class="num">1</td><td>—</td></tr>
+<tr><td>none</td><td class="num">15%</td><td class="num">7.93</td><td class="num">+3 / −7</td><td class="num">14</td><td>same as the full set: it does not stop</td></tr>
+<tr><td>oracle</td><td class="num">50%</td><td class="num">40.44</td><td class="num">+4 / −1</td><td class="num">1</td><td>only ≈1.8 of 8 slots changed on average (6.22 overlap with uniform); 6/20 action sequences unchanged</td></tr>
+<tr><td>foreign</td><td class="num">35%</td><td class="num">31.25</td><td class="num">+3 / −3</td><td class="num">1</td><td>format kept, content wrong: normal stopping, 17/20 diverge within the first chunk yet SR unchanged; pose restore error 0.0</td></tr>
+</tbody></table></div>
+
+<h2>3 · Mechanism and literature</h2>
+<div class="grid2">
+  <div class="card"><h3>The binding in the training data (code audit)</h3><p><code>vln_action_dataset.py</code> (commit e48f6ff): one window per 32 actions; when <code>time_ids[0] != 0</code> it samples 8 frames at stride <code>start//8</code> and appends "These are your historical observations: &lt;memory&gt;."; STOP is appended to every trajectory; no dropout, shuffling or masking. Position ids restart at 0 each session, so the model cannot read absolute time. The evaluation sentence has no colon while the training sentence does (the official protocol; the baseline was measured this way).</p></div>
+  <div class="card"><h3>Placeholders can matter more than content</h3><p>StreamingLLM (ICLR 2024, arXiv 2309.17453): four "\n" tokens in place of the four real initial tokens bring PPL from 5158 to 5.60 (real tokens: 5.40). JanusVLN (ICLR 2026, arXiv 2509.22548): dropping the KV of its 8 "attention sink" initial frames costs 1.8 SR, against −43.72 pp for <code>none</code>. The Power of Noise (SIGIR 2024, arXiv 2401.14887): random documents are harmless while semantically close distractors hurt, so <code>foreign</code> (same scene, other route) ≈ baseline is strong evidence.</p></div>
+  <div class="card"><h3>Deletion counterfactuals are out of distribution</h3><p>Hase et al. (NeurIPS 2021, arXiv 2106.00786): deleting an input yields an OOD counterfactual whose explanation reflects the model prior; prefer in-distribution replacements. Wijmans et al. (arXiv 2301.13261) blind-agent triple (all-zero memory / untrained-agent memory / trained memory) is the closest template: none / foreign / uniform.</p></div>
+  <div class="card"><h3>STOP and the "step clock"</h3><p>VLN-CE training averages 55.88 actions with STOP at 2% (arXiv 2004.02857); Thomason et al. (NAACL 2019) show an action-only agent scoring by "moving forward a typical number of steps"; L2Stop (Findings of EMNLP 2020, arXiv 2009.13112) feeds a learned time embedding to its stop indicator. Copycat / causal confusion (NeurIPS 2020; arXiv 1905.11979) explain how history becomes a nuisance cue.</p></div>
+</div>
+<div class="callout"><strong>The +12.83 pp oracle-success rise is mechanical.</strong> An agent that wanders for 500 steps has more chances to pass within 3 m than one that stops at step 60. Anderson et al. (arXiv 1807.06757) explicitly reject crediting an agent that stumbles upon the goal. The updated script reports forced-stop scoring (limit episodes scored at their final position, as the JanusVLN evaluation protocol does) alongside Habitat scoring; the difference is the share that walks but does not stop.</div>
+
+<h2>4 · Plan revision (in code and in the experiment record)</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Mode</th><th>Memory slots</th><th>Isolates</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><code>uniform</code></td><td>upstream rule, reproduced exactly</td><td>baseline</td><td>full set done (baseline)</td></tr>
+<tr><td><code>none</code></td><td>no frames, no sentence</td><td>upper bound of the total effect (format + content + phase)</td><td>full set done</td></tr>
+<tr><td><code>foreign</code></td><td>8 rendered views along another route in the same scene</td><td>content effect (wrong content, right format)</td><td>20 done, full queued</td></tr>
+<tr><td><code>oracle</code></td><td>own frames chosen with the reference path</td><td>content upper bound (diagnostic only)</td><td>20 done, full queued</td></tr>
+<tr><td><code>current</code> <span class="chip plan">new</span></td><td>8 copies of the session-start frame, sentence kept</td><td>format with zero history (in-distribution image)</td><td>code + tests done, to run</td></tr>
+<tr><td><code>black</code> <span class="chip plan">new</span></td><td>8 black frames, sentence kept (NaVILA pads history with black frames)</td><td>format with OOD pixels</td><td>to run</td></tr>
+<tr><td><code>shuffle</code> <span class="chip plan">new</span></td><td>uniform frames in a seeded order (<code>--memory-seed</code>, two seeds)</td><td>temporal order</td><td>to run</td></tr>
+<tr><td><code>reverse</code> <span class="chip plan">new</span></td><td>uniform frames reversed</td><td>temporal order (direction)</td><td>to run</td></tr>
+</tbody></table></div>
+<h3>Added endpoints (<code>scripts/analyze_memory_probe.py</code>)</h3>
+<ul class="tight">
+  <li>STOP endpoints next to SR: limit-hit rate, SR among stoppers, median stop step, median final distance among stoppers, episodes that reached the goal and never stopped.</li>
+  <li>Forced-stop scoring (JanusVLN protocol) reported alongside Habitat scoring.</li>
+  <li>Pre-registered subset <code>memory_critical_failures</code>: 09-17 failures flagged revisit / goal-entered-then-left / late-regression; a content-insensitivity claim must replicate there (<code>--memory-critical-subset</code>).</li>
+</ul>
+<h3>Decision rules R1–R6 (written before the full oracle/foreign results)</h3>
+<ul class="tight">
+  <li><strong>R1 Format effect</strong>: if <code>current</code>/<code>black</code> bring the limit-hit rate back near the baseline's ≈4.5%, the <code>none</code> loss is attributed to the missing format and reported only as an upper bound.</li>
+  <li><strong>R2 Content effect</strong>: SR(uniform) − SR(foreign) and SR(oracle) − SR(uniform), two CIs + McNemar; equivalence needs the 95% CI inside ±2 pp, and "not significant" is not "equivalent".</li>
+  <li><strong>R3</strong> Every SR change comes with the STOP endpoints; an effect that changes when the agent stops but not where it goes is a stopping effect.</li>
+  <li><strong>R4</strong> The content claim must replicate on the memory-critical subset.</li>
+  <li><strong>R5 G2 go/no-go</strong>: oracle − uniform below the margin means training-free re-selection has too little headroom; G3/G4 proceed as an external-verifier story.</li>
+  <li><strong>R6</strong> Both scorings for every mode.</li>
+</ul>
+<div class="callout crit"><strong>Operational warning.</strong> Every code change alters the run fingerprint (<code>eval_support_sha256</code>, <code>memory_probe_sha256</code>, patched source hashes); after pulling ad61851 an in-flight run cannot be resumed. Pull and run <code>bootstrap_legacy.py --upgrade-patch</code> only between runs.</div>
+<p class="small">Order and cost: finish the queued oracle and foreign first; then current → shuffle(s0) → black → shuffle(s1) → reverse. A mode that stops normally costs about 6.5 h on two GPUs; a mode with mass timeouts like none costs about 30 h (119.8 s per episode). Check current first.</p>
+
+<h2>5 · Gap reassessment: real, CVPR-level, 4090 vs HPC</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Gap</th><th>After G1</th><th>Novelty</th><th>Two 4090s</th><th>HPC version (reported costs)</th><th>Submission risk</th></tr></thead>
+<tbody>
+<tr><td><strong>G1</strong> memory counterfactual diagnostic</td><td>Holds and is stronger: no prior inference-time memory counterfactual on a frozen video-LLM navigator with timeout rate and format/content decomposition</td><td>High (as analysis)</td><td>Verified; four more controls ≈26–52 h</td><td>Retrain stage-1 StreamVLN with memory dropout and rerun G1 (causal closure; no precedent). Anchors: StreamVLN ≈1,500 A100 GPU-h (arXiv 2507.05240); DecoVLN ≈600 GPU-h on 8×A800 (arXiv 2603.13133)</td><td>Medium: needs a fix or a second checkpoint</td></tr>
+<tr><td><strong>G2</strong> training-free memory re-selection</td><td>Weaker: if foreign replicates a null effect, the frozen policy barely reads slot content; headroom bounded by oracle − uniform (+15 pp on 20 episodes, n=20)</td><td>Medium; DecoVLN holds "instruction-aware 8-frame selection" at CVPR 2026 (+3.6 SR, retrained)</td><td>Feasible, ≈6.5 h per config; Efficient-VLN warns a swapped sampler costs 1.0–2.8 SR</td><td>Content-aware memory supervision; or Dual-Anchoring-style progress tokens (IPA alone +3.9 SR, 32×H200; arXiv 2604.17473)</td><td>High alone; acceptable as a G4 component</td></tr>
+<tr><td><strong>G3</strong> STOP verification on the frozen policy</td><td>Stronger: G1 shows STOP is the most fragile step and is driven by format/phase cues; ceiling still 140 episodes / +7.61 pp</td><td>Medium-high: no full-set false-STOP / false-reject accounting on a frozen trained VLN-CE policy exists</td><td>Feasible: judge called sparsely at STOP, Qwen2.5-VL-7B on GPU1, ≈7–8 h per config</td><td>BudVLN-style LoRA+GRPO stop post-training: 27 H800 GPU-h, +0.6 SR (arXiv 2602.06356)</td><td>Medium: bounded gain, but a complete story with the G1 mechanism</td></tr>
+<tr><td><strong>G4</strong> retrieval keyed to unresolved conditions + verification</td><td>Holds but must be reframed: if the policy ignores content, retrieved frames serve the judge; the story becomes "external evidence verifier"</td><td>High (unoccupied)</td><td>Feasible, ≈8–10 h per config</td><td>Distil retrieval/verification signals into the policy (Dual-Anchoring MLA head +5.6 SR)</td><td>Medium: must beat both recent and uniform</td></tr>
+<tr><td><strong>G5</strong> view re-identification encoder benchmark</td><td>Unchanged</td><td>Medium (no VPR/MP3D test of V-JEPA 2/2.1)</td><td>Fully offline, hours</td><td>Not needed</td><td>Low (workshop)</td></tr>
+</tbody></table></div>
+<div class="grid2">
+  <div class="card"><h3>The CVPR bar (confirmed accepted papers)</h3><p>CVPR 2026: NavForesee (66.2/59.7, 64×H20), DecoVLN, AwareVLN; ICLR 2026: JanusVLN, NavFoM; RSS 2025: NaVILA; ICCV 2025: NavMorph. Shared structure: R2R-CE + RxR-CE val_unseen, 15–22 baselines, 3–5 ablation tables, almost never seeds or variance, never STOP or episode-length metrics. SOTA is at 65–66 SR (Dual-Anchoring 65.6, 32×H200). A paper built on StreamVLN's 56.9 can only be "mechanism + transferable training-free fix + replication on a second checkpoint", not a leaderboard entry; our limit-hit rate, SR among stoppers and bootstrap/McNemar reporting appear in none of the retrieved 2026 memory papers.</p></div>
+  <div class="card"><h3>What HPC enables / where two 4090s stop</h3><p><strong>HPC (e.g. 8×A100 for one to two weeks ≈1,300–2,700 GPU-h, estimate)</strong>: the interesting experiment is causal closure, not bigger memory: give the model an explicit progress channel (Dual-Anchoring IPA +3.9 SR; AwareVLN "progress division", abstract only; NavFoM temporal-horizon tokens) or retrain with memory dropout, then rerun none; if STOP no longer collapses, G1's mechanism becomes causal. One StreamVLN-class recipe ≈1,500 A100 GPU-h; Efficient-VLN v1 282 H800 GPU-h (3B); Goal2Pixel-2B 80 GPU-h on 2×H100. <strong>Two 4090s</strong>: no published LoRA/QLoRA fine-tune of a VLN-CE video-LLM on a 24 GB card; what fits is frozen-policy diagnostics, NavMorph-style side modules (single 3090, +4.1 SR), G3/G4 sidecar judges and the offline G5 benchmark.</p></div>
+</div>
+
+<h2>6 · RSI branch: one small additive branch without touching the original scheme</h2>
+<p>Of the five RSI families, only "change the external memory content" and "small side modules" keep the 7B frozen and the prompt unchanged (<code>none</code> showed that one sentence costs 43.72 pp). Methods that accumulate experience across episodes on val_unseen (EvoMemNav, VTM-Nav, CMMR-VLN) are reported as separate protocols in the literature: 11 scenes average ≈167 episodes each, so "unseen" stops being unseen after a few episodes (IVLN, arXiv 2210.03087; GSA-VLN, ICLR 2025).</p>
+<div class="grid2">
+  <div class="card"><h3>Preferred B1 · policy-scored memory-slot selector (protocol P1)</h3><p>Based on Frame-Voyager (ICLR 2025, arXiv 2410.03226): score candidate frame sets with the frozen video-LLM's own loss on the true answer, train a small selector, update nothing at inference; VILA-8B gains +3–5 points over uniform sampling. Port: on the R2R-CE <strong>train</strong> split (the repository's <code>streamvln_dagger.py</code> already runs there with a ShortestPathFollower expert that takes over on STOP ≥3 m), enumerate K candidate 8-frame sets at each session boundary (uniform / recent / oracle-like / random / shuffled), record the frozen policy's NLL of the next 4 actions in one forward pass, train a pairwise ranking selector on frozen embeddings (encoder chosen by G5), freeze it, run <code>--memory-mode selector</code> once on val_unseen with the existing paired pipeline. All forward passes.</p><p><strong>Go/no-go first:</strong> if full-set oracle − uniform is below the equivalence margin there is nothing to learn; record "expected null". <strong>Risks:</strong> sampler mismatch (Efficient-VLN −1.0 to −2.8 SR); a null foreign effect predicts a null here; ReAP-style negative transfer (arXiv 2506.02158), so report the damage on the 1,035 baseline successes separately.</p></div>
+  <div class="card"><h3>Backup B2 · comparative STOP gate self-labelled on the train split (merges with G3)</h3><p>Use the DAgger script's ≥3.0 m privileged rule for STOP labels on the train split; a frozen Qwen2.5-VL-7B judge on GPU1, triggered only when the policy emits STOP, using comparative judgements (current vs memory frame, swapped order, abstain on disagreement) rather than absolute ones (C2Nav absolute judgement 31→21, earlier notes; PDF not re-verified this round). Report SR/SPL, STOPs beyond 3 m (false-STOP) and the false-reject rate on the 1,035 baseline successes (GPT-6-Astra-style accepted/budget tables, arXiv 2609.20116).</p><p><strong>Not recommended:</strong> accumulating memory/rules on val_unseen scenes (P3); test-time LoRA (Reflective TTP collapses from 53.0% to 34.8% at higher ranks, arXiv 2602.21198); self-judged outcome signals driving updates (Huang et al., arXiv 2310.01798: intrinsic self-correction without an oracle takes GPT-4 GSM8K from 95.5 to 89.0).</p></div>
+</div>
+<p class="small">Optional within-episode P2 variant (my suggestion, not from a paper): when the policy emits STOP at a session boundary, rerun that boundary once with another in-distribution memory (recent or shuffle) and accept STOP only if both agree. Triggered only at STOP, no oracle, no cross-episode state.</p>
+
+<h2>7 · Instructions for the server agent (copy as is)</h2>
+<div class="prompt"><button type="button" class="copy" data-copy="prompt-en">Copy</button>
+<pre id="prompt-en"><code>Role: you manage the G1 experiments of VLM-Navigation on a Linux server with 2×RTX 4090. Branch online-debug, runtime $VLN_RUNTIME_ROOT. Follow the "Amendment 2026-10-12" in doc/experiments/2026-10-10_g1_memory_probe.md.
+
+0. Check for running evaluations first (outputs/*/launcher.pid, exitcode, summary.json).
+   If g1_full_oracle / g1_full_foreign are not finished: do NOT git pull and do NOT upgrade the patch; wait.
+   Reason: the new commit changes the run fingerprint, so an older run cannot be resumed after pulling.
+1. When both full runs are complete:
+   git fetch origin &amp;&amp; git checkout online-debug &amp;&amp; git pull        # ad61851 or newer
+   source scripts/activate.sh
+   python scripts/bootstrap_legacy.py --upgrade-patch
+   python scripts/bootstrap_legacy.py --check-only
+   python integrations/streamvln/tests/memory_probe_harness.py --upstream "$VLN_STREAMVLN_ROOT"
+   PYTHONPATH=src python -m unittest discover -s tests
+2. Regenerate the three-mode full report with the updated script (STOP endpoints, forced-stop scoring, memory-critical subset):
+   O="$VLN_RUNTIME_ROOT/outputs"
+   python scripts/analyze_memory_probe.py \
+     --baseline-run "$O/r2r_baseline_20260916_full" \
+     --probe-run "$O/g1_full_none" --probe-run "$O/g1_full_oracle" --probe-run "$O/g1_full_foreign" \
+     --memory-critical-subset doc/analysis/failure_modes_2026-09-17.json \
+     --output-dir "$O/g1_analysis_full_v2" \
+     --public-output doc/analysis/g1_memory_probe_full_v2.json \
+     --public-markdown doc/analysis/g1_memory_probe_full_v2.md
+   python scripts/render_memory_probe_html.py --report doc/analysis/g1_memory_probe_full_v2.json \
+     --output doc/analysis/g1_memory_probe_full_v2.html
+   Fill the results table (SR/SPL/OSR, limit-hit rate, SR among stoppers, forced-stop SR, subset) into the experiment record and push.
+3. Single-episode smoke tests for the new modes (GPU 1, --foreground):
+   for m in current black shuffle reverse; do
+     bash scripts/run_legacy.sh --stage one --run-id g1_one_$m --gpus 1 --memory-mode $m --save-video --foreground
+   done
+   Check summary.json has no technical_error; in trace_rank_0.jsonl the memory_session rows must show: current → frame_steps all equal to the session start;
+   shuffle → a permutation of the uniform steps; reverse → reversed; black → frame_steps null and geometry_steps equal to uniform.
+4. Full runs, in this order, inside tmux, --gpus 0,1 --foreground:
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_current    --gpus 0,1 --memory-mode current --foreground
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_shuffle_s0 --gpus 0,1 --memory-mode shuffle --memory-seed 0 --foreground
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_black      --gpus 0,1 --memory-mode black   --foreground
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_shuffle_s1 --gpus 0,1 --memory-mode shuffle --memory-seed 1 --foreground
+   bash scripts/run_legacy.sh --stage full --run-id g1_full_reverse    --gpus 0,1 --memory-mode reverse --foreground
+   After each run, re-run step 2 with the additional --probe-run (new --output-dir and public file names) and push the public JSON/MD/HTML.
+   If current also times out massively (limit-hit rate &gt; 30%), stop and report before running black.
+5. Reporting: limit-hit rate, SR among stoppers and forced-stop SR next to SR; never describe the none ΔSR as "the value of memory information";
+   oracle / foreign are always labelled diagnostic interventions, not methods.
+6. Before pushing: python scripts/check_publication.py --staged; never push outputs/, videos/, weights or scenes; do not merge main.
+7. On errors, paste the relevant parts of outputs/&lt;run-id&gt;/launcher.log and rank_*_error.json.</code></pre></div>
+
+<h2>8 · Risks and unconfirmed items</h2>
+<ul class="tight">
+  <li>All 20-episode results are underpowered (CIs include zero); conclusions wait for the full oracle / foreign runs.</li>
+  <li>HarnessVLN numbers come from a secondary summary; AwareVLN abstract only; C2Nav's 31→21 is from earlier notes (PDF unreadable this round); venues for Wijmans (ICLR 2023), TVBench and others not confirmed from conference pages; Nav-R1 numbers unconfirmed.</li>
+  <li>StreamVLN GitHub issues could not be read this round (proxy); the README's num_history fix is commit 8661872 (two lines); the pre-fix "significant impact" was not a clean memory ablation.</li>
+  <li>Training sentence has a colon, evaluation sentence does not: official protocol; a cheap 100-episode dev-subset check (M5) is possible but not implemented.</li>
+  <li><code>oracle_distinct</code> (forced to differ from uniform) is planned, not implemented; a STOP-logit probe (M10) needs an extra forward pass and is not implemented (the generate call must stay unchanged).</li>
+  <li>Only 11 scenes, so scene-cluster CIs are wide; val_unseen has been inspected in detail, so any method development (G2/B1) must use the train split or separate development data.</li>
+</ul>
+
+<h2>9 · Files in the repository</h2>
+<ul class="tight">
+  <li>Experiment record with the amendment: <a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/experiments/2026-10-10_g1_memory_probe.md">doc/experiments/2026-10-10_g1_memory_probe.md</a></li>
+  <li>Review and RSI branch: <a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/papers/memory_retrieval/2026-10-12_g1_review_and_rsi.zh-CN.md">doc/papers/memory_retrieval/2026-10-12_g1_review_and_rsi.zh-CN.md</a> (raw notes in <code>notes/</code>, English)</li>
+  <li>Published results: <a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/analysis/g1_memory_probe_full_none.md">full none</a> · <a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/analysis/g1_memory_probe_20.md">20-episode modes</a> · <a href="https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/demos/2026-10-11_g1_memory_probe_20/README.md">side-by-side videos</a></li>
+  <li>Code: <code>integrations/streamvln/scripts/memory_probe.py</code>, <code>patches/streamvln.patch</code> (v2), <code>scripts/analyze_memory_probe.py</code>, <code>scripts/render_memory_probe_html.py</code>, <code>integrations/streamvln/tests/memory_probe_harness.py</code></li>
+</ul>
+</section>
+</div>
+
+<script>
+(function () {
+  var categories = [
+    { key: 'success', zh: '成功', en: 'success', color: '#2a6f3d', dark: '#86cf9c' },
+    { key: 'stop_after_entering', zh: '入圈后停错', en: 'stop after entering', color: '#c9a227', dark: '#e8c766' },
+    { key: 'limit_after_entering', zh: '入圈后跑满上限', en: 'limit after entering', color: '#a65b00', dark: '#f0b35c' },
+    { key: 'stop_never_entered_near', zh: '未入圈近停 [3,4) m', en: 'near stop [3,4) m', color: '#7b8794', dark: '#9fb0bc' },
+    { key: 'stop_never_entered_far', zh: '未入圈远停 ≥4 m', en: 'far stop ≥4 m', color: '#a1283b', dark: '#f08a9a' },
+    { key: 'limit_never_entered', zh: '未入圈跑满上限', en: 'limit never entered', color: '#4a2a5e', dark: '#c7a6dc' }
+  ];
+  var rows = [
+    { zh: '基线 uniform', en: 'baseline uniform', counts: [1035, 136, 4, 48, 538, 78] },
+    { zh: 'none', en: 'none', counts: [231, 161, 1019, 4, 68, 356] }
+  ];
+  function dark() {
+    var t = document.documentElement.getAttribute('data-theme');
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function draw(lang) {
+    var host = document.getElementById('chart-' + lang);
+    if (!host) return;
+    var isDark = dark();
+    var total = 1839, W = 1000, left = 150, barW = W - left - 20, barH = 34, gap = 18, top = 8;
+    var H = top + rows.length * (barH + gap) + 24;
+    var legend = '<div class="legend">' + categories.map(function (c) {
+      return '<span style="--sw:' + (isDark ? c.dark : c.color) + '">' + c[lang] + '</span>';
+    }).join('') + '</div>';
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="outcome categories">';
+    rows.forEach(function (r, i) {
+      var y = top + i * (barH + gap), x = left;
+      svg += '<text x="' + (left - 10) + '" y="' + (y + barH / 2 + 5) + '" text-anchor="end" font-size="15" fill="currentColor">' + r[lang] + '</text>';
+      r.counts.forEach(function (n, j) {
+        var w = barW * n / total;
+        svg += '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + Math.max(w, 0).toFixed(1) + '" height="' + barH + '" fill="' + (isDark ? categories[j].dark : categories[j].color) + '"><title>' + categories[j][lang] + ': ' + n + '</title></rect>';
+        if (w > 46) svg += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + barH / 2 + 5) + '" text-anchor="middle" font-size="13" fill="' + (isDark ? '#121a20' : '#ffffff') + '" font-family="IBM Plex Mono, monospace">' + n + '</text>';
+        x += w;
+      });
+    });
+    var axisY = top + rows.length * (barH + gap) + 2;
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+      var x = left + barW * f;
+      svg += '<line x1="' + x + '" y1="' + (axisY - 4) + '" x2="' + x + '" y2="' + axisY + '" stroke="currentColor"/>';
+      svg += '<text x="' + x + '" y="' + (axisY + 14) + '" text-anchor="middle" font-size="12" fill="currentColor" font-family="IBM Plex Mono, monospace">' + Math.round(total * f) + '</text>';
+    });
+    svg += '</svg>';
+    host.innerHTML = legend + svg;
+  }
+  function setLang(lang) {
+    document.querySelectorAll('section[lang]').forEach(function (s) {
+      s.classList.toggle('active', s.id === lang);
+    });
+    document.querySelectorAll('.lang button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false');
+    });
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    try { localStorage.setItem('overview-lang', lang); } catch (e) {}
+  }
+  var initial = 'zh';
+  try { initial = localStorage.getItem('overview-lang') || initial; } catch (e) {}
+  if (location.hash === '#en' || location.hash === '#zh') initial = location.hash.slice(1);
+  setLang(initial);
+  draw('zh'); draw('en');
+  document.querySelectorAll('.lang button').forEach(function (b) {
+    b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); });
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    (mq.addEventListener ? mq.addEventListener('change', function () { draw('zh'); draw('en'); }) : mq.addListener(function () { draw('zh'); draw('en'); }));
+  }
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = document.getElementById(b.getAttribute('data-copy'));
+      var text = pre ? pre.textContent : '';
+      var done = function () { var old = b.textContent; b.textContent = b.textContent === 'Copy' ? 'Copied' : '已复制'; setTimeout(function () { b.textContent = old; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { selectAll(pre); });
+      } else { selectAll(pre); }
+    });
+  });
+  function selectAll(el) {
+    if (!el) return;
+    var range = document.createRange(); range.selectNodeContents(el);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  }
+})();
+</script>
