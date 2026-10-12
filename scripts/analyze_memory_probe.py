@@ -36,6 +36,7 @@ CATEGORIES = ('success', 'stop_after_entering', 'limit_after_entering',
 NEAR_MISS_UPPER_M = 4.0
 GOAL_RADIUS_M = 3.0
 MEMORY_CRITICAL_FLAGS = ('spatial_revisit', 'goal_entered_then_left', 'late_distance_regression')
+PUBLIC_CASE_LIMIT = 48
 # Identity fields that must match for a paired comparison; source files differ by design.
 COMPARABLE_IDENTITY = ('annotation_sha256', 'config_sha256', 'model', 'model_integrity')
 COMPARABLE_PARAMETERS = ('num_frames', 'num_history', 'num_future_steps', 'model_max_length', 'seed')
@@ -402,11 +403,14 @@ def markdown(report):
 def public_view(report):
     view = json.loads(json.dumps(report))
     for probe in view['probes']:
-        probe['cases'] = [{k: pair[k] for k in ('scene', 'episode_id', 'exposed', 'category_baseline',
-                                                'category_probe', 'first_divergence_action', 'steps_baseline',
-                                                'steps_probe')} for pair in probe.pop('pairs')]
-    view['scope'] = ('Aggregates and compact case rows only; instructions, trajectories and runtime paths '
-                     'remain in private runtime storage.')
+        cases = [{k: pair[k] for k in ('scene', 'episode_id', 'exposed', 'category_baseline',
+                                       'category_probe', 'first_divergence_action', 'steps_baseline',
+                                       'steps_probe')} for pair in probe.pop('pairs')]
+        probe['cases'] = cases[:PUBLIC_CASE_LIMIT]
+        probe['case_sample'] = {'published': len(probe['cases']), 'available': len(cases),
+                                'selection': 'deterministic manifest order; aggregates cover every paired episode'}
+    view['scope'] = ('Complete aggregates plus a bounded compact case sample; instructions, trajectories '
+                     'and runtime paths remain in private runtime storage.')
     return view
 
 
