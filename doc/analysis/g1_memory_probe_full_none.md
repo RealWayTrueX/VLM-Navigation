@@ -36,4 +36,3 @@ Identical full action sequences despite the intervention: 9 (0.0050). First dive
 
 Mean wall seconds per episode 24.9 → 119.8; model calls 21.8 → 106.0.
 Memory record: {"episodes_with_record": 1839, "sessions": 23063, "sessions_per_episode_mean": 12.541054921152801}
-

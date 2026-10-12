@@ -294,7 +294,7 @@ def render_language(report, lang, decision):
 
 def render(report):
     decision = classify(report['probes'])
-    return f"""<!doctype html>
+    rendered = f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -341,6 +341,7 @@ def render(report):
 </body>
 </html>
 """
+    return '\n'.join(line.rstrip() for line in rendered.splitlines()) + '\n'
 
 
 def main(argv=None):
