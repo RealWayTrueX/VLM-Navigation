@@ -7,7 +7,7 @@ English | [简体中文](2026-10-10_g1_memory_probe.zh-CN.md)
 - Date: 2026-10-10 (Asia/Dubai)
 - Experiment ID: G1 / `memory-probe-v1` (`streamvln-memory-probe-v1`)
 - Category: `diagnostic` (`modified_config` relative to the formal protocol: memory-slot content only)
-- Status: **partially complete, protocol amended 2026-10-12**. Code, offline validation, single-episode smoke tests, all three 20-episode interventions, and full `none` / `oracle` / `foreign` are complete; the four added format-preserving controls (`current`, `black`, `shuffle`, `reverse`) remain pending. G1 is not complete, so do not merge `main`.
+- Status: **partially complete, protocol amended 2026-10-12**. Code, offline validation, single-episode smoke tests, all three 20-episode interventions, and full `none` / `oracle` / `foreign` / `current` are complete; `black`, both `shuffle` seeds, and `reverse` remain pending. G1 is not complete, so do not merge `main`.
 - Background: Gap 1 in the [memory-retrieval survey](../papers/memory_retrieval/2026-10-10_survey_and_gaps.zh-CN.md).
 - Review status: draft
 
@@ -121,7 +121,7 @@ All three interventions have complete 20-episode results. See the [bilingual HTM
 | `g1_full_none` | 1,839 | 0 | 12.56% | 6.93% | 76.73% | 74.77% | 49.78% | 26.10% | 8.81% | complete |
 | `g1_full_oracle` | 1,839 | 0 | 55.36% | 49.15% | 64.38% | 5.22% | 58.41% | 55.57% | 16.32% | complete; diagnostic intervention |
 | `g1_full_foreign` | 1,839 | 0 | 44.43% | 40.01% | 52.53% | 3.70% | 46.13% | 44.48% | 16.84% | complete; diagnostic intervention |
-| `g1_full_current` | 0 | 0 | — | — | — | — | — | — | — | pending (amendment) |
+| `g1_full_current` | 1,839 | 0 | 39.53% | 30.19% | 72.16% | 18.60% | 48.56% | 41.38% | 17.36% | complete (amendment) |
 | `g1_full_black` | 0 | 0 | — | — | — | — | — | — | — | pending (amendment) |
 | `g1_full_shuffle_s0` / `_s1` | 0 | 0 | — | — | — | — | — | — | — | pending (amendment) |
 | `g1_full_reverse` | 0 | 0 | — | — | — | — | — | — | — | pending (amendment) |
@@ -129,6 +129,8 @@ All three interventions have complete 20-episode results. See the [bilingual HTM
 The deletion intervention `none` reduced SR from 56.28% to 12.56%, paired ΔSR = −43.72 percentage points, episode-bootstrap 95% CI [−46.22, −41.11]. This is not “the value of memory information”: the intervention also removes the in-distribution memory format and causes 74.77% of episodes to hit the 500-step limit. Forced-stop SR also fell from 56.39% to 26.10%, so the loss is not only a stopping-time effect. See the complete STOP endpoints and paired analysis in the [bilingual HTML report](../analysis/g1_memory_probe_full_v2.html).
 
 `oracle` has ΔSR = −0.92 points versus baseline, 95% CI [−2.39, +0.65], showing no headroom from training-free frame re-selection. The format-preserving content replacement `foreign` has ΔSR = −11.85 points, 95% CI [−13.92, −9.84], while its limit-hit rate stays near baseline, so content replacement does not reproduce the `none` STOP collapse. `oracle` and `foreign` use reference-path information and are diagnostic interventions, never navigation methods. Effects on the memory-critical subset do not align with the full set, so the content claim still requires the added format-preserving controls.
+
+`current` preserves the memory-format but fills all eight slots with the session-start view. Its SR delta is −16.75 points versus baseline, 95% CI [−19.20, −14.30], with an 18.60% limit-hit rate and 41.38% forced-stop SR. It substantially mitigates the `none` STOP collapse but remains below the 30% continuation threshold, so the protocol proceeds with `black` / `shuffle` / `reverse`. See the [bilingual HTML report](../analysis/g1_memory_probe_full_v2_current.html) for the current four-mode results.
 
 ## Amendment 2026-10-12: STOP collapse, format-preserving null controls, revised decision rules
 
