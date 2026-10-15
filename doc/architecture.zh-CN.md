@@ -23,7 +23,7 @@ python -m vln_robot run --config configs/examples/grid_routes.json --output-dir 
 ```mermaid
 flowchart TD
     A[CLI 与 JSON 配置] --> B[运行协调器]
-    C[dataset: json / r2r] -->|任务、起点、指令| B
+    C[dataset: json / r2r / langmap] -->|任务、起点、指令| B
     B -->|初始化回合| D[backend: grid / habitat]
     D -->|新观测| B
     B -->|指令与允许的观测| E[policy: scripted / streamvln]
@@ -43,6 +43,7 @@ flowchart TD
 | --- | --- | --- |
 | `dataset=json` | 读取项目定义的 JSON 任务 | 必需字段、ID 唯一性、任务坐标与 backend 是否匹配 |
 | `dataset=r2r` | 读取 R2R-CE 任务 | 数据版本、split、清单、起点朝向与场景文件 |
+| `dataset=langmap` | 离线读取 HM3D LangMap 单目标标注 | 显式描述长度、viewpoint 目标、官方排除项；运行与计分待验收 |
 | `backend=grid` | 纯 Python 的二维网格动作与状态变化 | 移动、转向、障碍、终止是否符合配置 |
 | `backend=habitat` | 三维场景、传感器和仿真动作 | 场景加载、实际渲染、动作后的观测变化 |
 | `policy=scripted` | 按明确规则或动作序列执行 | 行为可解释，适合排查接口和环境问题 |
@@ -63,6 +64,10 @@ flowchart TD
 组件 `options` 下的 `path`、`paths`、`*_path`、`*_paths`、`*_dir`、`*_root` 相对路径以配置文件目录为基准，URI 保持原样。
 JSON 任务中的逻辑场景 ID 可以由后端解析；带路径分隔符或场景文件扩展名的相对 `scene_id` 以任务 JSON 所在目录为基准。
 R2R 任务含相对 `scene_id` 时必须显式提供 `scenes_root`；相对场景路径不得越出该目录。
+
+LangMap 同样要求显式指定 HM3D validation 场景根目录。离线读取器不代表通用 Habitat
+backend 已能对 LangMap 计分：固定版本的官方 evaluator 会重建 Stretch navmesh，
+而此 backend 保留原始网格。见[独立接入说明](../integrations/langmap/README.zh-CN.md)。
 绝对场景路径可以不提供根目录。读取成功不表示场景存在或正式计分协议已验证。
 
 ### 观测和动作约定

@@ -11,5 +11,6 @@ Each workstream should include at least its goal, non-goals, owner's display nam
 ## Current workstreams
 
 - [Navigation baseline](navigation_baseline/README.md): connects the diagnostic workflow with preparation for the formal R2R baseline.
+- [LangMap integration](langmap_integration/README.md): offline single-goal annotations and preparation for fine-grained benchmark runtime acceptance.
 
 Keep short-term execution details in [team worklogs](../worklogs/README.md), measured results in [experiment records](../experiments/README.md), and important tradeoffs in [design decisions](../decisions/README.md). The workstream page links them together.

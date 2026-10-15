@@ -8,7 +8,8 @@ COMPONENTS = {
     'policy': {'scripted': 'vln_robot.policies.scripted:ScriptedPolicy',
                'streamvln': 'vln_robot.policies.streamvln:StreamVLNPolicy'},
     'dataset': {'json': 'vln_robot.datasets.json_dataset:JsonDataset',
-                'r2r': 'vln_robot.datasets.r2r:R2RDataset'},
+                'r2r': 'vln_robot.datasets.r2r:R2RDataset',
+                'langmap': 'vln_robot.datasets.langmap:LangMapDataset'},
 }
 
 

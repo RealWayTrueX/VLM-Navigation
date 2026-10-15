@@ -23,6 +23,10 @@ with the same seed. See the [modular migration report](doc/experiments/modular_m
 for the scope of that evidence. Team documents and reports provide separate
 English and Chinese versions with language links at the top of each page.
 
+[LangMap integration](integrations/langmap/README.md) provides a pinned,
+dependency-free single-goal annotation reader and local preflight. Scene
+execution and formal LangMap scoring are pending runtime validation.
+
 ## Repository layout
 
 | Location | Purpose | Tracked in Git? |

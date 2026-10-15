@@ -23,7 +23,7 @@ This is a configuration and command example, not a record of a passed test. See 
 ```mermaid
 flowchart TD
     A[CLI and JSON configuration] --> B[Run coordinator]
-    C[dataset: json / r2r] -->|Tasks, starts, instructions| B
+    C[dataset: json / r2r / langmap] -->|Tasks, starts, instructions| B
     B -->|Initialize episode| D[backend: grid / habitat]
     D -->|New observation| B
     B -->|Instructions and permitted observations| E[policy: scripted / streamvln]
@@ -43,6 +43,7 @@ The loop in this diagram requires actual action execution followed by a new obse
 | --- | --- | --- |
 | `dataset=json` | Load tasks in the project's JSON format | Required fields, unique IDs, and task coordinates compatible with the backend |
 | `dataset=r2r` | Load R2R-CE tasks | Data version, split, manifest, starting orientation, and scene files |
+| `dataset=langmap` | Read single-goal HM3D LangMap annotations offline | Explicit description length, viewpoint goals, official exclusions; runtime and scoring pending |
 | `backend=grid` | Execute two-dimensional grid actions and state changes in pure Python | Movement, turns, obstacles, and termination follow the configuration |
 | `backend=habitat` | Provide three-dimensional scenes, sensors, and simulated actions | Scene loading, actual rendering, and observation changes after actions |
 | `policy=scripted` | Follow explicit rules or action sequences | Interpretable behavior suitable for diagnosing interface and environment issues |
@@ -63,6 +64,11 @@ An `Episode` may contain the starting state and evaluation references. The `Task
 Relative paths in `path`, `paths`, `*_path`, `*_paths`, `*_dir`, and `*_root` under component `options` are resolved against the configuration file's directory. URIs are unchanged.
 Logical scene IDs in JSON tasks may be resolved by the backend; a relative `scene_id` containing a path separator or scene file extension is resolved against the task JSON file's directory.
 R2R tasks with relative `scene_id` values require an explicit `scenes_root`; relative scene paths must stay within that directory.
+
+LangMap also requires an explicit HM3D validation scene root. Its offline reader
+does not make the generic Habitat backend a scored LangMap environment: the
+pinned official evaluator rebuilds a Stretch navmesh, whereas this backend
+preserves the distributed mesh. See the [separate integration](../integrations/langmap/README.md).
 Absolute scene paths do not require a root directory. Successful loading does not mean the scene exists or that the formal scoring protocol has been verified.
 
 ### Observation and Action Conventions

@@ -11,5 +11,6 @@
 ## 当前主题
 
 - [导航基线](navigation_baseline/README.zh-CN.md)：连接诊断流程与正式 R2R 基线准备。
+- [LangMap 接入](langmap_integration/README.zh-CN.md)：单目标标注离线接入与细粒度评估运行验收准备。
 
 短期执行细节放在[成员日志](../worklogs/README.zh-CN.md)，实测结果放在[实验记录](../experiments/README.zh-CN.md)，重要取舍放在[设计决策](../decisions/README.zh-CN.md)。主题页负责把它们连起来。
