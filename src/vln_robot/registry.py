@@ -4,7 +4,8 @@ from typing import Any, Dict, Mapping
 
 COMPONENTS = {
     'backend': {'grid': 'vln_robot.backends.grid:GridBackend',
-                'habitat': 'vln_robot.backends.habitat:HabitatBackend'},
+                'habitat': 'vln_robot.backends.habitat:HabitatBackend',
+                'langmap_habitat': 'vln_robot.backends.langmap_habitat:LangMapHabitatBackend'},
     'policy': {'scripted': 'vln_robot.policies.scripted:ScriptedPolicy',
                'streamvln': 'vln_robot.policies.streamvln:StreamVLNPolicy'},
     'dataset': {'json': 'vln_robot.datasets.json_dataset:JsonDataset',

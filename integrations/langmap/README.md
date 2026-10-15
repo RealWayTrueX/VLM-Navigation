@@ -1,9 +1,11 @@
-# LangMap local integration
+# LangMap project integration
 
 English | [简体中文](README.zh-CN.md)
 
-Status: single-goal annotations are integrated and checked offline. Habitat
-execution, scoring, controllers, and sequential navigation are pending. Work
+Status: the single-goal reader and model-independent `langmap_habitat` backend
+are implemented. CPU tests exercise the shared runner with a synthetic native
+worker; the new project CLI still needs GPU acceptance. Earlier standalone
+scripts passed on the public scene. Work
 is on `LangMap-Integration`, branched from `main` at `80227d8`, independently
 of the StreamVLN G1 work on `online-debug`.
 
@@ -33,10 +35,12 @@ threshold. Incorrect policy-proposed STOP and forced termination will need
 separate logging when implementing the proposal's stopping metrics.
 
 The official runtime uses Habitat 0.1.7 / Python 3.8; the existing StreamVLN
-runtime uses Habitat 0.2.4. Compatibility has not been tested. The generic
+runtime uses Habitat 0.2.4. Compatibility in one process has not been established. The generic
 `HabitatBackend` prevents navmesh rebuilding and provides unscored diagnostics,
-so it is not currently a LangMap benchmark backend. Build and validate a
-separate runtime adapter without changing the R2R baseline environment.
+so it is not currently a LangMap benchmark backend. The new `langmap_habitat`
+adapter runs a native Python 3.8 worker under the core Python 3.9+ runner.
+See [project runtime commands](RUNTIME.md), including the public example,
+scripted policy, Slurm submission and distance-method audit. No model is needed.
 
 The release also adds PlaNaVid, with a Qwen VLM planner, visual memory and a
 Uni-NaVid low-level policy. This is distinct from the proposal's direct frozen
@@ -90,6 +94,8 @@ path containment, component construction, and preflight failure behavior:
 
 ```bash
 python -m unittest discover -s tests -p test_langmap.py -v
+python -m unittest discover -s tests -p test_langmap_runtime.py -v
+python -m unittest discover -s tests -p test_langmap_tools.py -v
 ```
 
 For parity checks, obtain the official source separately, check out the pinned
@@ -105,10 +111,12 @@ with substituted records and registry. Both description variants matched all
 9,314 tasks on instructions, scenes, starting poses, goals, target IDs and levels.
 This establishes annotation translation parity, not Habitat/scoring equivalence.
 
-Next: obtain authorized HM3D/HM3D-Sem assets for one pilot scene; validate semantic
-name conversion, Stretch navmesh, raw starts, RGB and actions in an isolated
-runtime; compare geodesic scoring and SPL with the pinned evaluator; then add
-model-independent scripted and one-episode controller smoke runs. Freeze separate
+Standalone public-example acceptance covered 226/226 navigable starts and
+reachable tasks, four scripted representatives, and review of the instance
+before/after frames. This is separate from the new registered backend's evidence.
+Next: run the [project scripted configuration](RUNTIME.md) on this prepared
+scene and audit six distance differences. Semantic name conversion and semantic
+sensors remain unverified. Freeze separate
 development/comparison manifests before tuning prompts or retrieval. Sequential
 navigation needs a separate adapter that carries state across subtasks.
 

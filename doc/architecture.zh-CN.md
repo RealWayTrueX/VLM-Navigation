@@ -24,7 +24,7 @@ python -m vln_robot run --config configs/examples/grid_routes.json --output-dir 
 flowchart TD
     A[CLI 与 JSON 配置] --> B[运行协调器]
     C[dataset: json / r2r / langmap] -->|任务、起点、指令| B
-    B -->|初始化回合| D[backend: grid / habitat]
+    B -->|初始化回合| D[backend: grid / habitat / langmap_habitat]
     D -->|新观测| B
     B -->|指令与允许的观测| E[policy: scripted / streamvln]
     E -->|动作| B
@@ -43,9 +43,10 @@ flowchart TD
 | --- | --- | --- |
 | `dataset=json` | 读取项目定义的 JSON 任务 | 必需字段、ID 唯一性、任务坐标与 backend 是否匹配 |
 | `dataset=r2r` | 读取 R2R-CE 任务 | 数据版本、split、清单、起点朝向与场景文件 |
-| `dataset=langmap` | 离线读取 HM3D LangMap 单目标标注 | 显式描述长度、viewpoint 目标、官方排除项；运行与计分待验收 |
+| `dataset=langmap` | 读取 HM3D LangMap 单目标标注 | 显式描述长度、viewpoint 目标、官方排除项 |
 | `backend=grid` | 纯 Python 的二维网格动作与状态变化 | 移动、转向、障碍、终止是否符合配置 |
 | `backend=habitat` | 三维场景、传感器和仿真动作 | 场景加载、实际渲染、动作后的观测变化 |
+| `backend=langmap_habitat` | 通过独立 Python 3.8 / Habitat-Sim worker 执行 LangMap | RGB PNG 观测、生命周期、Stretch 网格及逐目标距离；新 GPU 入口待验收 |
 | `policy=scripted` | 按明确规则或动作序列执行 | 行为可解释，适合排查接口和环境问题 |
 | `policy=streamvln` | 调用 StreamVLN 导航模型 | 权重与 tokenizer、观测预处理、历史状态和动作解析 |
 | 运行协调器 | 连接组件，管理回合和输出 | 错误分类、停止条件、输出目录与恢复行为 |
@@ -68,6 +69,10 @@ R2R 任务含相对 `scene_id` 时必须显式提供 `scenes_root`；相对场�
 LangMap 同样要求显式指定 HM3D validation 场景根目录。离线读取器不代表通用 Habitat
 backend 已能对 LangMap 计分：固定版本的官方 evaluator 会重建 Stretch navmesh，
 而此 backend 保留原始网格。见[独立接入说明](../integrations/langmap/README.zh-CN.md)。
+
+新 `langmap_habitat` backend 使用独立运行环境，仅暴露 `rgb_path` 传感器观测。
+评估目标保留在 worker，指标和 backend 状态由 runner 记录，不传给策略。
+核心 Python 保持 3.9+，不依赖原生模拟器。
 绝对场景路径可以不提供根目录。读取成功不表示场景存在或正式计分协议已验证。
 
 ### 观测和动作约定

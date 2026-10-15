@@ -1,8 +1,10 @@
-# LangMap 本地接入
+# LangMap 项目接入
 
 [English](README.md) | 简体中文
 
-状态：已完成单目标标注接入与离线核对。Habitat 执行、计分、控制器和多目标序列导航待完成。
+状态：单目标读取器和不依赖模型的 `langmap_habitat` backend 已实现。
+CPU 测试通过合成原生 worker 验收共享 runner；新的项目 CLI 仍待 GPU 验收。
+此前独立脚本已在公开场景通过检查。
 工作位于 `LangMap-Integration`，从 `main` 的 `80227d8` 分出，与 `online-debug`
 上的 StreamVLN G1 工作独立推进。
 
@@ -31,8 +33,10 @@
 需要分别记录策略提出的错误 STOP 和强制终止。
 
 官方运行环境采用 Habitat 0.1.7 / Python 3.8；现有 StreamVLN 环境采用 Habitat 0.2.4。
-两者兼容性尚未测试。通用 `HabitatBackend` 禁止重建 navmesh，且只提供无正式计分的诊断，
-因此目前不能用作 LangMap 基准 backend。后续应独立实现并验收运行适配器，保留 R2R 基线环境。
+两者在同一进程的兼容性尚未建立。通用 `HabitatBackend` 禁止重建 navmesh，且只提供无正式计分的诊断，
+因此目前不能用作 LangMap 基准 backend。新 `langmap_habitat` 适配器由核心 Python 3.9+
+runner 驱动原生 Python 3.8 worker。见[项目运行命令](RUNTIME.zh-CN.md)，包含公开示例、
+脚本策略、Slurm 提交和距离方法核对，不需要模型。
 
 官方发布还增加了 PlaNaVid：Qwen VLM 规划器、视觉记忆与 Uni-NaVid 底层策略组合。
 这与 proposal 中直接输出动作的冻结 Qwen 控制器不同；其记忆机制需要纳入后续方法比较。
@@ -79,6 +83,8 @@ python scripts/check_langmap.py --annotations-dir .local/langmap/dataset/annotat
 
 ```bash
 python -m unittest discover -s tests -p test_langmap.py -v
+python -m unittest discover -s tests -p test_langmap_runtime.py -v
+python -m unittest discover -s tests -p test_langmap_tools.py -v
 ```
 
 对照验证需要单独获取官方源码并检出固定提交，提供其中的
@@ -93,9 +99,10 @@ harness 先检查官方加载器哈希，再用替代记录类与 registry 执�
 两种描述版本均在全部 9,314 个任务上通过指令、场景、起点姿态、目标、目标 ID 和层级对照。
 这证明标注转换一致，不证明 Habitat 执行或计分等价。
 
-下一步：先为一个试验场景准备获授权的 HM3D/HM3D-Sem 资产；在独立运行环境中核对
-语义名称转换、Stretch navmesh、原始起点、RGB 与动作；与固定 evaluator 对照测地距离
-计分和 SPL；再补不依赖模型的脚本动作及单回合控制器冒烟。
+此前公开示例的独立验收覆盖 226/226 个可导航起点和可达任务、四个脚本动作代表任务，
+以及 instance 动作前后两帧复核。这与新注册 backend 的证据分别记录。
+下一步是在已准备好的场景上运行[项目脚本配置](RUNTIME.zh-CN.md)，并核对六项距离差异。
+语义名称转换及语义传感器仍未验收。
 调整提示或检索前固定分离的开发集与比较集清单。多目标序列需要另外实现跨子任务状态保持。
 
 见[工作主题](../../doc/workstreams/langmap_integration/README.zh-CN.md)及
