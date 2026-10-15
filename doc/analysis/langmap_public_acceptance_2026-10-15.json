@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "experiment_id": "LM-I1",
+  "date": "2026-10-15",
+  "timezone": "Asia/Dubai",
+  "category": "diagnostic",
+  "review_status": "draft",
+  "benchmark": false,
+  "synthetic": false,
+  "record_written_after_execution": true,
+  "scene": "00861-GLAQ4DNUx5U",
+  "branch": "LangMap-Integration",
+  "local_reference_commit": "22c1fe237e5512d9422207a297dc8da752db148b",
+  "commit_attestation_scope": "Uploaded component source hashes match this local reference; the full HPC checkout commit was not supplied.",
+  "component_sources": {
+    "dataset": {
+      "module": "vln_robot.datasets.langmap",
+      "source_sha256": "01da24f1dae50377ab3976d222411861d6f62cef1ce0ebb23e91e83b7d88dc95"
+    },
+    "backend": {
+      "module": "vln_robot.backends.langmap_habitat",
+      "source_sha256": "c3dd9f71b600b964fb79751defa6ae280d059c160a46b423028ef903f583b04a"
+    },
+    "policy": {
+      "module": "vln_robot.policies.scripted",
+      "source_sha256": "2c27ed26cb812767081c7eb2a582deb83f5ada1dbe6c63206d83b04033529f68"
+    }
+  },
+  "worker_source_sha256": "20c2a12f8aa6be72c206a1cb92e6537e20078180d0294ae4a464e9972a6ae5f1",
+  "annotation_revision": "b6683a38d5ed441114cd62bc6426948b3d07a53f",
+  "annotation_sha256": "63771483ef3da937c34b0696e5e47181f0076dd1be83dd0b9848782be90e8bc9",
+  "upstream_evaluator_commit": "3f2cd6e37a7f06818f515b480b0e81293a8269af",
+  "evidence": [
+    {
+      "evidence_id": "LM-I1-E01",
+      "artifact": "action-run.out",
+      "bytes": 2709,
+      "sha256": "5baca1e7694602f24ab6256142ffb92e00d7dc9f15b4c7987e12d3cda3153e1b"
+    },
+    {
+      "evidence_id": "LM-I1-E02",
+      "artifact": "action-summary.json",
+      "bytes": 2544,
+      "sha256": "630e40b6de5cde01eaf4ca23a89651c091339c0676093fc955e99526c0423598"
+    },
+    {
+      "evidence_id": "LM-I1-E03",
+      "artifact": "action-episodes.jsonl",
+      "bytes": 10100,
+      "sha256": "cea3c68a420fc27f48fbdcc560aa266592e1450e64d604ff82578420aa507293"
+    },
+    {
+      "evidence_id": "LM-I1-E04",
+      "artifact": "distance-summary.json",
+      "bytes": 2542,
+      "sha256": "79e06155d4d317fabd676f39974d2c90b5191f6b196480bd38c93660c83ddcaa"
+    },
+    {
+      "evidence_id": "LM-I1-E05",
+      "artifact": "distance-audit-incomplete.json",
+      "bytes": 1836,
+      "sha256": "23ff4650de327d757745b2c67f826fd01f775bb41bfce9bec262813e4944853e"
+    },
+    {
+      "evidence_id": "LM-I1-E06",
+      "artifact": "distance-audit-complete.json",
+      "bytes": 2133,
+      "sha256": "01f19674f64cc9790622f3b8448608346c0db972acda9b6ccd96dd596db354a1"
+    }
+  ],
+  "action_run": {
+    "status": "completed",
+    "expected": 4,
+    "attempted": 4,
+    "completed": 4,
+    "technical_error": 0,
+    "interrupted": 0,
+    "missing": 0,
+    "lifecycle_errors": [],
+    "coverage": 1.0,
+    "elapsed_seconds": 13.957540560513735,
+    "config_fingerprint": "42c6a31db78b7d7696d889dc979759043296694f40e5a60eb417c99def469cca",
+    "benchmark": false,
+    "synthetic": false,
+    "config_path": "configs/examples/langmap_public_scripted.json",
+    "config_source_sha256": "029bd42b99751ff14ddf94470a93e5c30da2bc340448bc649ec1d2b39c732011",
+    "episode_content_sha256": "9d4131d0ade77b8f985cdf68268a414c24e5509b5a0b77f19b9a2ed8a8b4ceda"
+  },
+  "distance_run": {
+    "status": "completed",
+    "expected": 6,
+    "attempted": 6,
+    "completed": 6,
+    "technical_error": 0,
+    "interrupted": 0,
+    "missing": 0,
+    "lifecycle_errors": [],
+    "coverage": 1.0,
+    "elapsed_seconds": 15.698133803904057,
+    "config_fingerprint": "9d41b9fb6de22ca1cc66cad15a3a9f45c2788b2158ce324b6a323d957d887e34",
+    "benchmark": false,
+    "synthetic": false,
+    "config_path": "configs/examples/langmap_public_distance_audit.json",
+    "config_source_sha256": "85be0cec9fcd30454419abdccfe4038b89dcd92face62670d86e19009453690a",
+    "episode_content_sha256": "b817e3b7f6cc7423e7e770c15df0a2c7c1592b43f01a28fef60694042cb882fd"
+  },
+  "action_results": [
+    {
+      "episode_id": "00861-GLAQ4DNUx5U_instance_0",
+      "status": "completed",
+      "actions": [
+        "left",
+        "forward",
+        "right",
+        "forward",
+        "stop"
+      ],
+      "metrics": {
+        "success": 0.0,
+        "spl": 0.0,
+        "success_with_policy_stop": 0.0,
+        "initial_geodesic_distance_m": 8.127076148986816,
+        "final_geodesic_distance_m": 7.867182731628418,
+        "path_length_m": 0.44164538969203143,
+        "termination_reason": "stop",
+        "scoring_protocol": "langmap-single-goal-final-position-v1",
+        "upstream_commit": "3f2cd6e37a7f06818f515b480b0e81293a8269af",
+        "benchmark": false,
+        "scope": "LangMap-style final-position metrics; official protocol equivalence pending",
+        "steps": 5,
+        "navmesh_file_unchanged": true,
+        "initial_grouped_goal_distance_for_audit_m": 8.127076148986816
+      }
+    },
+    {
+      "episode_id": "00861-GLAQ4DNUx5U_region_0",
+      "status": "completed",
+      "actions": [
+        "left",
+        "forward",
+        "right",
+        "forward",
+        "stop"
+      ],
+      "metrics": {
+        "success": 0.0,
+        "spl": 0.0,
+        "success_with_policy_stop": 0.0,
+        "initial_geodesic_distance_m": 9.742012977600098,
+        "final_geodesic_distance_m": 10.05135440826416,
+        "path_length_m": 0.5000030048269072,
+        "termination_reason": "stop",
+        "scoring_protocol": "langmap-single-goal-final-position-v1",
+        "upstream_commit": "3f2cd6e37a7f06818f515b480b0e81293a8269af",
+        "benchmark": false,
+        "scope": "LangMap-style final-position metrics; official protocol equivalence pending",
+        "steps": 5,
+        "navmesh_file_unchanged": true,
+        "initial_grouped_goal_distance_for_audit_m": 9.742012977600098
+      }
+    },
+    {
+      "episode_id": "00861-GLAQ4DNUx5U_room_0",
+      "status": "completed",
+      "actions": [
+        "left",
+        "forward",
+        "right",
+        "forward",
+        "stop"
+      ],
+      "metrics": {
+        "success": 0.0,
+        "spl": 0.0,
+        "success_with_policy_stop": 0.0,
+        "initial_geodesic_distance_m": 13.91103744506836,
+        "final_geodesic_distance_m": 13.674945831298828,
+        "path_length_m": 0.5000034401173145,
+        "termination_reason": "stop",
+        "scoring_protocol": "langmap-single-goal-final-position-v1",
+        "upstream_commit": "3f2cd6e37a7f06818f515b480b0e81293a8269af",
+        "benchmark": false,
+        "scope": "LangMap-style final-position metrics; official protocol equivalence pending",
+        "steps": 5,
+        "navmesh_file_unchanged": true,
+        "initial_grouped_goal_distance_for_audit_m": 13.91103744506836
+      }
+    },
+    {
+      "episode_id": "00861-GLAQ4DNUx5U_object_0",
+      "status": "completed",
+      "actions": [
+        "left",
+        "forward",
+        "right",
+        "forward",
+        "stop"
+      ],
+      "metrics": {
+        "success": 0.0,
+        "spl": 0.0,
+        "success_with_policy_stop": 0.0,
+        "initial_geodesic_distance_m": 10.693901062011719,
+        "final_geodesic_distance_m": 10.880449295043945,
+        "path_length_m": 0.5000034175382027,
+        "termination_reason": "stop",
+        "scoring_protocol": "langmap-single-goal-final-position-v1",
+        "upstream_commit": "3f2cd6e37a7f06818f515b480b0e81293a8269af",
+        "benchmark": false,
+        "scope": "LangMap-style final-position metrics; official protocol equivalence pending",
+        "steps": 5,
+        "navmesh_file_unchanged": true,
+        "initial_grouped_goal_distance_for_audit_m": 10.693901062011719
+      }
+    }
+  ],
+  "distance_audit": {
+    "benchmark": false,
+    "scope": "distance-method audit; no inference about model quality or discrepancy cause",
+    "annotation_sha256": "63771483ef3da937c34b0696e5e47181f0076dd1be83dd0b9848782be90e8bc9",
+    "episodes_sha256": "d2e9c73de222e7e531e3cfa5754b5e050ea325afec36394505dae4f2fcdc316f",
+    "completed": 6,
+    "errors": [],
+    "comparisons": [
+      {
+        "episode_id": "00861-GLAQ4DNUx5U_region_43",
+        "runtime_per_goal_m": 9.512124061584473,
+        "runtime_grouped_m": 9.512124061584473,
+        "annotation_precomputed_m": 10.48558,
+        "per_goal_minus_grouped_m": 0.0,
+        "per_goal_minus_annotation_m": -0.9734559384155279
+      },
+      {
+        "episode_id": "00861-GLAQ4DNUx5U_room_16",
+        "runtime_per_goal_m": 13.640860557556152,
+        "runtime_grouped_m": 13.640860557556152,
+        "annotation_precomputed_m": 17.91596,
+        "per_goal_minus_grouped_m": 0.0,
+        "per_goal_minus_annotation_m": -4.275099442443846
+      },
+      {
+        "episode_id": "00861-GLAQ4DNUx5U_room_33",
+        "runtime_per_goal_m": 11.770398139953613,
+        "runtime_grouped_m": 11.770398139953613,
+        "annotation_precomputed_m": 12.74384,
+        "per_goal_minus_grouped_m": 0.0,
+        "per_goal_minus_annotation_m": -0.9734418600463872
+      },
+      {
+        "episode_id": "00861-GLAQ4DNUx5U_object_22",
+        "runtime_per_goal_m": 4.903770446777344,
+        "runtime_grouped_m": 4.903770446777344,
+        "annotation_precomputed_m": 5.04735,
+        "per_goal_minus_grouped_m": 0.0,
+        "per_goal_minus_annotation_m": -0.14357955322265603
+      },
+      {
+        "episode_id": "00861-GLAQ4DNUx5U_object_25",
+        "runtime_per_goal_m": 4.408731937408447,
+        "runtime_grouped_m": 4.408731937408447,
+        "annotation_precomputed_m": 8.67432,
+        "per_goal_minus_grouped_m": 0.0,
+        "per_goal_minus_annotation_m": -4.2655880625915525
+      },
+      {
+        "episode_id": "00861-GLAQ4DNUx5U_object_29",
+        "runtime_per_goal_m": 6.248647689819336,
+        "runtime_grouped_m": 6.248647689819336,
+        "annotation_precomputed_m": 16.60757,
+        "per_goal_minus_grouped_m": 0.0,
+        "per_goal_minus_annotation_m": -10.358922310180663
+      }
+    ]
+  },
+  "initial_incomplete_audit": {
+    "completed": 5,
+    "excluded_from_complete_audit": true,
+    "reason": "Only five of the six selected episodes were present; cause was not recorded."
+  },
+  "evidence_limits": [
+    "The original six-task episodes.jsonl was not supplied; its reported hash and metrics were not independently recomputed.",
+    "New project-run PNGs and native runtime.log were not supplied for visual/log review.",
+    "Single-scene fixed scripted tasks; no model inference or formal benchmark.",
+    "Run elapsed_seconds is the shared-runner wall time, not GPU kernel timing or scheduler wait time; peak memory was not measured."
+  ]
+}

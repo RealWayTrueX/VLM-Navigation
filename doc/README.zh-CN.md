@@ -17,6 +17,7 @@
 | 确认哪些内容可以提交 | [公开与内部协作边界](collaboration.zh-CN.md) |
 | 查看已有证据与未完成项目 | [研究状态](research_status.zh-CN.md) |
 | 查看真实 R2R 基线进展 | [基线实测](experiments/2026-09-16_r2r_baseline.zh-CN.md) |
+| 对齐 LangMap 接入与 HPC 验收进度 | [LangMap 实验记录](experiments/2026-10-15_langmap_public_acceptance.zh-CN.md) |
 | 查看已验收的导航录像与逐条结果 | [8 段研究演示](demos/2026-09-16/README.zh-CN.md) |
 | 复查本次接口拆分和测试 | [模块化迁移验收](experiments/modular_migration.zh-CN.md) |
 | 认领或交接任务 | [工作流](workstreams/README.zh-CN.md) |

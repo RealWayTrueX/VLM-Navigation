@@ -3,9 +3,11 @@
 English | [简体中文](RUNTIME.zh-CN.md)
 
 The pipeline is now `LangMapDataset` → `LangMapHabitatBackend` → the existing
-runner and `ScriptedPolicy`. It requires no navigation model. Native execution
-of this new entry point is pending GPU acceptance; CPU integration tests use an
-explicitly synthetic worker. The earlier standalone scene check is separate evidence.
+runner and `ScriptedPolicy`. It requires no navigation model. The project entry
+point completed the four-task action diagnostic and six-task distance audit on
+an H200 with no technical errors; full official scoring equivalence remains
+unverified. CPU integration tests use an explicitly synthetic worker. The earlier
+standalone scene check is separate evidence.
 
 ## Architecture and observations
 
@@ -47,7 +49,9 @@ outside the code repository. Previously prepared data is reusable.
 
 ## Validate and run
 
-Load the site's GPU/Conda modules first, using a core Python 3.9+ interpreter.
+Use a core Python 3.9+ interpreter; a personal Miniconda installation is supported.
+The Slurm template invokes absolute interpreter paths and does not require the
+site Miniconda module.
 The native environment is expected at `envs/langmap-sim/bin/python` under the
 runtime root; change `backend.options.python_path` for a different prefix.
 
@@ -60,6 +64,10 @@ export VLN_LANGMAP_RUN_ID=validate_only
 PYTHONPATH=src "$VLN_CORE_PYTHON" -m vln_robot validate --config configs/examples/langmap_public_scripted.json
 sbatch --account=YOUR_PROJECT_CODE integrations/langmap/slurm/public_scripted.slurm
 ```
+
+To select a personal Miniconda base Python explicitly, set
+`export VLN_CORE_PYTHON="$(conda info --base)/bin/python"` and confirm version 3.9+.
+Keep the native Python 3.8 environment separate.
 
 Submit from the repository root. The Slurm template uses `--gres=gpu:1` and
 sets a fresh run ID from the job ID. Explicit `/lib64` paths are the verified
@@ -100,6 +108,18 @@ python scripts/audit_langmap_distances.py --annotation "$VLN_LANGMAP_RUNTIME_ROO
 
 The offline report preserves technical errors and lists per-goal, grouped-goal
 and annotation values separately. It does not infer the discrepancy cause.
+Wait for the GPU job to finish and confirm a completed `summary.json` before
+generating the report: reading an `episodes.jsonl` that is still being appended
+can produce an incomplete audit. The six-task configuration also writes to
+`outputs/public_scripted_JOBID`; the directory appears after execution begins.
+Use a fresh filename for each offline report.
+
+In the complete six-task audit on 2026-10-15, per-goal and grouped queries agreed
+exactly in every case. Runtime distances were 0.143580–10.358922 m shorter than
+the annotation values. Query grouping therefore does not explain these six
+discrepancies; the source of the precomputed-value differences remains unknown.
+See the [runtime record](../../doc/worklogs/2026-10-15-langmap-runtime.md) for values.
+
 Invalid `get_bounds()` telemetry seen in the old standalone script is not used
 or reported by this backend. Semantic category conversion, semantic sensors,
 multi-goal sequences and model policies remain outside this acceptance.

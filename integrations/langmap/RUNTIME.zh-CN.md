@@ -3,8 +3,9 @@
 [English](RUNTIME.md) | 简体中文
 
 当前流程为 `LangMapDataset` → `LangMapHabitatBackend` → 现有 runner 和
-`ScriptedPolicy`，不需要导航模型。新入口的原生执行仍待 GPU 验收，CPU 接入测试使用
-明确标注的合成 worker；此前独立场景脚本的证据单独记录。
+`ScriptedPolicy`，不需要导航模型。项目入口已在 H200 上完成四任务动作诊断和六任务
+距离核对，均无技术错误；完整官方评分等价性仍待确认。
+CPU 接入测试使用明确标注的合成 worker；此前独立场景脚本的证据单独记录。
 
 ## 架构与观测
 
@@ -37,7 +38,8 @@ python scripts/prepare_langmap_example.py --runtime-root /path/to/external/runti
 
 ## 验证与运行
 
-先加载学校 GPU/Conda 模块，核心解释器使用 Python 3.9+。
+核心解释器使用 Python 3.9+，可以使用用户自己安装的 Miniconda。
+Slurm 模板通过绝对路径调用解释器，不需要加载学校的 Miniconda 模块。
 原生环境默认位于运行根目录的 `envs/langmap-sim/bin/python`；不同 prefix 修改
 `backend.options.python_path`。
 
@@ -50,6 +52,10 @@ export VLN_LANGMAP_RUN_ID=validate_only
 PYTHONPATH=src "$VLN_CORE_PYTHON" -m vln_robot validate --config configs/examples/langmap_public_scripted.json
 sbatch --account=YOUR_PROJECT_CODE integrations/langmap/slurm/public_scripted.slurm
 ```
+
+如要明确使用个人 Miniconda 的 base Python，可设
+`export VLN_CORE_PYTHON="$(conda info --base)/bin/python"`，并确认其版本为 3.9+。
+原生 Python 3.8 环境保持独立。
 
 请在仓库根目录提交。Slurm 模板使用 `--gres=gpu:1`，按作业号设置新 run ID。
 显式 `/lib64` 路径对应已验证的 Linux 试验布局，其他驱动安装位置需按实际调整；
@@ -82,5 +88,13 @@ python scripts/audit_langmap_distances.py --annotation "$VLN_LANGMAP_RUNTIME_ROO
 ```
 
 离线报告保留技术错误，分别列出逐目标、多终点与标注值，不由此推断差异原因。
+先等待 GPU 作业结束并确认 `summary.json` 已完成，再生成离线报告；生成过程中读取
+尚在追加的 `episodes.jsonl` 会得到不完整的核对结果。六任务配置同样输出到
+`outputs/public_scripted_JOBID`，目录在作业开始执行后生成，离线输出文件需使用新名称。
+
+2026-10-15 的完整六任务核对中，逐目标与多终点查询距离全部相同；运行距离比标注
+预存值短 0.143580–10.358922 m。此结果排除了这六例中查询分组方式造成差异，
+但尚未确定预存值差异的来源。具体距离见[运行记录](../../doc/worklogs/2026-10-15-langmap-runtime.zh-CN.md)。
+
 旧独立脚本中异常的 `get_bounds()` 遥测不参与新 backend 的计算，也不再记录。
 语义类别转换、语义传感器、多目标序列及模型策略尚不属于此次验收。
