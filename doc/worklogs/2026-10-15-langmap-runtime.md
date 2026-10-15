@@ -52,3 +52,15 @@ Run commands and the output contract are in
 [the runtime guide](../../integrations/langmap/RUNTIME.md). Next run the new
 four-task configuration on the prepared GPU environment, then the six-task
 distance audit. No Qwen, JEPA, training or method gains are part of this phase.
+
+## CI follow-up
+
+Run `38724994900` on `4ab4633` passed Python 3.12 installation, unit tests,
+dashboard and staged publication checks, then failed the history scan.
+Python 3.9 was cancelled by matrix fail-fast. The earlier `7a698a1` run failed
+at the same history step. History includes all fetched refs; six G1 videos on
+`online-debug` were already reviewed there but absent from this branch's older
+checker registry. Synced only those existing exact path/size/SHA-256 entries;
+history scope and general binary/credential rules are unchanged. Nine publication
+tests passed, including a new case for an approved video on another branch that
+also rejects a later one-byte replacement. Remote CI is rerun after the fix.

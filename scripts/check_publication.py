@@ -46,6 +46,13 @@ REVIEWED_VIDEOS = {
     'doc/demos/2026-09-16/06_episode_1121_TbHJrupSAjP_stop_outside_success_region.mp4': (6493120, 'c5bba2abc1deb63acf6ffac292bc11143e3f96581827c80859fbf2fccc456cff'),
     'doc/demos/2026-09-16/07_episode_47_X7HyMhZNoso_stop_outside_success_region.mp4': (9200669, '6230c4213ecf254b56939dfbc369ff28275b298a6a1eb0de6628b7aacd3aa7e1'),
     'doc/demos/2026-09-16/08_episode_1590_Z6MFQCViBuw_stop_outside_success_region.mp4': (5538924, 'a0ae4d88d75c92f6fccb10dcc6f1757691b2ca00d63a2360ae70338596ed9680'),
+    # Already reviewed on online-debug; history scanning includes that ref too.
+    'doc/demos/2026-10-11_g1_memory_probe_20/01_2azQ1b91cZZ_ep495_uniform_vs_none_vs_foreign.mp4': (9766804, '81c4296f78fcc8e843ff5ff03005006fa2c5a3e5f45e9169fdc9bbb16da9d211'),
+    'doc/demos/2026-10-11_g1_memory_probe_20/02_QUCTc6BB5sX_ep1421_uniform_vs_none_vs_foreign.mp4': (7634443, '4d09a5a59d7d411c0c241e4f807677622afe5e7042efcd16abc66d6ac1ed5601'),
+    'doc/demos/2026-10-11_g1_memory_probe_20/03_oLBMNvg9in8_ep1736_uniform_vs_none_vs_foreign.mp4': (13207810, '10347a2bb1f223a8348b9c4bc07c0b17c478f4189ff0a0c1600cd43a83634b21'),
+    'doc/demos/2026-10-11_g1_memory_probe_20/04_x8F5xyUWy9e_ep555_uniform_vs_none_vs_foreign.mp4': (7304248, '937fceaa3c53589c83aa10966bf2d061306f2bc87f50dfedf11caf2cf148eae3'),
+    'doc/demos/2026-10-11_g1_memory_probe_20/05_zsNo4HB9uLZ_ep367_uniform_vs_none_vs_foreign.mp4': (2269040, '2aba9af366bb116762f5fa237b2afcb9607cc29ecdba2318229d77306ba94159'),
+    'doc/demos/2026-10-11_g1_memory_probe_20/06_zsNo4HB9uLZ_ep53_uniform_vs_none_vs_foreign.mp4': (6809039, '1f8c1a5b221bd91d5b0b35bd8dfbd9d36bcdede08b2c83a37598290565045a6a'),
 }
 
 

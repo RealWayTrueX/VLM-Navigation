@@ -113,3 +113,36 @@ class PublicationChecks(unittest.TestCase):
             self.assertEqual(len(history), 2)
             self.assertTrue(any('provider_token' in publication.inspect_blob(name, data, mode)
                                 for name, mode, data in history))
+
+    def test_reviewed_video_on_another_branch_is_checked_without_narrowing_history(self):
+        name = 'doc/demos/reviewed.mp4'
+        video = b'\x00\x00\x00\x20ftypisom' + b'x' * publication.MAX_BYTES
+        entries = {name: (len(video), hashlib.sha256(video).hexdigest())}
+        with tempfile.TemporaryDirectory() as folder, patch.dict(publication.REVIEWED_VIDEOS, entries, clear=True):
+            root = Path(folder)
+            def git(*args):
+                return subprocess.run(['git', '-C', folder, *args], check=True, capture_output=True)
+            def commit():
+                git('add', '.')
+                git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture')
+            git('init', '-q', '-b', 'main')
+            (root / 'README.md').write_text('clean')
+            commit()
+            git('checkout', '-qb', 'other-topic')
+            target = root / name
+            target.parent.mkdir(parents=True)
+            target.write_bytes(video)
+            commit()
+            git('checkout', '-q', 'main')
+            self.assertFalse(target.exists())
+            history = list(publication.candidates(root, 'history'))
+            self.assertTrue(any(path == name for path, _mode, _data in history))
+            self.assertTrue(all(not publication.inspect_blob(path, data, mode)
+                                for path, mode, data in history))
+            git('checkout', '-q', 'other-topic')
+            target.write_bytes(video[:-1] + b'y')
+            commit()
+            git('checkout', '-q', 'main')
+            history = list(publication.candidates(root, 'history'))
+            self.assertTrue(any('reviewed_video_content_mismatch' in publication.inspect_blob(path, data, mode)
+                                for path, mode, data in history))
