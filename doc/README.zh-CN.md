@@ -24,6 +24,7 @@
 | 记录重要设计选择 | [设计决策 ADR](decisions/README.zh-CN.md) |
 | 记录会议与行动项 | [会议](meetings/README.zh-CN.md) |
 | 组织论文与报告 | [写作](papers/README.zh-CN.md) |
+| 调研冻结策略上的记忆优化方法 | [研究综述](research/README.zh-CN.md) |
 | 引用实际使用的工作 | [基线引用与版本范围](papers/references.zh-CN.md) |
 | 更新个人工作进展 | [成员工作日志](worklogs/README.zh-CN.md) |
 | 提交代码或文档 | [贡献指南](../CONTRIBUTING.md) |
