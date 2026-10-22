@@ -373,15 +373,29 @@ STOP 终点（共同主终点）：
 | 导航网格 | 内存中按 Stretch 机器人参数重建（半径 0.17 m、高 1.41 m） |
 | 运行环境 | 官方 Habitat 0.1.7 / Python 3.8，与 StreamVLN 的 Habitat 0.2.4 不能同进程 |
 
-**做到了什么。**
+**谁做的。** 四个提交都在 2026-10-15，由 Boyce Yi 提交并在 HPC 上执行；工作日志写明代码与文档由 Codex agent 实现。分支基于 `main@80227d8`，没有碰 `online-debug` 上的 G1 代码。
 
-- 读取器 `dataset=langmap`：全部 9,314 个任务的指令、起点、目标、层级与官方加载器逐条对照一致（concise 与 detailed 两种描述都通过）。
-- 新 backend `langmap_habitat`：Python 3.9+ 的核心进程通过逐行 JSON 通道驱动一个 Python 3.8 的原生 worker 子进程；策略只收到 `Task` 和 `rgb_path`，目标信息不进观测。
-- 公开试验场景 `00861-GLAQ4DNUx5U`（226 个任务）：在 H200 上，四任务动作诊断（每个任务左、前、右、前、STOP，14.0 s）和六任务距离核对（15.7 s）全部完成，0 技术错误。
-- 六个任务里"逐目标查询"和"多终点查询"得到的距离完全相同，但都和标注里预存的 `min_dist` 不同（差 0.14 到 10.36 m）。差异来源还没找到。
-- CI 曾在"历史扫描"步骤失败，原因是 `online-debug` 上审阅过的 6 段 G1 视频不在本分支的白名单里；已同步白名单（`22c1fe2`）。
+**按提交看做了什么。**
 
-**还没做。** 正式计分与官方评估路径的等价性；语义传感器验收；多目标序列；模型接入。调方法前要先固定分离的开发集与比较集。
+| 提交 | 内容 |
+| --- | --- |
+| `7a698a1` 读取器与离线预检 | `integrations/langmap/upstream.lock.json` 锁定官方代码提交 `3f2cd6e`、数据版本 `b6683a3`、8 个源码文件和全部 36 个标注文件的 SHA256。新读取器 `dataset=langmap`（只用标准库）按官方规则生成指令："Find the X"、"Find the X in the Y"、区域描述、实例的唯一描述；沿用官方排除的 106 个任务 ID（`_langmap_exclusions.py`）；`description=concise|detailed` 显式指定（上游按层级数自动推断）；目标坐标留在 `Episode.reference`，策略只拿到 ID 和指令；720 个多目标序列只计数不拆。`verify_loader_parity.py` 先校验官方 `task.py` 的哈希，再只抽出其数据集类用替代记录类运行，9,314 个任务的指令、场景、起点位姿、目标、目标 ID、层级在两种描述下全部一致。`check_langmap.py` 无需 GPU 和场景即可预检标注、列出缺失的 HM3D 文件并输出指纹，永不产生导航分数。另有 9 项合成测试、工作主题、工作日志、THIRD_PARTY 与上游许可（代码 MIT，标注 CC BY-NC 4.0）。 |
+| `4ab4633` 原生后端接入共享 runner | 新 backend `langmap_habitat`：Python 3.9+ 核心进程启动一个 Python 3.8 的持久子进程（`_langmap_worker.py`，Habitat-Sim 0.1.7），用逐行 JSON 通道传 reset、动作、终止和指标；worker 在内存里按 Stretch 参数重建导航网格，保留原始起点位姿，前进 0.25 m、转 30°，STOP 计一步不移动；按终点位置计分（最近目标 viewpoint 的测地距离 < 0.25 m），逐目标调用 `MultiGoalShortestPath` 取最小值（与 Habitat-Lab 0.1.7 一致），多终点查询另记为核对列，SPL 用重算的初始距离与三维实测路径，不用标注 `min_dist`；记录 glb/navmesh 的 SHA256；观测只给 RGB PNG 路径。配套：`prepare_langmap_example.py`（按 SHA256 和大小固定下载官方公开示例场景 `00861-GLAQ4DNUx5U` 的三个归档，只解压需要的文件）、四任务动作诊断与六任务距离核对两份配置、`audit_langmap_distances.py`、Slurm 模板（1 GPU、8 CPU、32 GB、15 min）、用合成 worker 的 CPU 测试（错误/超时、STOP 与截断、观测隐私、计分边界、下载校验）、RUNTIME 文档。 |
+| `22c1fe2` CI 修复 | 把 `online-debug` 上已审阅的 6 段 G1 视频加进 `check_publication.py` 白名单并加回归测试，否则历史扫描在任何基于 `main` 的分支上都会失败。本记忆文件的 PR #1 移植的就是这个修复。 |
+| `eddfd3d` 验收记录 LM-I1 | 公开场景上的 H200 结果：四任务动作诊断（每个任务左、前、右、前、STOP）14.0 s，六任务立即 STOP 距离核对 15.7 s，均 0 技术错误、覆盖率 100%；四任务 success/SPL 按设计为 0，实测路径 0.44–0.50 m；六任务中逐目标与多终点查询距离完全相同，但都比标注预存值小 0.14 到 10.36 m，原因未查明。更新 research_status，附可机读 JSON。 |
+
+**对研究的具体帮助。**
+
+- proposal 的题目是"细粒度语言导航 + 目标核验"。R2R-CE 成功半径 3 m、指令是房间级路线，测不出"精确停在哪个物体前"；LangMap 有物体/房间/区域/实例四个层级、0.25 m 成功半径，正是 STOP 核验器（G3/B2）和指令 checklist 能体现价值的基准。
+- 它接在同一套 Dataset / Backend / Policy 接口上，以后同一份策略或裁判代码不改就能在两个基准上评；同时证明项目 CLI 能在 HPC 上跑真实场景（观测 → 动作 → STOP → 计分），多了第二条算力路径。
+- 严格程度与 StreamVLN 基线一致（锁版本、哈希、与官方逐条对照、发布检查），结果将来可直接引用；并提前抓到两个会悄悄污染指标的坑：上游 `NavigationGoal.radius=1.0` 不是成功阈值；标注预存距离与重算值不一致，不能当 SPL 分母。
+- 记录了官方 2026-10 发布新增的 PlaNaVid（Qwen 规划器 + 视觉记忆 + Uni-NaVid 底层策略），是后续记忆方法比较要带上的对手。
+
+**还没做、要注意的。**
+
+- 没有任何模型成绩；正式计分与官方 `run.py` 评估路径的等价性未确认；预存距离差异要先查清；语义传感器未验收；多目标序列未实现。
+- 冻结的 StreamVLN 不能直接放上去：它训练时是转 15°、HFOV 79°、RGB-D 传感器字典；LangMap 是转 30°、HFOV 120°、只给 `rgb_path`。RUNTIME 文档写明现有 StreamVLN 策略需要单独适配。"用哪个控制器跑 LangMap"（适配 StreamVLN 的动作/相机尺度，还是 proposal 的 Qwen 控制器）是接下来要定的设计问题。
+- 36 个验证场景要先固定分离的开发集与比较集，再调任何方法；公开示例场景属于开发/验收数据。
 
 ## 7. 当前结论与计划
 
@@ -606,3 +620,4 @@ n = 20 时 SR 的区间宽约 ±20 个百分点。全量跑完后，oracle 和 f
 ## 交接日志
 
 - 2026-10-22 · Claude（项目线程"项目背景与共享记忆"）· 分支 `claude/project-thread-xlgb2b` · 通读 `main` / `online-debug` / `LangMap-Integration` 三个分支与共享文件夹（含未提交的 10-14 总览和 shuffle s0 分析），写成本文件并开 PR #1。没有运行任何实验。下一步见第 9 节。
+- 2026-10-22 · Claude（同一线程）· 应 Xin 提问，把 6.6 节扩写为按提交的说明、对研究的具体帮助和控制器不匹配的提醒。PR #1 的 CI 在移植 `22c1fe2` 的视频白名单后全绿。

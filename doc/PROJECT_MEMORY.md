@@ -373,15 +373,29 @@ The user wanted a small RSI (Recursive/Reflective Self-Improvement) branch that 
 | Navmesh | Rebuilt in memory with Stretch-robot parameters (radius 0.17 m, height 1.41 m) |
 | Runtime | Official Habitat 0.1.7 / Python 3.8; cannot share a process with StreamVLN's Habitat 0.2.4 |
 
-**What is done.**
+**Who did it.** All four commits are dated 2026-10-15, committed by Boyce Yi and executed on the HPC; the worklogs state that code and documents were implemented by a Codex agent. The branch is based on `main@80227d8` and does not touch the G1 code on `online-debug`.
 
-- Reader `dataset=langmap`: instructions, start poses, goals and levels of all 9,314 tasks match the official loader one by one (both concise and detailed descriptions).
-- New backend `langmap_habitat`: a Python 3.9+ core process drives a Python 3.8 native worker subprocess over a line-delimited JSON channel; the policy receives only `Task` and `rgb_path`, goal data never enters the observation.
-- Public trial scene `00861-GLAQ4DNUx5U` (226 tasks): on an H200, the four-task action diagnostic (each task left, forward, right, forward, STOP; 14.0 s) and the six-task distance audit (15.7 s) completed with 0 technical errors.
-- For the six tasks, per-goal and multi-goal queries return identical distances, but all differ from the annotation's stored `min_dist` (by 0.14 to 10.36 m). The source of the discrepancy is unknown.
-- CI once failed at the history-scan step because the 6 reviewed G1 videos on `online-debug` were not in this branch's allow-list; the allow-list was synced (`22c1fe2`).
+**What each commit did.**
 
-**Not done.** Equivalence of formal scoring with the official evaluation path; semantic sensor acceptance; multi-goal sequences; model integration. Fix separate development and comparison lists before tuning any method.
+| Commit | Contents |
+| --- | --- |
+| `7a698a1` reader and offline preflight | `integrations/langmap/upstream.lock.json` pins the official code commit `3f2cd6e`, data revision `b6683a3`, and SHA256 of 8 source files and all 36 annotation files. The new reader `dataset=langmap` (standard library only) builds instructions by the official rules: "Find the X", "Find the X in the Y", region descriptions, unique instance descriptions; honours the 106 officially excluded task IDs (`_langmap_exclusions.py`); `description=concise|detailed` is explicit (upstream infers it from the number of levels); goal coordinates stay in `Episode.reference`, the policy gets only ID and instruction; the 720 multi-goal sequences are counted, never flattened. `verify_loader_parity.py` checks the official `task.py` hash, extracts only its dataset class and runs it with stand-in record classes: instructions, scenes, start poses, goals, goal IDs and levels of all 9,314 tasks match under both description modes. `check_langmap.py` validates annotations without a GPU or scenes, lists missing HM3D files and emits a fingerprint, never a navigation score. Plus 9 synthetic tests, workstream, worklog, THIRD_PARTY note and upstream licence (code MIT, annotations CC BY-NC 4.0). |
+| `4ab4633` native backend on the shared runner | New backend `langmap_habitat`: the Python 3.9+ core launches a persistent Python 3.8 subprocess (`_langmap_worker.py`, Habitat-Sim 0.1.7) and exchanges reset, action, termination and metric requests over line-delimited JSON; the worker rebuilds the navmesh in memory with Stretch parameters, keeps the original start pose, moves 0.25 m / turns 30°, STOP counts as a step without motion; scoring is by final position (geodesic distance to the nearest goal viewpoint < 0.25 m), taking the minimum over per-goal `MultiGoalShortestPath` queries as Habitat-Lab 0.1.7 does, with the grouped query kept as an audit column; SPL uses the recomputed initial distance and the measured 3D path, never the annotation's `min_dist`; glb/navmesh SHA256 recorded; observations expose only an RGB PNG path. Also: `prepare_langmap_example.py` (downloads the three archives of the official public example scene `00861-GLAQ4DNUx5U`, pinned by SHA256 and size, extracting only the needed files), the four-task action and six-task distance configs, `audit_langmap_distances.py`, a Slurm template (1 GPU, 8 CPUs, 32 GB, 15 min), CPU tests with a synthetic worker (errors/timeouts, STOP and truncation, observation privacy, scoring boundaries, download verification), and RUNTIME docs. |
+| `22c1fe2` CI fix | Adds the 6 reviewed G1 videos from `online-debug` to the `check_publication.py` allow-list with a regression test; without it the history scan fails on any branch based on `main`. PR #1 of this memory file ports exactly this fix. |
+| `eddfd3d` acceptance record LM-I1 | H200 results on the public scene: four-task action diagnostic (each task left, forward, right, forward, STOP) in 14.0 s and six-task immediate-STOP distance audit in 15.7 s, both with 0 technical errors and 100% coverage; the four tasks have success/SPL 0 by design with measured paths of 0.44–0.50 m; for the six tasks the per-goal and grouped distances are identical but all 0.14 to 10.36 m smaller than the annotation's stored values, cause unknown. Updates research_status; machine-readable JSON attached. |
+
+**How it helps the research, concretely.**
+
+- The proposal is "fine-grained language navigation + goal verification". R2R-CE has a 3 m success radius and room-level route instructions, so it cannot measure "stopping precisely at the right object"; LangMap has object / room / region / instance levels and a 0.25 m radius, exactly the benchmark where a STOP verifier (G3/B2) and the instruction checklist can show value.
+- It plugs into the same Dataset / Backend / Policy interfaces, so the same policy or judge code can later be evaluated on both benchmarks unchanged; it also proves the project CLI runs real scenes end to end on the HPC (observation → action → STOP → scoring), adding a second compute path.
+- It is as strict as the StreamVLN baseline (pinned versions, hashes, item-by-item parity with the official loader, publication checks), so future results are directly citable; it also caught two traps that would silently corrupt metrics: upstream `NavigationGoal.radius=1.0` is not the success threshold, and the annotation's stored distances disagree with recomputed ones and must not serve as the SPL denominator.
+- It records PlaNaVid, added in the official 2026-10 release (Qwen planner + visual memory + Uni-NaVid low-level policy), as a competitor that later memory comparisons must include.
+
+**Not done, and what to watch.**
+
+- No model result of any kind; equivalence of formal scoring with the official `run.py` evaluation path unconfirmed; the stored-distance discrepancy must be resolved first; semantic sensor not accepted; multi-goal sequences not implemented.
+- The frozen StreamVLN cannot be dropped in: it was trained with 15° turns, 79° HFOV and an RGB-D sensor dictionary; LangMap uses 30° turns, 120° HFOV and exposes only `rgb_path`. The RUNTIME docs state that the existing StreamVLN policy needs its own adaptation. "Which controller runs LangMap" (adapt StreamVLN's action/camera scale, or the proposal's Qwen controller) is the next design decision.
+- Fix separate development and comparison lists over the 36 validation scenes before tuning any method; the public example scene counts as development/acceptance data.
 
 ## 7. Current conclusions and plan
 
@@ -606,3 +620,4 @@ The fingerprint changed. Check out the old commit before `--resume`, or wait for
 ## Hand-off log
 
 - 2026-10-22 · Claude (project thread "Project background and shared memory") · branch `claude/project-thread-xlgb2b` · Read all three branches (`main` / `online-debug` / `LangMap-Integration`) and the shared folder (including the uncommitted 10-14 overview and shuffle s0 analysis), wrote this file and opened PR #1. No experiments were run. Next steps in section 9.
+- 2026-10-22 · Claude (same thread) · At Xin's request, expanded section 6.6 into a commit-by-commit account, the concrete research benefits and the controller-mismatch caveat. CI on PR #1 is green after porting the video allow-list from `22c1fe2`.
