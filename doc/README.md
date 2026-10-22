@@ -25,6 +25,7 @@ The original filenames are the canonical English versions. Each team document or
 | Record important design choices | [Architecture decision records (ADRs)](decisions/README.md) |
 | Record meetings and action items | [Meetings](meetings/README.md) |
 | Organize papers and reports | [Writing](papers/README.md) |
+| Survey memory optimization for frozen VLN policies | [Research surveys](research/README.md) |
 | Cite the work actually used | [Baseline references and version scope](papers/references.md) |
 | Update individual progress | [Team worklogs](worklogs/README.md) |
 | Contribute code or documentation | [Contribution guide](../CONTRIBUTING.md) |
