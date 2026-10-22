@@ -30,7 +30,7 @@
 
 **现在在哪。** G1 还剩 3 个格式/顺序对照（`black`、`shuffle` seed 1、`reverse`）没跑，跑完后才合并到 `main`。论文叙事已经确定为"机制 + 训练无关修复"：STOP 是记忆最脆弱的下游，下一步做 G3/B2（冻结策略上的 STOP 核验器）。
 
-**三个分支。** `main`（基线与失败分析，稳定）、`online-debug`（G1，未完成）、`LangMap-Integration`（LangMap 接入，草稿）。
+**三个分支。** `main`（基线、失败分析与记忆优化综述，稳定）、`online-debug`（G1，未完成）、`LangMap-Integration`（LangMap 接入，草稿）。
 
 ## 2. 这个项目在做什么（白话版）
 
@@ -133,6 +133,7 @@ flowchart LR
 | 2026-10-14 | 全量 `shuffle` seed 0 完成（06:40–12:54 UTC，6.2 h）；总览页重写 | 共享文件夹 `doc/overview/2026-10-14_*`（未提交） |
 | 2026-10-15 | LangMap 读取器、原生 backend、公开场景 GPU 验收；修复跨分支 CI 历史扫描 | [LangMap 验收记录](https://github.com/RealWayTrueX/VLM-Navigation/blob/LangMap-Integration/doc/experiments/2026-10-15_langmap_public_acceptance.zh-CN.md) |
 | 2026-10-22 | 仓库绑定到 Claude 项目；写这份记忆文件（PR #1） | 本文 |
+| 2026-10-22 | 线程"记忆优化方法深度调研"核实 Xin 列出的十篇记忆论文，写成记忆优化文献综述（17 条 gap、8 个双 4090 候选方案、HPC 阶段 LoRA 方案），合并到 `main`（PR #2，合并提交 `2050eab`）；待 Xin 决定是否放开"提示词模板不变"的约束 | `doc/research/memory_survey.zh-CN.md`、`doc/research/notes/` |
 
 ## 5. 代码地图
 
@@ -277,6 +278,8 @@ flowchart TD
 | G3 冻结策略上的 STOP 核验 | 策略说 STOP 时，让另一个 VLM 裁判"比较式"核验 | **变强**，下一步主攻 |
 | G4 条件化检索 + 核验 | 以"还没完成的指令子句"为查询，检索历史帧给裁判 | 成立，但故事从"记忆增强"改为"外部证据核验器" |
 | G5 离线视图重识别基准 | V-JEPA 2.1 vs DINOv2 vs SigLIP 认"这是来过的地方" | 不变，低优先级、workshop 级 |
+
+2026-10-22 另有一份独立的记忆优化文献综述（PR #2，`doc/research/memory_survey.zh-CN.md`，原始笔记在 `doc/research/notes/`）：核实了 Xin 列出的十篇记忆论文，提出 17 条 gap 和 8 个按双 4090 可行性排序的候选方案，并指出 ReInsVLN（arXiv 2610.26545）是文献中唯一在冻结 StreamVLN 全量 val_unseen 上做训练无关包装的工作（靠改提示词；其自家对照 +2.34 pp，CI 含零）。它留给 Xin 的决定是：是否放开本项目"提示词模板不变"的约束（综述第 6.2 节）。
 
 ### 6.4 G1：记忆反事实诊断（2026-10-10 至今）
 
@@ -605,6 +608,7 @@ n = 20 时 SR 的区间宽约 ±20 个百分点。全量跑完后，oracle 和 f
 | G1 已发布分析 | `analysis/g1_memory_probe_{20,full_none,full_v2,full_v2_current}.{json,md,html}`（online-debug） |
 | G1 并排视频 | `demos/2026-10-11_g1_memory_probe_20/`（online-debug） |
 | 文献综述、G1 复盘与 RSI 建议、原始笔记 | `papers/memory_retrieval/`（online-debug） |
+| 记忆优化文献综述（PR #2，10-22） | [research/README.zh-CN.md](research/README.zh-CN.md)、`research/memory_survey.zh-CN.md`、笔记 `research/notes/` |
 | 最新总览页（10-14） | 共享文件夹 `doc/overview/2026-10-14_project_overview.html`（未提交）；10-12 版在 online-debug |
 | StreamVLN 接入说明 | [integrations/streamvln/README.zh-CN.md](../integrations/streamvln/README.zh-CN.md) |
 | LangMap 全部 | `integrations/langmap/`、`doc/workstreams/langmap_integration/`、`doc/experiments/2026-10-15_*`（LangMap-Integration） |
@@ -621,3 +625,4 @@ n = 20 时 SR 的区间宽约 ±20 个百分点。全量跑完后，oracle 和 f
 
 - 2026-10-22 · Claude（项目线程"项目背景与共享记忆"）· 分支 `claude/project-thread-xlgb2b` · 通读 `main` / `online-debug` / `LangMap-Integration` 三个分支与共享文件夹（含未提交的 10-14 总览和 shuffle s0 分析），写成本文件并开 PR #1。没有运行任何实验。下一步见第 9 节。
 - 2026-10-22 · Claude（同一线程）· 应 Xin 提问，把 6.6 节扩写为按提交的说明、对研究的具体帮助和控制器不匹配的提醒。PR #1 的 CI 在移植 `22c1fe2` 的视频白名单后全绿。
+- 2026-10-22 · Claude（项目线程"记忆优化方法深度调研"）· 分支 `claude/project-thread-e4qhkx` · 六条线并行核实 Xin 列出的十篇记忆论文并上下追引（6 篇被误述或半误述：DecoVLN 的"纠错"是训练期纠正微调、MemoryVLN 真名/机制/venue 都对不上、ESceme 无 CVPR 2023 记录等），发现 ReInsVLN（arXiv 2610.26545）是文献中唯一在冻结 StreamVLN 全量 val_unseen 上的训练无关包装（靠改提示词，自家对照 +2.34 pp 且 CI 含零）；写成 `doc/research/memory_survey.zh-CN.md`（含 17 条 gap、8 个双 4090 候选方案排序、HPC 三臂 LoRA 方案）与 `doc/research/notes/`，同步到共享文件夹并开 PR。没有运行任何实验。待 Xin 决断：是否放开"提示词模板不变"的约束（综述第 6.2 节）。 PR #2 已于 2026-10-22 合并到 `main`（合并提交 2050eab）。

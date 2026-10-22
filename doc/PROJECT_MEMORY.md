@@ -30,7 +30,7 @@ English | [简体中文](PROJECT_MEMORY.zh-CN.md)
 
 **Where we are.** G1 still has three format/order controls to run (`black`, `shuffle` seed 1, `reverse`); it merges into `main` only after they finish. The paper narrative is settled as "mechanism + training-free fix": STOP is the most fragile downstream of memory, and the next step is G3/B2 (a STOP verifier on the frozen policy).
 
-**Three branches.** `main` (baseline and failure analysis, stable), `online-debug` (G1, unfinished), `LangMap-Integration` (LangMap integration, draft).
+**Three branches.** `main` (baseline, failure analysis and memory survey, stable), `online-debug` (G1, unfinished), `LangMap-Integration` (LangMap integration, draft).
 
 ## 2. What the project does, in plain language
 
@@ -133,6 +133,7 @@ flowchart LR
 | 2026-10-14 | Full `shuffle` seed 0 done (06:40–12:54 UTC, 6.2 h); overview page rewritten | Shared folder `doc/overview/2026-10-14_*` (uncommitted) |
 | 2026-10-15 | LangMap reader, native backend, public-scene GPU acceptance; cross-branch CI history-scan fix | [LangMap acceptance record](https://github.com/RealWayTrueX/VLM-Navigation/blob/LangMap-Integration/doc/experiments/2026-10-15_langmap_public_acceptance.md) |
 | 2026-10-22 | Repository bound to the Claude project; this memory file written (PR #1) | This page |
+| 2026-10-22 | The thread "Deep research on memory optimization" verified the ten memory papers Xin listed and wrote a memory-optimization literature survey (17 gaps, 8 dual-4090 candidates, a LoRA plan for the HPC stage), merged into `main` (PR #2, merge commit `2050eab`); Xin still has to decide whether to relax the "prompt template unchanged" rule | `doc/research/memory_survey.zh-CN.md`, `doc/research/notes/` |
 
 ## 5. Code map
 
@@ -277,6 +278,8 @@ Five gaps and their status after G1:
 | G3 STOP verification on the frozen policy | When the policy says STOP, let another VLM judge verify comparatively | **Strengthened**; next main line |
 | G4 condition-keyed retrieval + verification | Query past frames by "unresolved instruction clauses" for the judge | Holds, but the story shifts from "memory augmentation" to "external evidence verifier" |
 | G5 offline view re-identification benchmark | V-JEPA 2.1 vs DINOv2 vs SigLIP at recognising "I have been here" | Unchanged, low priority, workshop level |
+
+A separate memory-optimization literature survey was added on 2026-10-22 (PR #2, `doc/research/memory_survey.zh-CN.md`, raw notes in `doc/research/notes/`): it verified the ten memory papers Xin listed, proposes 17 gaps and 8 candidate plans ranked by dual-4090 feasibility, and identifies ReInsVLN (arXiv 2610.26545) as the only published training-free wrapper of a frozen StreamVLN on the full val_unseen split (through prompt changes; its own control gives +2.34 pp with a CI that includes zero). The decision it leaves to Xin: whether to relax this project's "prompt template unchanged" rule (survey section 6.2).
 
 ### 6.4 G1: memory counterfactual diagnostic (2026-10-10 onward)
 
@@ -605,6 +608,7 @@ The fingerprint changed. Check out the old commit before `--resume`, or wait for
 | G1 published analyses | `analysis/g1_memory_probe_{20,full_none,full_v2,full_v2_current}.{json,md,html}` (online-debug) |
 | G1 side-by-side videos | `demos/2026-10-11_g1_memory_probe_20/` (online-debug) |
 | Survey, G1 review and RSI proposals, raw notes | `papers/memory_retrieval/` (online-debug) |
+| Memory-optimization literature survey (PR #2, 10-22) | [research/README.md](research/README.md), `research/memory_survey.zh-CN.md`, notes in `research/notes/` |
 | Latest overview page (10-14) | Shared folder `doc/overview/2026-10-14_project_overview.html` (uncommitted); the 10-12 version is on online-debug |
 | StreamVLN integration guide | [integrations/streamvln/README.md](../integrations/streamvln/README.md) |
 | Everything LangMap | `integrations/langmap/`, `doc/workstreams/langmap_integration/`, `doc/experiments/2026-10-15_*` (LangMap-Integration) |
@@ -621,3 +625,4 @@ The fingerprint changed. Check out the old commit before `--resume`, or wait for
 
 - 2026-10-22 · Claude (project thread "Project background and shared memory") · branch `claude/project-thread-xlgb2b` · Read all three branches (`main` / `online-debug` / `LangMap-Integration`) and the shared folder (including the uncommitted 10-14 overview and shuffle s0 analysis), wrote this file and opened PR #1. No experiments were run. Next steps in section 9.
 - 2026-10-22 · Claude (same thread) · At Xin's request, expanded section 6.6 into a commit-by-commit account, the concrete research benefits and the controller-mismatch caveat. CI on PR #1 is green after porting the video allow-list from `22c1fe2`.
+- 2026-10-22 · Claude (project thread "Deep research on memory optimization") · branch `claude/project-thread-e4qhkx` · Verified the ten memory papers Xin listed along six parallel research lines with citation chasing (six are misdescribed or half-misdescribed: DecoVLN's "correction" is training-time corrective finetuning, MemoryVLN's real title/mechanism/venue do not match, ESceme has no CVPR 2023 record, etc.); found that ReInsVLN (arXiv 2610.26545) is the only published training-free wrapper of frozen StreamVLN on the full val_unseen split (via prompt changes; its own control gives +2.34 pp with a CI that includes zero). Wrote `doc/research/memory_survey.zh-CN.md` (17 gaps, 8 ranked dual-4090 candidates, a three-arm LoRA plan for the HPC stage) plus `doc/research/notes/`, synced them to the shared folder and opened a PR. No experiments were run. Decision pending from Xin: whether to relax the "prompt template unchanged" rule (survey section 6.2). PR #2 was merged into `main` on 2026-10-22 (merge commit 2050eab).
