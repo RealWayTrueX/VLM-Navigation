@@ -455,6 +455,15 @@ STOP 终点（共同主终点）：
 
 ### 8.5 分支策略
 
+截至 2026-10-22 各分支的最新提交：
+
+| 分支 | 最新提交 | 内容 | 状态 |
+| --- | --- | --- | --- |
+| `main` | `2050eab`（10-22） | 框架、正式 R2R 基线、804 失败分析、双语看板；PR #2 合入的记忆优化文献综述 `doc/research/` | 稳定 |
+| `online-debug` | `c312f83`（10-14） | G1 记忆反事实诊断的代码、报告与演示视频；`black`、`shuffle` seed 1、`reverse` 尚未跑 | 进行中，未合并 |
+| `LangMap-Integration` | `eddfd3d`（10-15） | LangMap 读取器、原生 Habitat 0.1.7 worker、H200 公开场景验收 LM-I1、CI 视频白名单修复 | 草稿，未合并 |
+| `claude/project-thread-xlgb2b` | PR #1 | 本文件（项目记忆与交接手册）及移植的视频白名单修复 | 待 Xin 审阅合并 |
+
 - `main` 只收完成并审阅的工作；G1 全部 8 个模式完成前不合并 `online-debug`。
 - `LangMap-Integration` 基于 `main`，与 `online-debug` 独立；两边的 CI 历史扫描共享视频白名单。
 - PR 用 `.github/PULL_REQUEST_TEMPLATE.md` 的三段：改动与动机、验证、文档与公开范围。

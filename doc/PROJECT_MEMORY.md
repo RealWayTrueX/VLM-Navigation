@@ -455,6 +455,15 @@ Figure 1 = ladder + CI; Figure 2 = outcome categories / dual scoring. A second-c
 
 ### 8.5 Branch policy
 
+Branch heads as of 2026-10-22:
+
+| Branch | Latest commit | Contents | Status |
+| --- | --- | --- | --- |
+| `main` | `2050eab` (10-22) | Framework, formal R2R baseline, 804-failure analysis, bilingual atlas; memory-optimization literature survey in `doc/research/` merged from PR #2 | Stable |
+| `online-debug` | `c312f83` (10-14) | Code, reports and demo videos of the G1 memory counterfactual diagnostic; `black`, `shuffle` seed 1 and `reverse` not run yet | In progress, unmerged |
+| `LangMap-Integration` | `eddfd3d` (10-15) | LangMap reader, native Habitat 0.1.7 worker, H200 public-scene acceptance LM-I1, CI video allow-list fix | Draft, unmerged |
+| `claude/project-thread-xlgb2b` | PR #1 | This file (project memory and hand-off manual) plus the ported video allow-list fix | Awaiting Xin's review and merge |
+
 - `main` takes only finished, reviewed work; `online-debug` is not merged until all 8 G1 modes are done.
 - `LangMap-Integration` is based on `main` and independent of `online-debug`; both share the video allow-list for the CI history scan.
 - PRs follow the three sections of `.github/PULL_REQUEST_TEMPLATE.md`: change and motivation, validation, documentation and publication scope.
