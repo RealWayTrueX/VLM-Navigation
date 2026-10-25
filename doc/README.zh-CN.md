@@ -15,6 +15,7 @@
 | 比较主流基线方法及版本 | [基线背景](experiments/2026-09-17_baseline_context.zh-CN.md) |
 | 理解组件与执行流程 | [架构](architecture.zh-CN.md) |
 | 确认哪些内容可以提交 | [公开与内部协作边界](collaboration.zh-CN.md) |
+| 接手工作或切换 agent 前先读 | [项目记忆与交接日志](PROJECT_MEMORY.zh-CN.md) |
 | 查看已有证据与未完成项目 | [研究状态](research_status.zh-CN.md) |
 | 查看真实 R2R 基线进展 | [基线实测](experiments/2026-09-16_r2r_baseline.zh-CN.md) |
 | 对齐 LangMap 接入与 HPC 验收进度 | [LangMap 实验记录](experiments/2026-10-15_langmap_public_acceptance.zh-CN.md) |

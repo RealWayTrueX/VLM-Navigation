@@ -15,6 +15,7 @@ The original filenames are the canonical English versions. Each team document or
 | Compare representative baseline methods and versions | [Baseline context](experiments/2026-09-17_baseline_context.md) |
 | Understand components and execution | [Architecture](architecture.md) |
 | Check what can be committed | [Public and internal collaboration boundaries](collaboration.md) |
+| Pick up work or switch agents | [Project memory and hand-off log](PROJECT_MEMORY.md) |
 | Review available evidence and unfinished work | [Research status](research_status.md) |
 | Review real R2R baseline progress | [Measured baseline results](experiments/2026-09-16_r2r_baseline.md) |
 | Align LangMap integration and HPC acceptance progress | [LangMap experiment record](experiments/2026-10-15_langmap_public_acceptance.md) |
