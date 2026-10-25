@@ -17,6 +17,7 @@ The original filenames are the canonical English versions. Each team document or
 | Check what can be committed | [Public and internal collaboration boundaries](collaboration.md) |
 | Review available evidence and unfinished work | [Research status](research_status.md) |
 | Review real R2R baseline progress | [Measured baseline results](experiments/2026-09-16_r2r_baseline.md) |
+| Align LangMap integration and HPC acceptance progress | [LangMap experiment record](experiments/2026-10-15_langmap_public_acceptance.md) |
 | View accepted navigation recordings and individual results | [8 research demonstrations](demos/2026-09-16/README.md) |
 | Review the interface decomposition and tests | [Modular migration acceptance](experiments/modular_migration.md) |
 | Claim or hand over tasks | [Workstreams](workstreams/README.md) |

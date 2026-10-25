@@ -1,0 +1,43 @@
+{
+  "dataset": {
+    "type": "langmap",
+    "options": {
+      "path": "${VLN_LANGMAP_RUNTIME_ROOT}/data/LangMap/annotations",
+      "scenes_root": "${VLN_LANGMAP_RUNTIME_ROOT}/data/hm3d/val",
+      "scenes": ["00861-GLAQ4DNUx5U"],
+      "description": "concise",
+      "episode_ids": [
+        "00861-GLAQ4DNUx5U_instance_0",
+        "00861-GLAQ4DNUx5U_region_0",
+        "00861-GLAQ4DNUx5U_room_0",
+        "00861-GLAQ4DNUx5U_object_0"
+      ]
+    }
+  },
+  "backend": {
+    "type": "langmap_habitat",
+    "options": {
+      "python_path": "${VLN_LANGMAP_RUNTIME_ROOT}/envs/langmap-sim/bin/python",
+      "observations_dir": "${VLN_LANGMAP_RUNTIME_ROOT}/outputs/${VLN_LANGMAP_RUN_ID}/observations",
+      "scenes_root": "${VLN_LANGMAP_RUNTIME_ROOT}/data/hm3d/val",
+      "scene_dataset_config_path": "${VLN_LANGMAP_RUNTIME_ROOT}/data/hm3d/val/hm3d_annotated_example_basis.scene_dataset_config.json",
+      "gpu_device_id": 0,
+      "max_steps": 500,
+      "worker_env": {
+        "HABITAT_SIM_FORCE_EGL_OFFSCREEN": "1",
+        "LD_PRELOAD": "${VLN_LANGMAP_GL_PRELOAD}",
+        "__EGL_VENDOR_LIBRARY_FILENAMES": "${VLN_LANGMAP_EGL_VENDOR_JSON}"
+      }
+    }
+  },
+  "policy": {
+    "type": "scripted",
+    "options": {"actions": ["left", "forward", "right", "forward", "stop"]}
+  },
+  "run": {
+    "max_steps": 5,
+    "seed": 20261015,
+    "fail_fast": true,
+    "label": "LangMap public example scripted interface diagnostic; not a model benchmark"
+  }
+}

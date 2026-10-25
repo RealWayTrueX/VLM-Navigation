@@ -21,6 +21,9 @@ only a diff does not itself establish permission.
 | SigLIP vision tower | Exact revisions are pinned in experiment records | [Official Google model page](https://huggingface.co/google/siglip-so400m-patch14-384). Obtain weights and accompanying files separately; do not infer sharing rights from a library license. |
 | R2R-CE task annotations | R2R_VLNCE_v1-3 | [Official VLN-CE data instructions](https://jacobkrantz.github.io/vlnce/data). This repository does not bundle real annotations or training trajectories. |
 | Matterport3D scenes | Obtained as needed for the task | Follow the access procedure on the [official Matterport3D page](https://niessner.github.io/Matterport/). This repository does not include scenes, navigation files, or download entry points that bypass access restrictions. |
+| LangMap / PlaNaVid code | `3f2cd6e37a7f06818f515b480b0e81293a8269af` | [Official source](https://github.com/bo-miao/LangMap/tree/3f2cd6e37a7f06818f515b480b0e81293a8269af). Root license declares MIT for code. Instruction templates and task exclusions are adapted with [the upstream notice](integrations/langmap/UPSTREAM_LICENSE.txt). |
+| LangMap annotations | `b6683a38d5ed441114cd62bc6426948b3d07a53f` | [Official dataset](https://huggingface.co/datasets/bo-miao/LangMap). CC BY-NC 4.0; annotations are downloaded separately, not distributed here. |
+| HM3D / HM3D-Sem scenes | Not downloaded or tested in the LangMap offline phase | Obtain through [HM3D](https://aihabitat.org/datasets/hm3d/) and [HM3D-Sem](https://aihabitat.org/datasets/hm3d-semantics/) under their own access terms; existing MP3D assets do not substitute. |
 
 These findings apply to the specified snapshots, not necessarily to later
 versions or every third-party component they contain. Preserve the notices

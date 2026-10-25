@@ -23,6 +23,11 @@ with the same seed. See the [modular migration report](doc/experiments/modular_m
 for the scope of that evidence. Team documents and reports provide separate
 English and Chinese versions with language links at the top of each page.
 
+[LangMap integration](integrations/langmap/README.md) provides a pinned reader,
+public-example preparation and a model-independent backend for the shared
+runner. See the [scripted project entry point](integrations/langmap/RUNTIME.md).
+CPU integration tests pass; the new registered backend still needs GPU acceptance.
+
 ## Repository layout
 
 | Location | Purpose | Tracked in Git? |

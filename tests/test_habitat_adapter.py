@@ -16,6 +16,8 @@ class OptionalImportBoundaryTests(unittest.TestCase):
     def test_adapter_imports_do_not_load_optional_runtime(self):
         source = str(Path(__file__).resolve().parents[1] / 'src')
         code = ('import sys; import vln_robot.backends.habitat; '
+                'import vln_robot.backends.langmap_habitat; '
+                'import vln_robot.backends._langmap_worker; '
                 'import vln_robot.policies.streamvln; '
                 'assert not any(x in sys.modules for x in '
                 '("torch", "numpy", "habitat", "habitat_sim", "transformers"))')
