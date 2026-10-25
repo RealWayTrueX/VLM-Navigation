@@ -133,7 +133,8 @@ flowchart LR
 | 2026-10-14 | 全量 `shuffle` seed 0 完成（06:40–12:54 UTC，6.2 h）；总览页重写 | 共享文件夹 `doc/overview/2026-10-14_*`（未提交） |
 | 2026-10-15 | LangMap 读取器、原生 backend、公开场景 GPU 验收；修复跨分支 CI 历史扫描 | [LangMap 验收记录](https://github.com/RealWayTrueX/VLM-Navigation/blob/LangMap-Integration/doc/experiments/2026-10-15_langmap_public_acceptance.zh-CN.md) |
 | 2026-10-22 | 仓库绑定到 Claude 项目；写这份记忆文件（PR #1） | 本文 |
-| 2026-10-22 | 线程"记忆优化方法深度调研"核实 Xin 列出的十篇记忆论文，写成记忆优化文献综述（17 条 gap、8 个双 4090 候选方案、HPC 阶段 LoRA 方案），合并到 `main`（PR #2，合并提交 `2050eab`）；待 Xin 决定是否放开"提示词模板不变"的约束 | `doc/research/memory_survey.zh-CN.md`、`doc/research/notes/` |
+| 2026-10-22 | 线程"记忆优化方法深度调研"核实 Xin 列出的十篇记忆论文，写成记忆优化文献综述（17 条 gap、8 个双 4090 候选方案、HPC 阶段 LoRA 方案），合并到 `main`（PR #2，合并提交 `2050eab`）；是否放开"提示词模板不变"的约束的决定见 2026-10-25 行 | `doc/research/memory_survey.zh-CN.md`、`doc/research/notes/` |
+| 2026-10-25 | Xin 决定放开"提示词模板不变"的约束，记为 ADR 0002：改提示词的干预作为单独报告的一族实验臂，固定提示词臂（记忆槽、外部闸门）仍承担论文主张；综述 7.2 节日程把文本臂 1（ReInsVLN reminder-only 同机复现）提前到第 1–2 周 | [ADR 0002](https://github.com/RealWayTrueX/VLM-Navigation/pull/3)（PR #3，待合并）、[综述 6.2 节](research/memory_survey.zh-CN.md) |
 
 ## 5. 代码地图
 
@@ -443,6 +444,7 @@ STOP 终点（共同主终点）：
 - 技术错误、缺失、导航失败分开统计；指标缺失写"未测"，不填 0。
 - 方法开发用 train split 或独立开发集；val_unseen 只评一次。
 - 任何代码改动都改变运行指纹；只在两次运行之间拉取代码。
+- 2026-10-25 起（ADR 0002）：允许改 StreamVLN 提示词文本的干预，但作为单独一族实验臂报告，不并入 `--memory-mode` 阶梯；每个文本臂声明注入文本与决策调用序号并入库版本化，确定性检查改为固定种子下重复运行同一 20 回合子集（只用于确定性），并与固定提示词臂报告同样的 G1 后终点（超时率、停止者内 SR、强制停止 SR、入圈后错停、首次分歧步、配对 ΔSR 区间与 exact McNemar）。固定提示词臂保留配对协议与前 32 动作一致性检查，继续承担论文主张。改为"文本注入作为主方法"需要新的 ADR。
 
 ### 8.4 公开边界
 
@@ -622,7 +624,7 @@ n = 20 时 SR 的区间宽约 ±20 个百分点。全量跑完后，oracle 和 f
 | StreamVLN 接入说明 | [integrations/streamvln/README.zh-CN.md](../integrations/streamvln/README.zh-CN.md) |
 | LangMap 全部 | `integrations/langmap/`、`doc/workstreams/langmap_integration/`、`doc/experiments/2026-10-15_*`（LangMap-Integration） |
 | 协作与公开边界 | [collaboration.zh-CN.md](collaboration.zh-CN.md)、[CONTRIBUTING.md](../CONTRIBUTING.md)、[SECURITY.md](../SECURITY.md) |
-| 设计决策 | [decisions/0001-components-and-publication.zh-CN.md](decisions/0001-components-and-publication.zh-CN.md) |
+| 设计决策 | [decisions/0001-components-and-publication.zh-CN.md](decisions/0001-components-and-publication.zh-CN.md)；ADR 0002（放开提示词约束）在 [PR #3](https://github.com/RealWayTrueX/VLM-Navigation/pull/3)，合并后为 `decisions/0002-prompt-template-relaxed.zh-CN.md` |
 
 ## 15. 协作环境备注
 
@@ -635,3 +637,5 @@ n = 20 时 SR 的区间宽约 ±20 个百分点。全量跑完后，oracle 和 f
 - 2026-10-22 · Claude（项目线程"项目背景与共享记忆"）· 分支 `claude/project-thread-xlgb2b` · 通读 `main` / `online-debug` / `LangMap-Integration` 三个分支与共享文件夹（含未提交的 10-14 总览和 shuffle s0 分析），写成本文件并开 PR #1。没有运行任何实验。下一步见第 9 节。
 - 2026-10-22 · Claude（同一线程）· 应 Xin 提问，把 6.6 节扩写为按提交的说明、对研究的具体帮助和控制器不匹配的提醒。PR #1 的 CI 在移植 `22c1fe2` 的视频白名单后全绿。
 - 2026-10-22 · Claude（项目线程"记忆优化方法深度调研"）· 分支 `claude/project-thread-e4qhkx` · 六条线并行核实 Xin 列出的十篇记忆论文并上下追引（6 篇被误述或半误述：DecoVLN 的"纠错"是训练期纠正微调、MemoryVLN 真名/机制/venue 都对不上、ESceme 无 CVPR 2023 记录等），发现 ReInsVLN（arXiv 2610.26545）是文献中唯一在冻结 StreamVLN 全量 val_unseen 上的训练无关包装（靠改提示词，自家对照 +2.34 pp 且 CI 含零）；写成 `doc/research/memory_survey.zh-CN.md`（含 17 条 gap、8 个双 4090 候选方案排序、HPC 三臂 LoRA 方案）与 `doc/research/notes/`，同步到共享文件夹并开 PR。没有运行任何实验。待 Xin 决断：是否放开"提示词模板不变"的约束（综述第 6.2 节）。 PR #2 已于 2026-10-22 合并到 `main`（合并提交 2050eab）。
+- 2026-10-25 · Claude（项目线程"记忆优化方法深度调研"）· 分支 `claude/project-thread-e4qhkx` · Xin 决定放开"提示词模板不变"的约束（原话："放开该约束"）。写成 ADR 0002（中英）并更新综述第 1、6、6.2、7.1、7.2 节（文本臂 1 提前到第 1–2 周的策略 GPU 空闲时段），开 PR #3，共享文件夹同步。工作设计按综述的选项 B；若 Xin 指定选项 C，需新 ADR。没有运行任何实验。
+- 2026-10-25 · Claude（项目线程"项目背景与共享记忆"）· 分支 `claude/project-thread-xlgb2b` · 按调研线程的请求把 ADR 0002 记入第 4 节时间线、第 8.3 节实验协议、第 14 节文件索引和本日志。ADR 0002 的链接暂指向 PR #3；PR #3 合并进 `main` 后可改为相对链接 `decisions/0002-prompt-template-relaxed.zh-CN.md`。没有运行任何实验。
