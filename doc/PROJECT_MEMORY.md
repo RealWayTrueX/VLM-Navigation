@@ -30,7 +30,7 @@ English | [简体中文](PROJECT_MEMORY.zh-CN.md)
 
 **Where we are.** G1 still has three format/order controls to run (`black`, `shuffle` seed 1, `reverse`); it merges into `main` only after they finish. The paper narrative is settled as "mechanism + training-free fix": STOP is the most fragile downstream of memory, and the next step is G3/B2 (a STOP verifier on the frozen policy).
 
-**Three branches.** `main` (baseline, failure analysis and memory survey, stable), `online-debug` (G1, unfinished), `LangMap-Integration` (LangMap integration, draft).
+**Branches.** `main` (baseline, failure analysis, memory survey, ADR 0002, LangMap integration and this memory file; stable) and `online-debug` (G1, unfinished, the only unmerged work branch); `LangMap-Integration` was merged into `main` via PR #4 on 2026-10-25.
 
 ## 2. What the project does, in plain language
 
@@ -103,7 +103,7 @@ flowchart LR
 | Role | Who / what | Notes |
 | --- | --- | --- |
 | Project lead | Xin (GitHub `RealWayTrueX`) | All baseline, failure-analysis and G1 commits; communicates in Chinese |
-| LangMap integration | Boyce Yi (committer on `LangMap-Integration`) | Ran acceptance on the HPC; implementation and write-up by a Codex agent |
+| LangMap integration | Boyce Yi (GitHub `Yiozolm`, committer on `LangMap-Integration`, PR #4) | Ran acceptance on the HPC; implementation and write-up by a Codex agent |
 | Early engineering agent | Called "engineering collaboration agent" in the docs | Did the 2026-09-16 modularisation |
 | Server agent | Follows section 7 of `doc/overview/*.html` | Runs G1 full sets and publishes analyses |
 | This time | Claude (project thread "Project background and shared memory") | Wrote this file |
@@ -131,10 +131,11 @@ flowchart LR
 | 2026-10-12 | Full `none`, `oracle`, `foreign` done; STOP collapse discovered; protocol amendment (4 format-preserving controls, STOP endpoints, rules R1–R6); first overview page | "Amendment 2026-10-12" in the [G1 record](https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/experiments/2026-10-10_g1_memory_probe.md) |
 | 2026-10-13 | Full `current` done (resumed by a GPU-idle guard script) | Same |
 | 2026-10-14 | Full `shuffle` seed 0 done (06:40–12:54 UTC, 6.2 h); overview page rewritten | Shared folder `doc/overview/2026-10-14_*` (uncommitted) |
-| 2026-10-15 | LangMap reader, native backend, public-scene GPU acceptance; cross-branch CI history-scan fix | [LangMap acceptance record](https://github.com/RealWayTrueX/VLM-Navigation/blob/LangMap-Integration/doc/experiments/2026-10-15_langmap_public_acceptance.md) |
+| 2026-10-15 | LangMap reader, native backend, public-scene GPU acceptance; cross-branch CI history-scan fix | [LangMap acceptance record](experiments/2026-10-15_langmap_public_acceptance.md) |
 | 2026-10-22 | Repository bound to the Claude project; this memory file written (PR #1) | This page |
 | 2026-10-22 | The thread "Deep research on memory optimization" verified the ten memory papers Xin listed and wrote a memory-optimization literature survey (17 gaps, 8 dual-4090 candidates, a LoRA plan for the HPC stage), merged into `main` (PR #2, merge commit `2050eab`); for the decision on relaxing the "prompt template unchanged" rule see the 2026-10-25 row | `doc/research/memory_survey.zh-CN.md`, `doc/research/notes/` |
-| 2026-10-25 | Xin relaxed the "prompt template unchanged" rule, recorded as ADR 0002: prompt-text interventions run as a separately reported arm family while the fixed-prompt arms (memory slots, external gates) keep the paper's claim; the survey's section 7.2 schedule moves text arm 1 (ReInsVLN reminder-only replication) to weeks 1–2 | [ADR 0002](https://github.com/RealWayTrueX/VLM-Navigation/pull/3) (PR #3, not merged yet), [survey section 6.2](research/memory_survey.zh-CN.md) |
+| 2026-10-25 | Xin relaxed the "prompt template unchanged" rule, recorded as ADR 0002: prompt-text interventions run as a separately reported arm family while the fixed-prompt arms (memory slots, external gates) keep the paper's claim; the survey's section 7.2 schedule moves text arm 1 (ReInsVLN reminder-only replication) to weeks 1–2 | [ADR 0002](decisions/0002-prompt-template-relaxed.md) (PR #3), [survey section 6.2](research/memory_survey.zh-CN.md) |
+| 2026-10-25 | Three PRs merged into `main` the same day: PR #3 (ADR 0002 and survey updates, `67e6c4b`), PR #4 (all of `LangMap-Integration`, `44d6257`) and PR #1 (this memory file and the video allow-list, `5af700e`); `online-debug` is now the only unmerged work branch | [ADR 0002](decisions/0002-prompt-template-relaxed.md), [LangMap acceptance record](experiments/2026-10-15_langmap_public_acceptance.md), this file |
 
 ## 5. Code map
 
@@ -178,7 +179,7 @@ tests/                         unittest (CI runs on Python 3.9 and 3.12)
 doc/                           All team documents, bilingual
 ```
 
-The LangMap branch adds `integrations/langmap/`, `src/vln_robot/backends/langmap_habitat.py` + `_langmap_worker.py`, `src/vln_robot/datasets/langmap.py`, `scripts/check_langmap.py`, and others.
+The LangMap integration (on `main` since PR #4) adds `integrations/langmap/`, `src/vln_robot/backends/langmap_habitat.py` + `_langmap_worker.py`, `src/vln_robot/datasets/langmap.py`, `scripts/check_langmap.py`, and others.
 
 ### 5.2 Two entry points and why they are separate
 
@@ -364,7 +365,7 @@ The user wanted a small RSI (Recursive/Reflective Self-Improvement) branch that 
 - **P2 optional (within-episode memory-mode self-consistency STOP gate)**: when the policy emits STOP, rerun that boundary once with another in-distribution memory (recent or shuffle) and accept only if both STOP. No oracle, no cross-episode state.
 - **Explicitly not doing**: accumulating memory/rules across episodes on val_unseen (11 scenes, about 167 episodes each; after a few episodes "unseen" is no longer unseen); test-time LoRA; sidecar VLM self-judged success driving updates.
 
-### 6.6 LangMap integration (2026-10-15, `LangMap-Integration` branch)
+### 6.6 LangMap integration (2026-10-15, `LangMap-Integration` branch; merged into `main` via PR #4 on 2026-10-25)
 
 **What LangMap is.** A fine-grained language navigation benchmark (official release `bo-miao/LangMap`, code commit `3f2cd6e`, data revision `b6683a3` pinned) on 36 HM3D-Sem validation scenes, with goals at four levels: object 1,460, room 2,289, region 2,687, instance 2,878; 9,420 tasks minus 106 official exclusions = **9,314 single-goal tasks**, plus 720 multi-goal sequences (counted, not loaded). It gives the proposal a second benchmark for fine-grained goal evaluation.
 
@@ -457,17 +458,17 @@ Figure 1 = ladder + CI; Figure 2 = outcome categories / dual scoring. A second-c
 
 ### 8.5 Branch policy
 
-Branch heads as of 2026-10-22:
+Branch state as of 2026-10-25:
 
 | Branch | Latest commit | Contents | Status |
 | --- | --- | --- | --- |
-| `main` | `2050eab` (10-22) | Framework, formal R2R baseline, 804-failure analysis, bilingual atlas; memory-optimization literature survey in `doc/research/` merged from PR #2 | Stable |
+| `main` | `5af700e` (10-25) | Framework, formal R2R baseline, 804-failure analysis, bilingual atlas; memory-optimization literature survey in `doc/research/` (PR #2); ADR 0002 (PR #3); LangMap integration (PR #4); this memory file (PR #1) | Stable |
 | `online-debug` | `c312f83` (10-14) | Code, reports and demo videos of the G1 memory counterfactual diagnostic; `black`, `shuffle` seed 1 and `reverse` not run yet | In progress, unmerged |
-| `LangMap-Integration` | `eddfd3d` (10-15) | LangMap reader, native Habitat 0.1.7 worker, H200 public-scene acceptance LM-I1, CI video allow-list fix | Draft, unmerged |
-| `claude/project-thread-xlgb2b` | PR #1 | This file (project memory and hand-off manual) plus the ported video allow-list fix | Awaiting Xin's review and merge |
+| `LangMap-Integration` | `eddfd3d` (10-15) | LangMap reader, native Habitat 0.1.7 worker, H200 public-scene acceptance LM-I1, CI video allow-list fix | Merged into `main` via PR #4 on 10-25 |
+| `claude/project-thread-xlgb2b` | `0f319a6` (10-25) | This file (project memory and hand-off manual) plus the ported video allow-list fix | Merged into `main` via PR #1 on 10-25; later updates go through new PRs |
 
 - `main` takes only finished, reviewed work; `online-debug` is not merged until all 8 G1 modes are done.
-- `LangMap-Integration` is based on `main` and independent of `online-debug`; both share the video allow-list for the CI history scan.
+- `LangMap-Integration` is merged; further LangMap work branches off `main`. The video allow-list for the CI history scan is on `main`, so new branches based on `main` no longer need to port it.
 - PRs follow the three sections of `.github/PULL_REQUEST_TEMPLATE.md`: change and motivation, validation, documentation and publication scope.
 
 ## 9. Next steps (in order, ready to execute)
@@ -539,7 +540,7 @@ bash scripts/run_legacy.sh --stage full --run-id <id> --gpus 0,1 [--memory-mode 
 python integrations/streamvln/tests/memory_probe_harness.py --upstream "$VLN_STREAMVLN_ROOT"   # validate the patch without a GPU
 ```
 
-**HPC (LangMap):** see `integrations/langmap/RUNTIME.md` on the LangMap branch; essentially `PYTHONPATH=src python -m vln_robot validate --config configs/examples/langmap_public_scripted.json` then `sbatch integrations/langmap/slurm/public_scripted.slurm`.
+**HPC (LangMap):** see [integrations/langmap/RUNTIME.md](../integrations/langmap/RUNTIME.md); essentially `PYTHONPATH=src python -m vln_robot validate --config configs/examples/langmap_public_scripted.json` then `sbatch integrations/langmap/slurm/public_scripted.slurm`.
 
 ## 12. Glossary
 
@@ -622,9 +623,9 @@ The fingerprint changed. Check out the old commit before `--resume`, or wait for
 | Memory-optimization literature survey (PR #2, 10-22) | [research/README.md](research/README.md), `research/memory_survey.zh-CN.md`, notes in `research/notes/` |
 | Latest overview page (10-14) | Shared folder `doc/overview/2026-10-14_project_overview.html` (uncommitted); the 10-12 version is on online-debug |
 | StreamVLN integration guide | [integrations/streamvln/README.md](../integrations/streamvln/README.md) |
-| Everything LangMap | `integrations/langmap/`, `doc/workstreams/langmap_integration/`, `doc/experiments/2026-10-15_*` (LangMap-Integration) |
+| Everything LangMap | [integrations/langmap/README.md](../integrations/langmap/README.md), `doc/workstreams/langmap_integration/`, [LangMap acceptance record](experiments/2026-10-15_langmap_public_acceptance.md) (all on `main` since PR #4) |
 | Collaboration and publication boundary | [collaboration.md](collaboration.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md) |
-| Design decisions | [decisions/0001-components-and-publication.md](decisions/0001-components-and-publication.md); ADR 0002 (relaxed prompt rule) is in [PR #3](https://github.com/RealWayTrueX/VLM-Navigation/pull/3), `decisions/0002-prompt-template-relaxed.md` once merged |
+| Design decisions | [decisions/0001-components-and-publication.md](decisions/0001-components-and-publication.md), [decisions/0002-prompt-template-relaxed.md](decisions/0002-prompt-template-relaxed.md) (ADR 0002, relaxed prompt rule, PR #3) |
 
 ## 15. Collaboration environment notes
 
@@ -639,3 +640,4 @@ The fingerprint changed. Check out the old commit before `--resume`, or wait for
 - 2026-10-22 · Claude (project thread "Deep research on memory optimization") · branch `claude/project-thread-e4qhkx` · Verified the ten memory papers Xin listed along six parallel research lines with citation chasing (six are misdescribed or half-misdescribed: DecoVLN's "correction" is training-time corrective finetuning, MemoryVLN's real title/mechanism/venue do not match, ESceme has no CVPR 2023 record, etc.); found that ReInsVLN (arXiv 2610.26545) is the only published training-free wrapper of frozen StreamVLN on the full val_unseen split (via prompt changes; its own control gives +2.34 pp with a CI that includes zero). Wrote `doc/research/memory_survey.zh-CN.md` (17 gaps, 8 ranked dual-4090 candidates, a three-arm LoRA plan for the HPC stage) plus `doc/research/notes/`, synced them to the shared folder and opened a PR. No experiments were run. Decision pending from Xin: whether to relax the "prompt template unchanged" rule (survey section 6.2). PR #2 was merged into `main` on 2026-10-22 (merge commit 2050eab).
 - 2026-10-25 · Claude (project thread "Deep research on memory optimization") · branch `claude/project-thread-e4qhkx` · Xin relaxed the "prompt template unchanged" rule ("放开该约束"). Wrote ADR 0002 (bilingual), updated survey sections 1, 6, 6.2, 7.1 and 7.2 (text arm 1 moved to the policy-GPU idle slot of weeks 1–2), opened PR #3 and synced the shared folder. Working design follows the survey's option B; option C would need a new ADR. No experiments were run.
 - 2026-10-25 · Claude (project thread "Project background and shared memory") · branch `claude/project-thread-xlgb2b` · At the survey thread's request, recorded ADR 0002 in the section 4 timeline, the section 8.3 protocol, the section 14 file index and this log. The ADR 0002 links point at PR #3 for now; once PR #3 is merged into `main` they can become the relative link `decisions/0002-prompt-template-relaxed.md`. No experiments were run.
+- 2026-10-25 · Claude (project thread "Project background and shared memory") · PR #1 was merged into `main` by Xin (`5af700e`); PR #3 (ADR 0002) and PR #4 (LangMap-Integration) were merged the same day. This update switches the ADR 0002 and LangMap links to relative links, updates the branch state in sections 1 and 8.5 and adds a timeline row; shared-folder copies synced. No experiments were run. Next steps remain those of section 9.
