@@ -14,6 +14,11 @@ from pathlib import Path
 import subprocess
 import sys
 
+# Sibling standard-library helper; callers may load this file by path only.
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.append(str(Path(__file__).resolve().parent))
+import memory_probe  # noqa: E402
+
 SCHEMA_VERSION = 1
 DATASET = 'R2R_VLNCE_v1-3'
 REQUIRED_METRICS = ('success', 'spl', 'oracle_success', 'distance_to_goal')
@@ -292,6 +297,7 @@ def prepare_run(args):
         'source_files': {name: sha256_file(source / name) for name in tracked if (source / name).is_file()},
         'eval_support_sha256': sha256_file(__file__),
         'run_wrapper_sha256': sha256_file(Path(__file__).with_name('run_eval.sh')),
+        'memory_probe_sha256': sha256_file(Path(__file__).with_name('memory_probe.py')),
         'habitat_source_commits': {
             path.name: subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path, text=True).strip()
             for path in (root / 'src').glob('habitat*') if (path / '.git').exists()},
@@ -321,7 +327,9 @@ def prepare_run(args):
         'parameters': {'num_frames': 32, 'num_history': 8, 'num_future_steps': 4,
                        'model_max_length': 4096, 'seed': args.seed, 'save_video': args.save_video,
                        'cuda_visible_devices': args.gpus, 'world_size': len(args.gpus.split(',')),
-                       'sim_gpu_ids': args.sim_gpu_ids},
+                       'sim_gpu_ids': args.sim_gpu_ids,
+                       'memory_mode': getattr(args, 'memory_mode', memory_probe.DEFAULT_MODE),
+                       'memory_seed': int(getattr(args, 'memory_seed', 0))},
         'seed_protocol': 'first four SHA256 bytes of decimal base seed + NUL + canonical episode key',
     }
     run.mkdir(parents=True, exist_ok=True)
@@ -361,6 +369,8 @@ def main():
     init.add_argument('--gpus', required=True)
     init.add_argument('--sim-gpu-ids', required=True)
     init.add_argument('--seed', type=int, default=20260915)
+    init.add_argument('--memory-mode', default=memory_probe.DEFAULT_MODE, choices=sorted(memory_probe.MODES))
+    init.add_argument('--memory-seed', type=int, default=0)
     init.add_argument('--save-video', action='store_true')
     init.add_argument('--resume', action='store_true')
     args = parser.parse_args()

@@ -1,0 +1,180 @@
+{
+  "collection": "G1 memory probe 20-episode side-by-side videos",
+  "generated_from": "g1_20_uniform vs g1_20_none vs g1_20_foreign",
+  "items": [
+    {
+      "file": "01_2azQ1b91cZZ_ep495_uniform_vs_none_vs_foreign.mp4",
+      "scene": "2azQ1b91cZZ",
+      "episode_id": "495",
+      "columns_left_to_right": [
+        "uniform",
+        "none",
+        "foreign"
+      ],
+      "source_runs": [
+        "g1_20_uniform",
+        "g1_20_none",
+        "g1_20_foreign"
+      ],
+      "source_frame_counts": [
+        46,
+        501,
+        59
+      ],
+      "codec": "h264",
+      "width": 3594,
+      "height": 540,
+      "frames": 501,
+      "duration_seconds": 83.5,
+      "bytes": 9766804,
+      "sha256": "81c4296f78fcc8e843ff5ff03005006fa2c5a3e5f45e9169fdc9bbb16da9d211",
+      "review": "first, middle and last frames visually reviewed in a three-column contact sheet; full-file decode passed",
+      "note": "scaled to a common height; shorter recordings hold their last frame"
+    },
+    {
+      "file": "02_QUCTc6BB5sX_ep1421_uniform_vs_none_vs_foreign.mp4",
+      "scene": "QUCTc6BB5sX",
+      "episode_id": "1421",
+      "columns_left_to_right": [
+        "uniform",
+        "none",
+        "foreign"
+      ],
+      "source_runs": [
+        "g1_20_uniform",
+        "g1_20_none",
+        "g1_20_foreign"
+      ],
+      "source_frame_counts": [
+        103,
+        501,
+        38
+      ],
+      "codec": "h264",
+      "width": 3396,
+      "height": 540,
+      "frames": 501,
+      "duration_seconds": 83.5,
+      "bytes": 7634443,
+      "sha256": "4d09a5a59d7d411c0c241e4f807677622afe5e7042efcd16abc66d6ac1ed5601",
+      "review": "first, middle and last frames visually reviewed in a three-column contact sheet; full-file decode passed",
+      "note": "scaled to a common height; shorter recordings hold their last frame"
+    },
+    {
+      "file": "03_oLBMNvg9in8_ep1736_uniform_vs_none_vs_foreign.mp4",
+      "scene": "oLBMNvg9in8",
+      "episode_id": "1736",
+      "columns_left_to_right": [
+        "uniform",
+        "none",
+        "foreign"
+      ],
+      "source_runs": [
+        "g1_20_uniform",
+        "g1_20_none",
+        "g1_20_foreign"
+      ],
+      "source_frame_counts": [
+        56,
+        501,
+        54
+      ],
+      "codec": "h264",
+      "width": 2910,
+      "height": 540,
+      "frames": 501,
+      "duration_seconds": 83.5,
+      "bytes": 13207810,
+      "sha256": "10347a2bb1f223a8348b9c4bc07c0b17c478f4189ff0a0c1600cd43a83634b21",
+      "review": "first, middle and last frames visually reviewed in a three-column contact sheet; full-file decode passed",
+      "note": "scaled to a common height; shorter recordings hold their last frame"
+    },
+    {
+      "file": "04_x8F5xyUWy9e_ep555_uniform_vs_none_vs_foreign.mp4",
+      "scene": "x8F5xyUWy9e",
+      "episode_id": "555",
+      "columns_left_to_right": [
+        "uniform",
+        "none",
+        "foreign"
+      ],
+      "source_runs": [
+        "g1_20_uniform",
+        "g1_20_none",
+        "g1_20_foreign"
+      ],
+      "source_frame_counts": [
+        35,
+        501,
+        36
+      ],
+      "codec": "h264",
+      "width": 3072,
+      "height": 540,
+      "frames": 501,
+      "duration_seconds": 83.5,
+      "bytes": 7304248,
+      "sha256": "937fceaa3c53589c83aa10966bf2d061306f2bc87f50dfedf11caf2cf148eae3",
+      "review": "first, middle and last frames visually reviewed in a three-column contact sheet; full-file decode passed",
+      "note": "scaled to a common height; shorter recordings hold their last frame"
+    },
+    {
+      "file": "05_zsNo4HB9uLZ_ep367_uniform_vs_none_vs_foreign.mp4",
+      "scene": "zsNo4HB9uLZ",
+      "episode_id": "367",
+      "columns_left_to_right": [
+        "uniform",
+        "none",
+        "foreign"
+      ],
+      "source_runs": [
+        "g1_20_uniform",
+        "g1_20_none",
+        "g1_20_foreign"
+      ],
+      "source_frame_counts": [
+        47,
+        161,
+        39
+      ],
+      "codec": "h264",
+      "width": 3594,
+      "height": 540,
+      "frames": 161,
+      "duration_seconds": 26.834,
+      "bytes": 2269040,
+      "sha256": "2aba9af366bb116762f5fa237b2afcb9607cc29ecdba2318229d77306ba94159",
+      "review": "first, middle and last frames visually reviewed in a three-column contact sheet; full-file decode passed",
+      "note": "scaled to a common height; shorter recordings hold their last frame"
+    },
+    {
+      "file": "06_zsNo4HB9uLZ_ep53_uniform_vs_none_vs_foreign.mp4",
+      "scene": "zsNo4HB9uLZ",
+      "episode_id": "53",
+      "columns_left_to_right": [
+        "uniform",
+        "none",
+        "foreign"
+      ],
+      "source_runs": [
+        "g1_20_uniform",
+        "g1_20_none",
+        "g1_20_foreign"
+      ],
+      "source_frame_counts": [
+        84,
+        501,
+        36
+      ],
+      "codec": "h264",
+      "width": 3594,
+      "height": 540,
+      "frames": 501,
+      "duration_seconds": 83.5,
+      "bytes": 6809039,
+      "sha256": "1f8c1a5b221bd91d5b0b35bd8dfbd9d36bcdede08b2c83a37598290565045a6a",
+      "review": "first, middle and last frames visually reviewed in a three-column contact sheet; full-file decode passed",
+      "note": "scaled to a common height; shorter recordings hold their last frame"
+    }
+  ]
+}

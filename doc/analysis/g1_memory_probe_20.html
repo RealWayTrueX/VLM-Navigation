@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>G1 Memory Probe / G1 记忆探针</title>
+  <style>
+    :root { color-scheme: light; --ink:#162033; --muted:#5f6b7a; --line:#d9e0e8; --paper:#fff; --soft:#f4f7fa; --blue:#1f5eff; --green:#087f5b; --amber:#9a6700; --red:#b42318; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#eef2f6; color:var(--ink); font:15px/1.55 system-ui,-apple-system,"Segoe UI","Noto Sans SC",sans-serif; }
+    main { width:min(1180px,calc(100% - 28px)); margin:28px auto; background:var(--paper); border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 12px 32px #1b2b4516; }
+    section { padding:32px; }
+    section + section { border-top:8px solid var(--soft); }
+    h1,h2,h3 { line-height:1.2; margin:0 0 12px; }
+    h1 { font-size:clamp(28px,5vw,52px); padding:42px 32px 26px; background:linear-gradient(135deg,#132848,#1f5eff); color:white; }
+    h2 { font-size:30px; }
+    h3 { font-size:21px; margin-top:28px; }
+    .eyebrow { color:var(--blue); font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
+    .meta,.small { color:var(--muted); }
+    .warning { padding:10px 13px; border-left:4px solid var(--amber); background:#fff8e6; }
+    .decision { margin:22px 0; padding:18px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
+    .decision-memory_content_unused { border-left:6px solid var(--blue); }
+    .decision-oracle_improves { border-left:6px solid var(--green); }
+    .decision-mixed_or_inconclusive { border-left:6px solid var(--amber); }
+    .probe { margin:28px 0; padding:22px; border:1px solid var(--line); border-radius:14px; }
+    table { width:100%; border-collapse:collapse; margin:14px 0; font-variant-numeric:tabular-nums; }
+    th,td { padding:9px 10px; border:1px solid var(--line); text-align:right; vertical-align:top; }
+    th:first-child,td:first-child { text-align:left; }
+    thead th { background:#eaf0ff; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin:18px 0; }
+    .cards div { padding:14px; border-radius:10px; background:var(--soft); }
+    details { margin:12px 0; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+    summary { cursor:pointer; font-weight:700; }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#101827; color:#e9f1ff; padding:14px; border-radius:8px; }
+    code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    @media (max-width:760px) { section { padding:20px; } .probe { padding:14px; } table { display:block; overflow-x:auto; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>G1 Memory Probe<br><span lang="zh-CN">G1 记忆探针</span></h1>
+
+<section lang="en">
+  <header>
+    <p class="eyebrow">Frozen StreamVLN counterfactual memory diagnostic</p>
+    <h2>G1 Memory Probe</h2>
+    <p>Generated from recorded paired results. No policy, simulator, or navigation run was repeated.</p>
+    <p class="meta">Baseline: <code>r2r_smoke20_20260916</code> · 20 Paired episodes · Scenes: 11</p>
+  </header>
+  <aside class="decision decision-mixed_or_inconclusive">
+    <h3>Pre-registered interpretation</h3>
+    <p>The pre-registered patterns do not yield a single strong conclusion; inspect the confidence intervals, replay mismatches, and case transitions.</p>
+    <p class="small"><strong>Decision basis:</strong> none: -20.00 pp [-50.00, +10.00], foreign: +0.00 pp [-25.00, +25.00], oracle: +15.00 pp [-5.00, +35.00]</p>
+    <p class="small">Equivalence uses the memory-exposed episode-bootstrap ΔSR 95% CI wholly inside ±2 percentage points. A positive oracle effect requires its ΔSR 95% CI to exclude zero above.</p>
+  </aside>
+
+<article class="probe">
+  <h3><code>none</code> · g1_20_none</h3>
+  <p>Memory removed: no memory frames and no memory sentence; each 32-step session starts from the instruction and current view only.</p>
+  <p class="warning">oracle and foreign use reference-path information and are diagnostic interventions, not navigation methods.</p>
+  <table>
+    <thead><tr><th>Metric</th><th>Baseline</th><th>Probe</th><th>Episode bootstrap Δ 95% CI</th><th>Scene-cluster Δ 95% CI</th></tr></thead>
+    <tbody><tr><th>SR</th><td>35.00</td><td>15.00</td><td>-20.00 [-50.00, +10.00]</td><td>-20.00 [-35.00, -5.00]</td></tr><tr><th>SPL</th><td>28.06</td><td>7.93</td><td>-20.13 [-41.19, -0.22]</td><td>-20.13 [-28.42, -11.13]</td></tr><tr><th>Oracle SR</th><td>45.00</td><td>75.00</td><td>+30.00 [+10.00, +50.00]</td><td>+30.00 [+14.98, +42.86]</td></tr><tr><th>Final distance</th><td>7.542</td><td>7.642</td><td>+0.10 [-2.45, +2.59]</td><td>+0.10 [-1.84, +2.31]</td></tr></tbody>
+  </table>
+  <div class="cards">
+    <div><strong>Memory-exposed episodes</strong><br>20 · SR 35.00% → 15.00% · -20.00 [-50.00, +10.00] pp</div>
+    <div><strong>Success flips</strong><br>+3 / −7 · Exact McNemar p 0.3438</div>
+    <div><strong>Identical action sequences</strong><br>0 / 20 (0.0000)</div>
+    <div><strong>First divergence after memory</strong><br>Median 0.0000 · 0–3: 19 · 4–31: 1 · 32+: 0</div>
+  </div>
+  <p><strong>Determinism control:</strong> Prefix mismatches before action 32 = 0; Unexposed mismatches = 0 / 0</p>
+  <details><summary>Outcome-category transitions</summary>
+    <table><thead><tr><th>Baseline rows \ Probe rows</th><th>success</th><th>stop_after_entering</th><th>limit_after_entering</th><th>stop_never_entered_near</th><th>stop_never_entered_far</th><th>limit_never_entered</th></tr></thead><tbody><tr><th>success</th><td>0</td><td>1</td><td>6</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_after_entering</th><td>0</td><td>0</td><td>2</td><td>0</td><td>0</td><td>0</td></tr><tr><th>limit_after_entering</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_near</th><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_far</th><td>3</td><td>0</td><td>2</td><td>0</td><td>1</td><td>3</td></tr><tr><th>limit_never_entered</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr></tbody></table>
+  </details>
+  <details><summary>Per-scene success rate</summary>
+    <table><thead><tr><th>Scenes</th><th>Paired episodes</th><th>Baseline</th><th>Probe</th><th>Change</th></tr></thead><tbody><tr><th>2azQ1b91cZZ</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>8194nk5LbLH</th><td>1</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>EU6Fwq7SyZv</th><td>2</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>QUCTc6BB5sX</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>TbHJrupSAjP</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>X7HyMhZNoso</th><td>2</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>Z6MFQCViBuw</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>oLBMNvg9in8</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>pLe4wQe7qrG</th><td>1</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>x8F5xyUWy9e</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>zsNo4HB9uLZ</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr></tbody></table>
+  </details>
+  <p><strong>Resources:</strong> Mean wall seconds per episode 30.0 → 128.5; Mean model calls per episode 23.9 → 105.6</p>
+  <details><summary>Memory injection record</summary><pre>{&quot;episodes_with_record&quot;: 20, &quot;sessions&quot;: 250, &quot;sessions_per_episode_mean&quot;: 12.5}</pre></details>
+</article>
+
+<article class="probe">
+  <h3><code>oracle</code> · g1_20_oracle</h3>
+  <p>Own earlier observations chosen with the ground-truth reference path: for each route node, the frame within 2 m whose heading best matches the route direction; remaining slots filled from the uniform frames. Diagnostic upper bound only.</p>
+  <p class="warning">oracle and foreign use reference-path information and are diagnostic interventions, not navigation methods.</p>
+  <table>
+    <thead><tr><th>Metric</th><th>Baseline</th><th>Probe</th><th>Episode bootstrap Δ 95% CI</th><th>Scene-cluster Δ 95% CI</th></tr></thead>
+    <tbody><tr><th>SR</th><td>35.00</td><td>50.00</td><td>+15.00 [-5.00, +35.00]</td><td>+15.00 [-5.00, +36.84]</td></tr><tr><th>SPL</th><td>28.06</td><td>40.44</td><td>+12.38 [-4.39, +29.99]</td><td>+12.38 [-4.29, +30.20]</td></tr><tr><th>Oracle SR</th><td>45.00</td><td>60.00</td><td>+15.00 [+0.00, +30.00]</td><td>+15.00 [+4.43, +29.43]</td></tr><tr><th>Final distance</th><td>7.542</td><td>6.719</td><td>-0.82 [-2.54, +0.76]</td><td>-0.82 [-2.39, +0.64]</td></tr></tbody>
+  </table>
+  <div class="cards">
+    <div><strong>Memory-exposed episodes</strong><br>20 · SR 35.00% → 50.00% · +15.00 [-5.00, +35.00] pp</div>
+    <div><strong>Success flips</strong><br>+4 / −1 · Exact McNemar p 0.3750</div>
+    <div><strong>Identical action sequences</strong><br>6 / 20 (0.3000)</div>
+    <div><strong>First divergence after memory</strong><br>Median 2.5000 · 0–3: 8 · 4–31: 5 · 32+: 1</div>
+  </div>
+  <p><strong>Determinism control:</strong> Prefix mismatches before action 32 = 0; Unexposed mismatches = 0 / 0</p>
+  <details><summary>Outcome-category transitions</summary>
+    <table><thead><tr><th>Baseline rows \ Probe rows</th><th>success</th><th>stop_after_entering</th><th>limit_after_entering</th><th>stop_never_entered_near</th><th>stop_never_entered_far</th><th>limit_never_entered</th></tr></thead><tbody><tr><th>success</th><td>6</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_after_entering</th><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>limit_after_entering</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_near</th><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_far</th><td>2</td><td>0</td><td>0</td><td>0</td><td>7</td><td>0</td></tr><tr><th>limit_never_entered</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr></tbody></table>
+  </details>
+  <details><summary>Per-scene success rate</summary>
+    <table><thead><tr><th>Scenes</th><th>Paired episodes</th><th>Baseline</th><th>Probe</th><th>Change</th></tr></thead><tbody><tr><th>2azQ1b91cZZ</th><td>2</td><td>50.00%</td><td>100.00%</td><td>+50.00 pp</td></tr><tr><th>8194nk5LbLH</th><td>1</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>EU6Fwq7SyZv</th><td>2</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>QUCTc6BB5sX</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>TbHJrupSAjP</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>X7HyMhZNoso</th><td>2</td><td>0.00%</td><td>50.00%</td><td>+50.00 pp</td></tr><tr><th>Z6MFQCViBuw</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>oLBMNvg9in8</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>pLe4wQe7qrG</th><td>1</td><td>0.00%</td><td>100.00%</td><td>+100.00 pp</td></tr><tr><th>x8F5xyUWy9e</th><td>2</td><td>50.00%</td><td>100.00%</td><td>+50.00 pp</td></tr><tr><th>zsNo4HB9uLZ</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr></tbody></table>
+  </details>
+  <p><strong>Resources:</strong> Mean wall seconds per episode 30.0 → 28.9; Mean model calls per episode 23.9 → 23.4</p>
+  <details><summary>Memory injection record</summary><pre>{&quot;episodes_with_record&quot;: 20, &quot;oracle_anchor_count_mean&quot;: 2.3469387755102042, &quot;oracle_sessions_without_anchor&quot;: 0, &quot;oracle_uniform_overlap_mean&quot;: 6.224489795918367, &quot;sessions&quot;: 49, &quot;sessions_per_episode_mean&quot;: 2.45}</pre></details>
+</article>
+
+<article class="probe">
+  <h3><code>foreign</code> · g1_20_foreign</h3>
+  <p>RGB of the 8 memory slots replaced by views rendered along the reference path of a different episode in the same scene (different route, goal at least 3 m away). Geometry tensors are the own uniform frames; the pinned encoder ignores them.</p>
+  <p class="warning">oracle and foreign use reference-path information and are diagnostic interventions, not navigation methods.</p>
+  <table>
+    <thead><tr><th>Metric</th><th>Baseline</th><th>Probe</th><th>Episode bootstrap Δ 95% CI</th><th>Scene-cluster Δ 95% CI</th></tr></thead>
+    <tbody><tr><th>SR</th><td>35.00</td><td>35.00</td><td>+0.00 [-25.00, +25.00]</td><td>+0.00 [-23.81, +25.00]</td></tr><tr><th>SPL</th><td>28.06</td><td>31.25</td><td>+3.20 [-19.16, +25.54]</td><td>+3.20 [-17.85, +26.50]</td></tr><tr><th>Oracle SR</th><td>45.00</td><td>35.00</td><td>-10.00 [-30.00, +10.00]</td><td>-10.00 [-27.78, +10.00]</td></tr><tr><th>Final distance</th><td>7.542</td><td>8.354</td><td>+0.81 [-0.58, +2.36]</td><td>+0.81 [-0.28, +2.01]</td></tr></tbody>
+  </table>
+  <div class="cards">
+    <div><strong>Memory-exposed episodes</strong><br>20 · SR 35.00% → 35.00% · +0.00 [-25.00, +25.00] pp</div>
+    <div><strong>Success flips</strong><br>+3 / −3 · Exact McNemar p 1.0000</div>
+    <div><strong>Identical action sequences</strong><br>0 / 20 (0.0000)</div>
+    <div><strong>First divergence after memory</strong><br>Median 1.0000 · 0–3: 17 · 4–31: 3 · 32+: 0</div>
+  </div>
+  <p><strong>Determinism control:</strong> Prefix mismatches before action 32 = 0; Unexposed mismatches = 0 / 0</p>
+  <details><summary>Outcome-category transitions</summary>
+    <table><thead><tr><th>Baseline rows \ Probe rows</th><th>success</th><th>stop_after_entering</th><th>limit_after_entering</th><th>stop_never_entered_near</th><th>stop_never_entered_far</th><th>limit_never_entered</th></tr></thead><tbody><tr><th>success</th><td>4</td><td>0</td><td>0</td><td>0</td><td>3</td><td>0</td></tr><tr><th>stop_after_entering</th><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>limit_after_entering</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_near</th><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_far</th><td>0</td><td>0</td><td>0</td><td>0</td><td>8</td><td>1</td></tr><tr><th>limit_never_entered</th><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr></tbody></table>
+  </details>
+  <details><summary>Per-scene success rate</summary>
+    <table><thead><tr><th>Scenes</th><th>Paired episodes</th><th>Baseline</th><th>Probe</th><th>Change</th></tr></thead><tbody><tr><th>2azQ1b91cZZ</th><td>2</td><td>50.00%</td><td>100.00%</td><td>+50.00 pp</td></tr><tr><th>8194nk5LbLH</th><td>1</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>EU6Fwq7SyZv</th><td>2</td><td>0.00%</td><td>50.00%</td><td>+50.00 pp</td></tr><tr><th>QUCTc6BB5sX</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>TbHJrupSAjP</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>X7HyMhZNoso</th><td>2</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>Z6MFQCViBuw</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>oLBMNvg9in8</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>pLe4wQe7qrG</th><td>1</td><td>0.00%</td><td>100.00%</td><td>+100.00 pp</td></tr><tr><th>x8F5xyUWy9e</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>zsNo4HB9uLZ</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr></tbody></table>
+  </details>
+  <p><strong>Resources:</strong> Mean wall seconds per episode 30.0 → 25.8; Mean model calls per episode 23.9 → 20.4</p>
+  <details><summary>Memory injection record</summary><pre>{&quot;episodes_with_record&quot;: 20, &quot;foreign_distinct_donors&quot;: 20, &quot;foreign_pose_restore_max_abs_error&quot;: 0.0, &quot;foreign_render_seconds_mean&quot;: 0.08784976683673448, &quot;sessions&quot;: 42, &quot;sessions_per_episode_mean&quot;: 2.1}</pre></details>
+</article>
+
+</section>
+
+
+<section lang="zh-CN">
+  <header>
+    <p class="eyebrow">冻结 StreamVLN 的反事实记忆诊断</p>
+    <h2>G1 记忆探针</h2>
+    <p>本报告由已记录的逐集配对结果生成；未重新运行策略、模拟器或导航实验。</p>
+    <p class="meta">基线: <code>r2r_smoke20_20260916</code> · 20 配对回合 · 场景: 11</p>
+  </header>
+  <aside class="decision decision-mixed_or_inconclusive">
+    <h3>按预注册规则判读</h3>
+    <p>预注册模式不足以得到单一强结论；需结合置信区间、复跑不一致与案例转移共同判读。</p>
+    <p class="small"><strong>判读依据:</strong> none: -20.00 pp [-50.00, +10.00], foreign: +0.00 pp [-25.00, +25.00], oracle: +15.00 pp [-5.00, +35.00]</p>
+    <p class="small">等价判断使用记忆暴露回合的逐回合 bootstrap ΔSR 95% CI 完全落入 ±2 个百分点；oracle 明显提升要求其 ΔSR 95% CI 高于 0。</p>
+  </aside>
+
+<article class="probe">
+  <h3><code>none</code> · g1_20_none</h3>
+  <p>Memory removed: no memory frames and no memory sentence; each 32-step session starts from the instruction and current view only.</p>
+  <p class="warning">oracle 与 foreign 使用参考路径信息，只能作为诊断干预，不能当作导航方法。</p>
+  <table>
+    <thead><tr><th>指标</th><th>基线</th><th>干预</th><th>逐回合 bootstrap Δ 95% CI</th><th>按场景聚类 Δ 95% CI</th></tr></thead>
+    <tbody><tr><th>成功率</th><td>35.00</td><td>15.00</td><td>-20.00 [-50.00, +10.00]</td><td>-20.00 [-35.00, -5.00]</td></tr><tr><th>SPL</th><td>28.06</td><td>7.93</td><td>-20.13 [-41.19, -0.22]</td><td>-20.13 [-28.42, -11.13]</td></tr><tr><th>Oracle 成功率</th><td>45.00</td><td>75.00</td><td>+30.00 [+10.00, +50.00]</td><td>+30.00 [+14.98, +42.86]</td></tr><tr><th>最终距离</th><td>7.542</td><td>7.642</td><td>+0.10 [-2.45, +2.59]</td><td>+0.10 [-1.84, +2.31]</td></tr></tbody>
+  </table>
+  <div class="cards">
+    <div><strong>记忆暴露回合</strong><br>20 · SR 35.00% → 15.00% · -20.00 [-50.00, +10.00] pp</div>
+    <div><strong>成功翻转</strong><br>+3 / −7 · 精确 McNemar p 0.3438</div>
+    <div><strong>动作序列完全相同</strong><br>0 / 20 (0.0000)</div>
+    <div><strong>记忆进入后的首次动作分歧</strong><br>中位数 0.0000 · 0–3: 19 · 4–31: 1 · 32+: 0</div>
+  </div>
+  <p><strong>确定性对照:</strong> 第 32 步前的前缀不一致 = 0; 未暴露回合不一致 = 0 / 0</p>
+  <details><summary>结果类别转移矩阵</summary>
+    <table><thead><tr><th>基线行 \ 干预行</th><th>success</th><th>stop_after_entering</th><th>limit_after_entering</th><th>stop_never_entered_near</th><th>stop_never_entered_far</th><th>limit_never_entered</th></tr></thead><tbody><tr><th>success</th><td>0</td><td>1</td><td>6</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_after_entering</th><td>0</td><td>0</td><td>2</td><td>0</td><td>0</td><td>0</td></tr><tr><th>limit_after_entering</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_near</th><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_far</th><td>3</td><td>0</td><td>2</td><td>0</td><td>1</td><td>3</td></tr><tr><th>limit_never_entered</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr></tbody></table>
+  </details>
+  <details><summary>分场景成功率</summary>
+    <table><thead><tr><th>场景</th><th>配对回合</th><th>基线</th><th>干预</th><th>变化</th></tr></thead><tbody><tr><th>2azQ1b91cZZ</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>8194nk5LbLH</th><td>1</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>EU6Fwq7SyZv</th><td>2</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>QUCTc6BB5sX</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>TbHJrupSAjP</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>X7HyMhZNoso</th><td>2</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>Z6MFQCViBuw</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>oLBMNvg9in8</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>pLe4wQe7qrG</th><td>1</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>x8F5xyUWy9e</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>zsNo4HB9uLZ</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr></tbody></table>
+  </details>
+  <p><strong>资源:</strong> 每回合平均墙钟秒数 30.0 → 128.5; 每回合平均模型调用 23.9 → 105.6</p>
+  <details><summary>记忆注入记录</summary><pre>{&quot;episodes_with_record&quot;: 20, &quot;sessions&quot;: 250, &quot;sessions_per_episode_mean&quot;: 12.5}</pre></details>
+</article>
+
+<article class="probe">
+  <h3><code>oracle</code> · g1_20_oracle</h3>
+  <p>Own earlier observations chosen with the ground-truth reference path: for each route node, the frame within 2 m whose heading best matches the route direction; remaining slots filled from the uniform frames. Diagnostic upper bound only.</p>
+  <p class="warning">oracle 与 foreign 使用参考路径信息，只能作为诊断干预，不能当作导航方法。</p>
+  <table>
+    <thead><tr><th>指标</th><th>基线</th><th>干预</th><th>逐回合 bootstrap Δ 95% CI</th><th>按场景聚类 Δ 95% CI</th></tr></thead>
+    <tbody><tr><th>成功率</th><td>35.00</td><td>50.00</td><td>+15.00 [-5.00, +35.00]</td><td>+15.00 [-5.00, +36.84]</td></tr><tr><th>SPL</th><td>28.06</td><td>40.44</td><td>+12.38 [-4.39, +29.99]</td><td>+12.38 [-4.29, +30.20]</td></tr><tr><th>Oracle 成功率</th><td>45.00</td><td>60.00</td><td>+15.00 [+0.00, +30.00]</td><td>+15.00 [+4.43, +29.43]</td></tr><tr><th>最终距离</th><td>7.542</td><td>6.719</td><td>-0.82 [-2.54, +0.76]</td><td>-0.82 [-2.39, +0.64]</td></tr></tbody>
+  </table>
+  <div class="cards">
+    <div><strong>记忆暴露回合</strong><br>20 · SR 35.00% → 50.00% · +15.00 [-5.00, +35.00] pp</div>
+    <div><strong>成功翻转</strong><br>+4 / −1 · 精确 McNemar p 0.3750</div>
+    <div><strong>动作序列完全相同</strong><br>6 / 20 (0.3000)</div>
+    <div><strong>记忆进入后的首次动作分歧</strong><br>中位数 2.5000 · 0–3: 8 · 4–31: 5 · 32+: 1</div>
+  </div>
+  <p><strong>确定性对照:</strong> 第 32 步前的前缀不一致 = 0; 未暴露回合不一致 = 0 / 0</p>
+  <details><summary>结果类别转移矩阵</summary>
+    <table><thead><tr><th>基线行 \ 干预行</th><th>success</th><th>stop_after_entering</th><th>limit_after_entering</th><th>stop_never_entered_near</th><th>stop_never_entered_far</th><th>limit_never_entered</th></tr></thead><tbody><tr><th>success</th><td>6</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_after_entering</th><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>limit_after_entering</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_near</th><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_far</th><td>2</td><td>0</td><td>0</td><td>0</td><td>7</td><td>0</td></tr><tr><th>limit_never_entered</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr></tbody></table>
+  </details>
+  <details><summary>分场景成功率</summary>
+    <table><thead><tr><th>场景</th><th>配对回合</th><th>基线</th><th>干预</th><th>变化</th></tr></thead><tbody><tr><th>2azQ1b91cZZ</th><td>2</td><td>50.00%</td><td>100.00%</td><td>+50.00 pp</td></tr><tr><th>8194nk5LbLH</th><td>1</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>EU6Fwq7SyZv</th><td>2</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>QUCTc6BB5sX</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>TbHJrupSAjP</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>X7HyMhZNoso</th><td>2</td><td>0.00%</td><td>50.00%</td><td>+50.00 pp</td></tr><tr><th>Z6MFQCViBuw</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>oLBMNvg9in8</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>pLe4wQe7qrG</th><td>1</td><td>0.00%</td><td>100.00%</td><td>+100.00 pp</td></tr><tr><th>x8F5xyUWy9e</th><td>2</td><td>50.00%</td><td>100.00%</td><td>+50.00 pp</td></tr><tr><th>zsNo4HB9uLZ</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr></tbody></table>
+  </details>
+  <p><strong>资源:</strong> 每回合平均墙钟秒数 30.0 → 28.9; 每回合平均模型调用 23.9 → 23.4</p>
+  <details><summary>记忆注入记录</summary><pre>{&quot;episodes_with_record&quot;: 20, &quot;oracle_anchor_count_mean&quot;: 2.3469387755102042, &quot;oracle_sessions_without_anchor&quot;: 0, &quot;oracle_uniform_overlap_mean&quot;: 6.224489795918367, &quot;sessions&quot;: 49, &quot;sessions_per_episode_mean&quot;: 2.45}</pre></details>
+</article>
+
+<article class="probe">
+  <h3><code>foreign</code> · g1_20_foreign</h3>
+  <p>RGB of the 8 memory slots replaced by views rendered along the reference path of a different episode in the same scene (different route, goal at least 3 m away). Geometry tensors are the own uniform frames; the pinned encoder ignores them.</p>
+  <p class="warning">oracle 与 foreign 使用参考路径信息，只能作为诊断干预，不能当作导航方法。</p>
+  <table>
+    <thead><tr><th>指标</th><th>基线</th><th>干预</th><th>逐回合 bootstrap Δ 95% CI</th><th>按场景聚类 Δ 95% CI</th></tr></thead>
+    <tbody><tr><th>成功率</th><td>35.00</td><td>35.00</td><td>+0.00 [-25.00, +25.00]</td><td>+0.00 [-23.81, +25.00]</td></tr><tr><th>SPL</th><td>28.06</td><td>31.25</td><td>+3.20 [-19.16, +25.54]</td><td>+3.20 [-17.85, +26.50]</td></tr><tr><th>Oracle 成功率</th><td>45.00</td><td>35.00</td><td>-10.00 [-30.00, +10.00]</td><td>-10.00 [-27.78, +10.00]</td></tr><tr><th>最终距离</th><td>7.542</td><td>8.354</td><td>+0.81 [-0.58, +2.36]</td><td>+0.81 [-0.28, +2.01]</td></tr></tbody>
+  </table>
+  <div class="cards">
+    <div><strong>记忆暴露回合</strong><br>20 · SR 35.00% → 35.00% · +0.00 [-25.00, +25.00] pp</div>
+    <div><strong>成功翻转</strong><br>+3 / −3 · 精确 McNemar p 1.0000</div>
+    <div><strong>动作序列完全相同</strong><br>0 / 20 (0.0000)</div>
+    <div><strong>记忆进入后的首次动作分歧</strong><br>中位数 1.0000 · 0–3: 17 · 4–31: 3 · 32+: 0</div>
+  </div>
+  <p><strong>确定性对照:</strong> 第 32 步前的前缀不一致 = 0; 未暴露回合不一致 = 0 / 0</p>
+  <details><summary>结果类别转移矩阵</summary>
+    <table><thead><tr><th>基线行 \ 干预行</th><th>success</th><th>stop_after_entering</th><th>limit_after_entering</th><th>stop_never_entered_near</th><th>stop_never_entered_far</th><th>limit_never_entered</th></tr></thead><tbody><tr><th>success</th><td>4</td><td>0</td><td>0</td><td>0</td><td>3</td><td>0</td></tr><tr><th>stop_after_entering</th><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>limit_after_entering</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_near</th><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><th>stop_never_entered_far</th><td>0</td><td>0</td><td>0</td><td>0</td><td>8</td><td>1</td></tr><tr><th>limit_never_entered</th><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr></tbody></table>
+  </details>
+  <details><summary>分场景成功率</summary>
+    <table><thead><tr><th>场景</th><th>配对回合</th><th>基线</th><th>干预</th><th>变化</th></tr></thead><tbody><tr><th>2azQ1b91cZZ</th><td>2</td><td>50.00%</td><td>100.00%</td><td>+50.00 pp</td></tr><tr><th>8194nk5LbLH</th><td>1</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>EU6Fwq7SyZv</th><td>2</td><td>0.00%</td><td>50.00%</td><td>+50.00 pp</td></tr><tr><th>QUCTc6BB5sX</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>TbHJrupSAjP</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr><tr><th>X7HyMhZNoso</th><td>2</td><td>0.00%</td><td>0.00%</td><td>+0.00 pp</td></tr><tr><th>Z6MFQCViBuw</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>oLBMNvg9in8</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>pLe4wQe7qrG</th><td>1</td><td>0.00%</td><td>100.00%</td><td>+100.00 pp</td></tr><tr><th>x8F5xyUWy9e</th><td>2</td><td>50.00%</td><td>50.00%</td><td>+0.00 pp</td></tr><tr><th>zsNo4HB9uLZ</th><td>2</td><td>50.00%</td><td>0.00%</td><td>-50.00 pp</td></tr></tbody></table>
+  </details>
+  <p><strong>资源:</strong> 每回合平均墙钟秒数 30.0 → 25.8; 每回合平均模型调用 23.9 → 20.4</p>
+  <details><summary>记忆注入记录</summary><pre>{&quot;episodes_with_record&quot;: 20, &quot;foreign_distinct_donors&quot;: 20, &quot;foreign_pose_restore_max_abs_error&quot;: 0.0, &quot;foreign_render_seconds_mean&quot;: 0.08784976683673448, &quot;sessions&quot;: 42, &quot;sessions_per_episode_mean&quot;: 2.1}</pre></details>
+</article>
+
+</section>
+
+</main>
+</body>
+</html>

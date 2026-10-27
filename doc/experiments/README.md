@@ -19,6 +19,7 @@ Public records contain only sanitized settings and results. Store raw logs, scen
 ## Existing records
 
 - [LangMap project integration and public-scene GPU acceptance](2026-10-15_langmap_public_acceptance.md): four-task actions, six-task distance audit, reproduction steps and scoring limits.
+- [G1 memory-utilization diagnostic](2026-10-10_g1_memory_probe.md): paired memory counterfactuals on frozen StreamVLN; full `none` / `oracle` / `foreign` / `current` / `shuffle` seed 0 done, `black`, `shuffle` seed 1 and `reverse` pending.
 - [Full failure analysis](2026-09-17_failure_analysis.md): all 804 failures, success controls, exact rules, sensitivity and next experiments.
 - [Reviewed failure cases](2026-09-17_failure_case_review.md): observed bottlenecks in seven selected failures and one success control.
 - [Baseline context](2026-09-17_baseline_context.md): seven representative methods, explicit versions and source-backed comparisons.

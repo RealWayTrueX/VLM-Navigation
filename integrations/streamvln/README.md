@@ -86,6 +86,16 @@ python integrations/streamvln/scripts/summarize_results.py \
 python -m unittest discover -s integrations/streamvln/tests -p 'test_*.py' -v
 ```
 
+## Memory-Probe Diagnostic (G1)
+
+`run_eval.sh --memory-mode uniform|none|recent|oracle|foreign|current|shuffle|reverse|black [--memory-seed N]` changes only what fills the 8 memory slots
+at each 32-step session start; `uniform` (the default) is the upstream rule. The mode is part of the run
+fingerprint, and summaries mark every other mode as a diagnostic intervention. Patch v2 adds this option;
+an existing runtime checkout with the v1 patch is upgraded with `python scripts/bootstrap_legacy.py --upgrade-patch`,
+which reverses only the recorded v1 patch and never resets other edits. Verify the patched evaluator without a GPU or
+simulator using `python integrations/streamvln/tests/memory_probe_harness.py --upstream "$VLN_STREAMVLN_ROOT"`.
+Protocol, commands, and decision rules: [G1 experiment record](../../doc/experiments/2026-10-10_g1_memory_probe.md).
+
 ## Scene, Trajectory, and Demonstration Audits
 
 Scene acceptance reads the original episode starting poses without snapping them to the navmesh, and checks sensors, navigation meshes, and actual GPU mappings:

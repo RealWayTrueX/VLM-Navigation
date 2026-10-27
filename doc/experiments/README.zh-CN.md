@@ -19,6 +19,7 @@
 ## 已有记录
 
 - [LangMap 项目接入与公开场景 GPU 验收](2026-10-15_langmap_public_acceptance.zh-CN.md)：四任务动作诊断、六任务距离核对、复现步骤与评分边界。
+- [G1 记忆利用度诊断](2026-10-10_g1_memory_probe.zh-CN.md)：冻结 StreamVLN 的记忆反事实配对对比；全量 `none` / `oracle` / `foreign` / `current` / `shuffle` seed 0 已完成，`black`、`shuffle` seed 1、`reverse` 待运行。
 - [全量失败分析](2026-09-17_failure_analysis.zh-CN.md)：804 个失败、成功对照、精确规则、敏感性及后续实验。
 - [失败案例复核](2026-09-17_failure_case_review.zh-CN.md)：7 个选定失败与 1 个成功对照中的实际卡点。
 - [基线背景](2026-09-17_baseline_context.zh-CN.md)：7 个代表方法，附明确版本与来源核对。
