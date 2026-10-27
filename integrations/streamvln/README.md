@@ -96,6 +96,33 @@ which reverses only the recorded v1 patch and never resets other edits. Verify t
 simulator using `python integrations/streamvln/tests/memory_probe_harness.py --upstream "$VLN_STREAMVLN_ROOT"`.
 Protocol, commands, and decision rules: [G1 experiment record](../../doc/experiments/2026-10-10_g1_memory_probe.md).
 
+## Running on HPC (Slurm)
+
+When the cluster login node has micromamba but no CUDA toolkit (for example Madar), set
+`VLN_MAMBA_EXE` (the micromamba executable) and `VLN_FLASH_ATTN_WHEEL` (the official prebuilt
+`flash_attn-2.6.3+cu118torch2.1cxx11abiFALSE-cp39` wheel, the same file that
+`pip install flash-attn==2.6.3` downloads on a machine with CUDA) in `.local/paths.env`;
+the rest of `setup_env.sh` is unchanged. The Slurm account goes into `VLN_SLURM_ACCOUNT` in the same file.
+
+Jobs launch with `--launcher procs`: one independent process per rank and no process group, so several
+ranks can share a GPU (`--procs-per-gpu`). Per-episode seeds depend only on the episode key, so the rank
+split should not change results; every new layout is still checked first with `scripts/compare_runs.py`,
+which requires identical actions episode by episode on the 20-episode manifest.
+
+```bash
+# One allocation: environment and EGL check, one episode with video, 20-episode layout and logprob-off checks
+sbatch --account="$VLN_SLURM_ACCOUNT" --output="$VLN_RUNTIME_ROOT/logs/slurm/%x-%j.out" \
+  integrations/streamvln/slurm/acceptance.sbatch hpc_m0
+# Formal run; after a timeout or interruption resubmit the same arguments plus --resume
+bash scripts/submit_legacy_slurm.sh --gpus-per-job 1 --time 12:00:00 -- \
+  --stage full --run-id NAME --procs-per-gpu 3 [--memory-mode MODE] [--resume]
+```
+
+The run fingerprint records GPU model and compute capability, and `analyze_memory_probe.py` refuses to pair
+runs from different hardware by default. Patch v4 also records decision log-probabilities
+(`decision_logprobs`) in every generation trace: it only reads logits and leaves decoding unchanged;
+`VLN_DECISION_LOGPROBS=0` turns it off.
+
 ## Scene, Trajectory, and Demonstration Audits
 
 Scene acceptance reads the original episode starting poses without snapping them to the navmesh, and checks sensors, navigation meshes, and actual GPU mappings:

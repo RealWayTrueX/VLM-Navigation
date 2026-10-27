@@ -271,6 +271,16 @@ def preflight(args):
     return 0
 
 
+def gpu_hardware():
+    """GPU models and compute capabilities on this host, so different hardware never shares a run."""
+    try:
+        rows = subprocess.check_output(['nvidia-smi', '--query-gpu=name,compute_cap',
+                                        '--format=csv,noheader'], text=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return sorted({row.strip() for row in rows.splitlines() if row.strip()})
+
+
 def stable_model_integrity(report):
     """Model identity, excluding verification timing/order and diagnostic fields."""
     artifacts = []
@@ -289,6 +299,11 @@ def prepare_run(args):
     root = Path(args.project_root).resolve()
     run = Path(args.run_dir).resolve()
     manifest, keys = load_manifest(args.manifest)
+    procs_per_gpu = int(getattr(args, 'procs_per_gpu', 1))
+    launcher = getattr(args, 'launcher', 'torchrun')
+    if procs_per_gpu < 1 or (launcher == 'torchrun' and procs_per_gpu != 1):
+        raise ValueError('Several processes per GPU need --launcher procs')
+    world_size = len(args.gpus.split(',')) * procs_per_gpu
     source = root / 'src/StreamVLN'
     tracked = subprocess.check_output(['git', 'ls-files', '*.py', '*.yaml', '*.yml'], cwd=source, text=True).splitlines()
     identity = {
@@ -303,6 +318,7 @@ def prepare_run(args):
             for path in (root / 'src').glob('habitat*') if (path / '.git').exists()},
         'installed_distributions': subprocess.check_output(
             [sys.executable, '-m', 'pip', 'freeze'], text=True).splitlines(),
+        'gpu_hardware': gpu_hardware(),
         'project_dependency_and_provenance_files': {
             str(path.relative_to(root)): sha256_file(path)
             for path in [root / 'configs/constraints.txt', root / 'configs/requirements-inference.txt']
@@ -326,7 +342,8 @@ def prepare_run(args):
             if path.is_file()],
         'parameters': {'num_frames': 32, 'num_history': 8, 'num_future_steps': 4,
                        'model_max_length': 4096, 'seed': args.seed, 'save_video': args.save_video,
-                       'cuda_visible_devices': args.gpus, 'world_size': len(args.gpus.split(',')),
+                       'cuda_visible_devices': args.gpus, 'world_size': world_size,
+                       'procs_per_gpu': procs_per_gpu, 'launcher': launcher,
                        'sim_gpu_ids': args.sim_gpu_ids,
                        'memory_mode': getattr(args, 'memory_mode', memory_probe.DEFAULT_MODE),
                        'memory_seed': int(getattr(args, 'memory_seed', 0))},
@@ -348,8 +365,7 @@ def prepare_run(args):
                                   'config_fingerprint': signature, 'identity': identity})
         atomic_json(run / 'manifest.json', manifest)
         (run / 'habitat_config.yaml').write_bytes(Path(args.config).read_bytes())
-        count = len(args.gpus.split(','))
-        atomic_json(run / 'rank_assignments.json', {str(rank): keys[rank::count] for rank in range(count)})
+        atomic_json(run / 'rank_assignments.json', {str(rank): keys[rank::world_size] for rank in range(world_size)})
     print(signature)
     return 0
 
@@ -371,6 +387,8 @@ def main():
     init.add_argument('--seed', type=int, default=20260915)
     init.add_argument('--memory-mode', default=memory_probe.DEFAULT_MODE, choices=sorted(memory_probe.MODES))
     init.add_argument('--memory-seed', type=int, default=0)
+    init.add_argument('--procs-per-gpu', type=int, default=1)
+    init.add_argument('--launcher', choices=('torchrun', 'procs'), default='torchrun')
     init.add_argument('--save-video', action='store_true')
     init.add_argument('--resume', action='store_true')
     args = parser.parse_args()

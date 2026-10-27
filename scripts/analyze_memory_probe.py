@@ -38,7 +38,8 @@ GOAL_RADIUS_M = 3.0
 MEMORY_CRITICAL_FLAGS = ('spatial_revisit', 'goal_entered_then_left', 'late_distance_regression')
 PUBLIC_CASE_LIMIT = 48
 # Identity fields that must match for a paired comparison; source files differ by design.
-COMPARABLE_IDENTITY = ('annotation_sha256', 'config_sha256', 'model', 'model_integrity')
+# gpu_hardware: H200 and RTX 4090 numerics differ, so cross-hardware pairs are refused by default.
+COMPARABLE_IDENTITY = ('annotation_sha256', 'config_sha256', 'model', 'model_integrity', 'gpu_hardware')
 COMPARABLE_PARAMETERS = ('num_frames', 'num_history', 'num_future_steps', 'model_max_length', 'seed')
 
 

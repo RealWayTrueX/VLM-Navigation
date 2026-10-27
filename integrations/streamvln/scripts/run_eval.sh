@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Strict launch, immutable run fingerprint, one/two GPU torchrun, durable process lock.
+# Strict launch, immutable run fingerprint, multi-GPU torchrun or per-rank processes, durable process lock.
 set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/activate_project.sh"
 usage() {
   cat <<'EOF'
-Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1]
+Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1|0,1,2,3]
        [--manifest FILE] [--config FILE] [--model DIR] [--sim-gpu-ids 0|0,1]
        [--seed 20260915] [--memory-mode MODE] [--memory-seed 0]
+       [--launcher torchrun|procs] [--procs-per-gpu 1]
        [--save-video] [--resume] [--foreground] [--preflight-only]
 Default is persistent nohup/setsid. --gpus chooses CUDA_VISIBLE_DEVICES;
 --memory-mode other than uniform is a G1 diagnostic intervention (memory_probe.py)
@@ -14,6 +15,10 @@ and never replaces the baseline; uniform reproduces the upstream memory rule.
 MODE: uniform|none|recent|oracle|foreign|current|shuffle|reverse|black.
 --sim-gpu-ids supplies Habitat EGL device IDs (default rank-local IDs).
 Single-card CUDA_VISIBLE_DEVICES=1 maps Torch to cuda:0; EGL mapping must be measured.
+--launcher procs (Slurm) starts one process per rank without a process group, so
+--procs-per-gpu ranks can share a GPU. Rank r uses entry r mod N of --gpus, where
+entries index the devices already visible to this script (e.g. Slurm's allocation),
+and --sim-gpu-ids gives one EGL device per --gpus entry (default: the same indices).
 EOF
 }
 stage=one
@@ -26,6 +31,8 @@ model="$VLN_MODEL_DIR"
 seed=20260915
 memory_mode=uniform
 memory_seed=0
+launcher=torchrun
+procs_per_gpu=1
 save_video=0
 resume=0
 foreground=0
@@ -43,6 +50,8 @@ while (($#)); do
     --seed) seed=$2; shift 2;;
     --memory-mode) memory_mode=$2; shift 2;;
     --memory-seed) memory_seed=$2; shift 2;;
+    --launcher) launcher=$2; shift 2;;
+    --procs-per-gpu) procs_per_gpu=$2; shift 2;;
     --save-video) save_video=1; shift;;
     --resume) resume=1; shift;;
     --foreground) foreground=1; shift;;
@@ -52,7 +61,12 @@ while (($#)); do
   esac
 done
 [[ "$stage" =~ ^(one|20|200|full)$ ]] || { echo 'Invalid stage' >&2; exit 2; }
-[[ "$gpus" =~ ^[01](,[01])?$ && "$gpus" != '0,0' && "$gpus" != '1,1' ]] || { echo 'Use --gpus 0, 1, 0,1, or 1,0' >&2; exit 2; }
+[[ "$gpus" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo 'Use --gpus as comma-separated device indices, e.g. 0 or 0,1' >&2; exit 2; }
+IFS=',' read -r -a gpu_list <<< "$gpus"
+[[ $(printf '%s\n' "${gpu_list[@]}" | sort -u | wc -l) == "${#gpu_list[@]}" ]] || { echo '--gpus entries must be distinct' >&2; exit 2; }
+[[ "$launcher" =~ ^(torchrun|procs)$ ]] || { echo '--launcher must be torchrun or procs' >&2; exit 2; }
+[[ "$procs_per_gpu" =~ ^[1-9][0-9]*$ ]] || { echo '--procs-per-gpu must be a positive integer' >&2; exit 2; }
+[[ $launcher == procs || $procs_per_gpu == 1 ]] || { echo 'Several processes per GPU need --launcher procs' >&2; exit 2; }
 [[ -n "$run_id" && "$run_id" =~ ^[A-Za-z0-9_.-]+$ && "$run_id" != '.' && "$run_id" != '..' ]] || { echo 'A safe --run-id is required' >&2; exit 2; }
 [[ "$memory_mode" =~ ^(uniform|none|recent|oracle|foreign|current|shuffle|reverse|black)$ ]] || { echo 'Invalid --memory-mode' >&2; exit 2; }
 [[ "$memory_seed" =~ ^[0-9]+$ ]] || { echo '--memory-seed must be a non-negative integer' >&2; exit 2; }
@@ -61,11 +75,20 @@ if [[ -z "$manifest" ]]; then
   [[ "$stage" == one ]] && manifest_stage=1
   manifest="$VLN_PROJECT_ROOT/configs/manifests/$manifest_stage.json"
 fi
-workers=1
-[[ "$gpus" == *,* ]] && workers=2
-if [[ -z "$sim_gpu_ids" ]]; then sim_gpu_ids=0; [[ $workers == 2 ]] && sim_gpu_ids=0,1; fi
+workers=$(( ${#gpu_list[@]} * procs_per_gpu ))
+if [[ -z "$sim_gpu_ids" ]]; then
+  # torchrun: rank-local CUDA ordinals 0..N-1; procs: the --gpus entries themselves.
+  if [[ $launcher == torchrun ]]; then sim_gpu_ids=$(seq -s, 0 $(( ${#gpu_list[@]} - 1 ))); else sim_gpu_ids=$gpus; fi
+fi
 IFS=',' read -r -a sim_ids <<< "$sim_gpu_ids"
-[[ ${#sim_ids[@]} == "$workers" && "$sim_gpu_ids" =~ ^[0-9]+(,[0-9]+)?$ ]] || { echo '--sim-gpu-ids must give one integer per rank' >&2; exit 2; }
+[[ ${#sim_ids[@]} == "${#gpu_list[@]}" && "$sim_gpu_ids" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo '--sim-gpu-ids must give one integer per --gpus entry' >&2; exit 2; }
+# Devices already visible to this script (e.g. Slurm's allocation); procs entries index this list.
+IFS=',' read -r -a visible <<< "${CUDA_VISIBLE_DEVICES:-}"
+if [[ $launcher == procs && ${#visible[@]} -gt 0 ]]; then
+  for entry in "${gpu_list[@]}"; do
+    (( entry < ${#visible[@]} )) || { echo "--gpus entry $entry is outside CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES" >&2; exit 2; }
+  done
+fi
 run_dir="$VLN_PROJECT_ROOT/outputs/$run_id"
 mkdir -p "$run_dir"
 # This file descriptor is inherited by the detached supervisor and torchrun.
@@ -146,7 +169,8 @@ prepare_flags=()
 python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" prepare-run \
   --project-root "$VLN_PROJECT_ROOT" --manifest "$manifest" --config "$config" --model "$model" \
   --run-dir "$run_dir" --gpus "$gpus" --sim-gpu-ids "$sim_gpu_ids" --seed "$seed" \
-  --memory-mode "$memory_mode" --memory-seed "$memory_seed" "${prepare_flags[@]}"
+  --memory-mode "$memory_mode" --memory-seed "$memory_seed" \
+  --launcher "$launcher" --procs-per-gpu "$procs_per_gpu" "${prepare_flags[@]}"
 # Do not remove an earlier exitcode until the fingerprint/resume checks pass.
 if [[ -f "$run_dir/exitcode" ]]; then mv "$run_dir/exitcode" "$run_dir/exitcode.previous.$(date +%s)"; fi
 printf '%s\n' "$$" > "$run_dir/supervisor.pid"
@@ -154,23 +178,43 @@ ps -o pgid= -p "$$" | tr -d ' ' > "$run_dir/process_group"
 finish() { local code=$?; printf '%s\n' "$code" > "$run_dir/exitcode.tmp"; mv "$run_dir/exitcode.tmp" "$run_dir/exitcode"; printf '%s\n' "$code" > "$run_dir/launcher_exitcode"; }
 trap finish EXIT
 cd "$VLN_PROJECT_ROOT/src/StreamVLN"
-export CUDA_VISIBLE_DEVICES="$gpus"
-export VLN_SIM_GPU_IDS="$sim_gpu_ids"
 export PYTHONPATH="$VLN_LEGACY_CODE_ROOT/scripts:$PYTHONPATH"
 export PYTHONUNBUFFERED=1
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 extra=()
 [[ $save_video == 1 ]] && extra+=(--save_video)
+eval_args=(streamvln/streamvln_eval.py --model_path "$model"
+  --habitat_config_path "$run_dir/habitat_config.yaml" --eval_split val_unseen
+  --output_path "$run_dir" --manifest "$run_dir/manifest.json" --seed "$seed"
+  --num_frames 32 --num_history 8 --num_future_steps 4 --model_max_length 4096
+  --memory_mode "$memory_mode" --memory_seed "$memory_seed" "${extra[@]}")
 set +e
-python -m torch.distributed.run --standalone --nnodes=1 --nproc_per_node="$workers" \
-  --log-dir "$run_dir/torchrun" --redirects 3 --tee 3 \
-  streamvln/streamvln_eval.py --model_path "$model" \
-  --habitat_config_path "$run_dir/habitat_config.yaml" --eval_split val_unseen \
-  --output_path "$run_dir" --manifest "$run_dir/manifest.json" --seed "$seed" \
-  --num_frames 32 --num_history 8 --num_future_steps 4 --model_max_length 4096 \
-  --memory_mode "$memory_mode" --memory_seed "$memory_seed" "${extra[@]}"
-eval_code=$?
+if [[ $launcher == procs ]]; then
+  # One process per rank and no process group; rank r runs on --gpus entry r mod N.
+  threads=$(( $(nproc) / workers ))
+  (( threads > 0 )) || threads=1
+  mkdir -p "$run_dir/ranks"
+  pids=()
+  for ((rank = 0; rank < workers; rank++)); do
+    slot=$(( rank % ${#gpu_list[@]} ))
+    device=${gpu_list[$slot]}
+    (( ${#visible[@]} == 0 )) || device=${visible[$device]}
+    env -u RANK -u WORLD_SIZE -u LOCAL_RANK VLN_RANK="$rank" VLN_WORLD_SIZE="$workers" \
+      CUDA_VISIBLE_DEVICES="$device" VLN_SIM_GPU_IDS="${sim_ids[$slot]}" \
+      OMP_NUM_THREADS="$threads" MKL_NUM_THREADS="$threads" \
+      python "${eval_args[@]}" > "$run_dir/ranks/rank_$rank.log" 2>&1 &
+    pids+=($!)
+  done
+  eval_code=0
+  for pid in "${pids[@]}"; do wait "$pid" || eval_code=$?; done
+else
+  export CUDA_VISIBLE_DEVICES="$gpus"
+  export VLN_SIM_GPU_IDS="$sim_gpu_ids"
+  python -m torch.distributed.run --standalone --nnodes=1 --nproc_per_node="$workers" \
+    --log-dir "$run_dir/torchrun" --redirects 3 --tee 3 "${eval_args[@]}"
+  eval_code=$?
+fi
 python "$VLN_LEGACY_CODE_ROOT/scripts/summarize_results.py" --run-dir "$run_dir" --require-complete
 summary_code=$?
 set -e

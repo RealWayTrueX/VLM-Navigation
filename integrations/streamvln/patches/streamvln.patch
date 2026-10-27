@@ -1,12 +1,13 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..a0fbfb2 100644
+index d0e8499..704288d 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
-@@ -8,6 +8,17 @@ import copy
+@@ -8,6 +8,18 @@ import copy
  import json
  import random
  import argparse
 +import builtins
++import socket
 +import time
 +import traceback
 +from pathlib import Path
@@ -20,7 +21,7 @@ index d0e8499..a0fbfb2 100644
  import itertools
  import quaternion
  import transformers
-@@ -52,7 +63,7 @@ class VLNEvaluator:
+@@ -52,7 +64,7 @@ class VLNEvaluator:
          args: argparse.Namespace = None,
      ):
          self.args = args
@@ -29,7 +30,7 @@ index d0e8499..a0fbfb2 100644
          self.split = split
          self.env_num = env_num
          self.save_video = args.save_video
-@@ -66,6 +77,7 @@ class VLNEvaluator:
+@@ -66,6 +78,7 @@ class VLNEvaluator:
          with habitat.config.read_write(self.config):
              # self.config.habitat.task.measurements.success.success_distance=3.0
              self.config.habitat.dataset.split = self.split
@@ -37,7 +38,7 @@ index d0e8499..a0fbfb2 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +196,444 @@ class VLNEvaluator:
+@@ -184,200 +197,469 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -95,6 +96,20 @@ index d0e8499..a0fbfb2 100644
 +            raise RuntimeError(f'memory_probe_render_moved_agent: pose restore error {error}')
 +        return tensors, thumbs, {'render_seconds': time.perf_counter() - started,
 +                                 'pose_restore_max_abs_error': error}
++
++    def _decision_logprobs(self, outputs):
++        """Log-probabilities behind one greedy generation; diagnostic only, decoding is unchanged."""
++        logits = getattr(outputs, 'logits', None)
++        if not logits:
++            return None
++        steps = [torch.log_softmax(step[0].float(), dim=-1) for step in logits]
++        generated = outputs.sequences[0, -len(steps):].tolist()
++        first = steps[0]
++        top = torch.topk(first, 5)
++        return {'action_first_token': {action: float(first[ids[0]]) for action, ids in self.action_token_ids.items()},
++                'generated_token_ids': generated,
++                'generated_token_logprobs': [float(step[token]) for step, token in zip(steps, generated)],
++                'first_top5': [[int(index), float(value)] for value, index in zip(top.values.tolist(), top.indices.tolist())]}
 +
 +    def _memory_indices(self, mode, session_start, trajectory, episode):
 +        """Which own frames fill the memory slots (geometry slots for foreign/black)."""
@@ -160,8 +175,8 @@ index d0e8499..a0fbfb2 100644
 +                self.memory_donors[key] = {'donor_key': donor[0], 'reference_path': donor[1]}
 +        # Group this rank's remaining workload for scene reuse. The original
 +        # manifest/rank membership and the per-key seed protocol are unchanged.
-+        atomic_json(Path(self.output_path) / f'rank_{get_rank()}_execution.json', {
-+            'rank': get_rank(), 'timestamp': utc_now(),
++        atomic_json(Path(self.output_path) / f'rank_{self.rank}_execution.json', {
++            'rank': self.rank, 'timestamp': utc_now(),
 +            'config_fingerprint': self.signature,
 +            'order_protocol': 'canonical_scene_sorted_then_stable_manifest_order',
 +            'assigned_manifest_keys': self.rank_keys,
@@ -187,6 +202,11 @@ index d0e8499..a0fbfb2 100644
 +        if int(recorded_seed) != int(self.args.memory_seed):
 +            raise ValueError(f'memory_seed {self.args.memory_seed} differs from run metadata ({recorded_seed})')
 +        manifest, self.manifest_keys = load_manifest(self.args.manifest)
++        self.rank = idx
++        # First token of each action string: the first generated token decides the first action.
++        self.action_token_ids = {action: self.tokenizer.encode(action, add_special_tokens=False)
++                                 for action in self.actions2idx}
++        self.decision_logprobs = os.environ.get('VLN_DECISION_LOGPROBS', '1') != '0'
 +        self.rank_keys = self.manifest_keys[idx::self.env_num]
 +        self.done_keys = completed_keys(self.output_path, self.signature, self.manifest_keys)
 +        self.record_path = Path(self.output_path) / f'rank_{idx}.jsonl'
@@ -230,6 +250,10 @@ index d0e8499..a0fbfb2 100644
 +            'rank': idx, 'torch_device': str(self.device), 'memory_mode': self.args.memory_mode,
 +            'cuda_visible_devices': os.environ.get('CUDA_VISIBLE_DEVICES'),
 +            'habitat_gpu_device_id': self.args.sim_gpu_id,
++            'launcher': 'procs' if 'VLN_RANK' in os.environ else 'torchrun', 'world_size': self.env_num,
++            'hostname': socket.gethostname(), 'slurm_job_id': os.environ.get('SLURM_JOB_ID'),
++            'gpu_name': torch.cuda.get_device_name(self.device), 'torch_num_threads': torch.get_num_threads(),
++            'decision_logprobs': self.decision_logprobs, 'action_token_ids': self.action_token_ids,
 +            'simulator_actual_renderer': 'must be checked in Habitat EGL startup log; configured ID alone is not proof',
 +            'environment_initialization_seconds': time.perf_counter() - started,
 +            'assigned_episodes': len(self.rank_keys),
@@ -448,7 +472,8 @@ index d0e8499..a0fbfb2 100644
 +                torch.cuda.synchronize(self.device)
 +                inference_started = time.perf_counter()
 +                with torch.inference_mode():
-+                    outputs = self.model.generate(**input_dict, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True, return_dict_in_generate=True, past_key_values=past_key_values)
++                    outputs = self.model.generate(**input_dict, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True, return_dict_in_generate=True, past_key_values=past_key_values,
++                                                  output_logits=getattr(self, 'decision_logprobs', False))
 +                torch.cuda.synchronize(self.device)
 +                call_seconds = time.perf_counter() - inference_started
 +                inference_seconds += call_seconds
@@ -465,7 +490,8 @@ index d0e8499..a0fbfb2 100644
 +                    status='generation', step=step_id, raw_text=llm_outputs,
 +                    parsed_actions=list(action_seq), invalid_output=invalid_output,
 +                    inference_seconds=call_seconds, input_conversations=conversations,
-+                    input_frames=len(images), memory_mode=memory_mode, memory_session=memory_session))
++                    input_frames=len(images), memory_mode=memory_mode, memory_session=memory_session,
++                    decision_logprobs=self._decision_logprobs(outputs)))
 +                if len(action_seq) == 0: ## preserve the official invalid-output STOP policy
 +                    invalid_output_count += 1
 +                    action_seq = [0]
@@ -669,7 +695,7 @@ index d0e8499..a0fbfb2 100644
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +757,13 @@ def eval():
+@@ -501,6 +783,13 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -683,13 +709,19 @@ index d0e8499..a0fbfb2 100644
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +776,32 @@ def eval():
+@@ -513,8 +802,38 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
 +    original_print = builtins.print
      init_distributed_mode(args)
 +    builtins.print = original_print  # torchrun already provides independent per-rank logs.
++    # run_eval.sh --launcher procs starts one process per rank with no process group:
++    # several ranks may share a GPU (NCCL rejects that) and evaluation uses no collectives.
++    if 'VLN_RANK' in os.environ:
++        args.shard_rank, args.shard_world = int(os.environ['VLN_RANK']), int(os.environ['VLN_WORLD_SIZE'])
++    else:
++        args.shard_rank, args.shard_world = get_rank(), get_world_size()
      local_rank = args.local_rank
 +    sim_ids = [int(value) for value in os.environ.get('VLN_SIM_GPU_IDS', str(local_rank)).split(',')]
 +    args.sim_gpu_id = sim_ids[local_rank] if len(sim_ids) > 1 else sim_ids[0]
@@ -716,7 +748,16 @@ index d0e8499..a0fbfb2 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -550,35 +837,22 @@ def evaluate(model, tokenizer, args):
+@@ -538,7 +857,7 @@ def eval():
+ def evaluate(model, tokenizer, args):
+     model.eval()
+     
+-    world_size = get_world_size()
++    world_size = args.shard_world
+     model.reset(world_size)
+     evaluator = VLNEvaluator(
+         config_path=args.habitat_config_path,
+@@ -550,35 +869,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )
@@ -749,7 +790,7 @@ index d0e8499..a0fbfb2 100644
 -    if get_rank() == 0:
 -        with open(os.path.join(args.output_path, f'result.json'), 'a') as f:
 -            f.write(json.dumps(result_all))
-+    evaluator.eval_action(get_rank())
++    evaluator.eval_action(args.shard_rank)
 +    # No metrics collectives: unequal/recovered rank workloads finish independently.
 +    # The supervisor invokes summarize_results.py only after torchrun has exited.
 +    if dist.is_available() and dist.is_initialized():
@@ -764,7 +805,8 @@ index d0e8499..a0fbfb2 100644
 +        output = next((sys.argv[i + 1] for i, value in enumerate(sys.argv[:-1])
 +                       if value == '--output_path'), None)
 +        if output:
-+            atomic_json(Path(output) / f"rank_{os.environ.get('RANK', '0')}_error.json",
++            rank = os.environ.get('VLN_RANK', os.environ.get('RANK', '0'))
++            atomic_json(Path(output) / f"rank_{rank}_error.json",
 +                        {'status': 'technical_error', 'scope': 'rank_process',
 +                         'error_type': error_type(exc), 'error_message': str(exc),
 +                         'traceback': traceback.format_exc(), 'timestamp': utc_now()})
