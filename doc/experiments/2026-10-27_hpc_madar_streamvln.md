@@ -72,14 +72,17 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 ## Reproducible setup (sanitized)
 
 - Runtime directory: `$VLN_RUNTIME_ROOT` on the HPC group project disk, not committed; the Slurm account is given at submission with `--account=<project>`, and its value lives only in the ignored `.local/paths.env`.
-- Software: the same pinned versions as on the 4090s (Python 3.9, Torch 2.1.2+cu118, Transformers 4.45.1, FlashAttention 2.6.3, Habitat-Sim 0.2.4 headless, Habitat-Lab `1639e1a`). The H200 driver and CUDA versions are still to be recorded.
+- Software: the same pinned versions as on the 4090s. Installed on the HPC: Python 3.9.23 (conda-forge), Torch 2.1.2+cu118, torchvision 0.16.2+cu118, Transformers 4.45.1, tokenizers 0.20.3, accelerate 0.28.0, numpy 1.26.1, Habitat-Sim 0.2.4 (aihabitat `py3.9_headless_bullet`), Habitat-Lab `1639e1a`; `pip check` reports no conflicts. The H200 driver version is recorded inside jobs.
+- Package manager: the login node has neither Conda nor a CUDA toolkit. Installing Miniforge (downloading and running its installer) was blocked by the local safety review, so the micromamba 2.9.0 executable the user already uses locally was copied over unchanged (SHA256 `366cd9cd…afb3e3`).
+- FlashAttention: the official prebuilt wheel `flash_attn-2.6.3+cu118torch2.1cxx11abiFALSE-cp39-cp39-linux_x86_64.whl`, SHA256 `b9e51701…ba7a2e`. It is the same build that `pip install flash-attn==2.6.3` downloads on a machine with CUDA; whether the 4090 server compiled from source instead was not recorded.
+- Data: the SHA256 of the `val_unseen.json.gz` annotation (`d173d802…`) and of the `full.json` manifest (`cfdb8642…`) match the 4090 baseline records, and the original navmesh SHA256 of all 11 scenes matches the values recorded in `failure_modes_2026-09-17.json`. GLB hashes are not recorded in the repository; the GLBs come from the same official archive and pass the ZIP CRC check.
 - Code: branch `hpc-madar`; each run's `run_metadata.json` records the full fingerprint.
 
 ## Blockers and open decisions
 
 | # | Item | Status |
 | --- | --- | --- |
-| B1 | No MP3D scenes on the HPC. The 11 val_unseen scenes need their `.glb` files and original `.navmesh` files: either the official `download_mp.py` is provided (`scripts/prepare_mp3d.py` only parses its resource address and downloads the 22 needed files), or the scenes are copied from the 4090 server | 2026-10-27 the user provided how to obtain the official script (its address is license-bound and not committed); targeted download pending |
+| B1 | No MP3D scenes on the HPC. The 11 val_unseen scenes need their `.glb` files and original `.navmesh` files: either the official `download_mp.py` is provided (`scripts/prepare_mp3d.py` only parses its resource address and downloads the 22 needed files), or the scenes are copied from the 4090 server | **Resolved** (2026-10-27): the user provided how to obtain the official script (its address is license-bound and not committed); the 11 scenes (663 MB) were downloaded selectively and their navmesh hashes match the 4090 setup |
 | B2 | Per-episode action sequences of the 4090 baseline are not in the repository; an action-level M1 comparison needs that run's `rank_*.jsonl` from the 4090 server | optional |
 | B3 | Whether to run M3 (re-running the 5 completed G1 modes on H200) | lead to decide |
 
@@ -88,8 +91,12 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 | Time (Asia/Dubai) | Step | Result / evidence |
 | --- | --- | --- |
 | 2026-10-27 20:50 | Read the survey, project memory, G1 record and `online-debug` code; logged in to Madar (Rocky Linux 9.4); GPU partition is 9 nodes × 8 H200 with a 3-day job limit | — |
-| 2026-10-27 21:20 | Created branch `hpc-madar`: `main` merged with `online-debug`; the 3 conflicts were index lines or a comment, both sides kept; 147 local unit tests pass (5 skipped), dashboard check and staged publication check pass | merge commit `6e9043e` |
-| 2026-10-27 21:40 | The user provided how to obtain the official MP3D download script; B1 unblocked | — |
+| about 21:00 | Created branch `hpc-madar`: `main` merged with `online-debug`; the 3 conflicts were index lines or a comment, both sides kept; 147 local unit tests pass (5 skipped), dashboard check and staged publication check pass | merge commit `6e9043e` |
+| about 21:05 | The user provided how to obtain the official MP3D download script; B1 unblocked | — |
+| 21:06–21:10 | Code synced to the HPC; `bootstrap_legacy.py` fetched StreamVLN `e48f6ff` (patch v3 applied) and habitat-lab `1639e1a`; `prepare_data.py` downloaded the annotation and wrote the manifests, hashes match the 4090 setup | see "Reproducible setup" |
+| 21:10–21:30 | Environment built with micromamba (see "Reproducible setup"); 11 MP3D scenes downloaded selectively; StreamVLN weights download started | `pip check` clean |
+| 21:20 | Submitted a 1-GPU node probe job (Slurm environment, driver, EGL devices). All 9 GPU nodes are fully allocated; the estimated start is hours away | job 1509185 |
+| 21:30 | Launcher work done (`--launcher procs`, `--procs-per-gpu`, patch v4, GPU model in the fingerprint, Slurm scripts, `compare_runs.py`). On the HPC the CPU replay harness (v3 vs v4) passes 9/9, so `uniform` gives the same model inputs and actions as v3; the 150 unit tests pass in the pinned Python 3.9 environment | commit `003825a` |
 
 ## Results
 

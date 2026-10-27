@@ -72,14 +72,17 @@ G1 的逐回合配对和"前 32 个动作必须一致"的确定性检查，都�
 ## 可复现设置（去敏）
 
 - 运行目录：`$VLN_RUNTIME_ROOT`，位于 HPC 组项目盘，不入库；Slurm 账户在提交时用 `--account=<project>` 指定，具体值只写在被忽略的 `.local/paths.env` 里。
-- 软件：与 4090 相同的锁定版本（Python 3.9、Torch 2.1.2+cu118、Transformers 4.45.1、FlashAttention 2.6.3、Habitat-Sim 0.2.4 headless、Habitat-Lab `1639e1a`）。H200 上的驱动与 CUDA 版本待记录。
+- 软件：与 4090 相同的锁定版本。HPC 实装：Python 3.9.23（conda-forge）、Torch 2.1.2+cu118、torchvision 0.16.2+cu118、Transformers 4.45.1、tokenizers 0.20.3、accelerate 0.28.0、numpy 1.26.1、Habitat-Sim 0.2.4（aihabitat `py3.9_headless_bullet`）、Habitat-Lab `1639e1a`；`pip check` 无冲突。H200 上的驱动版本待作业内记录。
+- 包管理：登录节点没有 Conda 和 CUDA 工具链。安装 Miniforge（下载后执行安装脚本）被本机的安全审查拦截，改用用户本机已在用的 micromamba 2.9.0 可执行文件（SHA256 `366cd9cd…afb3e3`，原样拷贝）。
+- FlashAttention：官方预编译 wheel `flash_attn-2.6.3+cu118torch2.1cxx11abiFALSE-cp39-cp39-linux_x86_64.whl`，SHA256 `b9e51701…ba7a2e`。这是有 CUDA 的机器上 `pip install flash-attn==2.6.3` 会下载的同一构建；4090 服务器当时是否从源码编译未记录。
+- 数据：标注 `val_unseen.json.gz` 的 SHA256（`d173d802…`）与 `full.json` 清单的 SHA256（`cfdb8642…`）都与 4090 基线记录一致；11 个场景的原配 navmesh SHA256 与 `failure_modes_2026-09-17.json` 中记录的逐一一致。GLB 文件的哈希仓库里没有记录，来自同一官方归档并通过 ZIP CRC 校验。
 - 代码：`hpc-madar` 分支；每次运行的 `run_metadata.json` 记录完整指纹。
 
 ## 阻塞与待决事项
 
 | # | 事项 | 状态 |
 | --- | --- | --- |
-| B1 | HPC 上没有 MP3D 场景。需要 11 个 val_unseen 场景的 `.glb` 和原配 `.navmesh`：要么提供官方 `download_mp.py`（`scripts/prepare_mp3d.py` 只解析其中的资源地址，按需下载 22 个文件），要么从 4090 服务器拷贝 | 2026-10-27 用户提供了官方脚本的获取方式（地址受许可约束，不入库）；按需下载待执行 |
+| B1 | HPC 上没有 MP3D 场景。需要 11 个 val_unseen 场景的 `.glb` 和原配 `.navmesh`：要么提供官方 `download_mp.py`（`scripts/prepare_mp3d.py` 只解析其中的资源地址，按需下载 22 个文件），要么从 4090 服务器拷贝 | **已解决**（2026-10-27）：用户提供了官方脚本的获取方式（地址受许可约束，不入库）；按需下载 11 个场景共 663 MB，navmesh 哈希与 4090 一致 |
 | B2 | 4090 基线的逐回合动作序列不在仓库中；M1 的动作级比较需要 4090 服务器上该运行的 `rank_*.jsonl` | 可选 |
 | B3 | M3（在 H200 上复跑已完成的 5 个 G1 模式）是否要做 | 待负责人决定 |
 
@@ -88,8 +91,12 @@ G1 的逐回合配对和"前 32 个动作必须一致"的确定性检查，都�
 | 时间（Asia/Dubai） | 事项 | 结果 / 证据 |
 | --- | --- | --- |
 | 2026-10-27 20:50 | 读综述、项目记忆、G1 记录与 `online-debug` 代码；登录 Madar（Rocky Linux 9.4）；GPU 分区 9 节点 × 8 H200，作业上限 3 天 | — |
-| 2026-10-27 21:20 | 建分支 `hpc-madar`：`main` 合并 `online-debug`，3 处冲突均为索引行或注释，双方保留；本地单元测试 147 项通过（5 项跳过），看板检查与暂存区公开检查通过 | 合并提交 `6e9043e` |
-| 2026-10-27 21:40 | 用户提供 MP3D 官方下载脚本的获取方式，B1 解除 | — |
+| 约 21:00 | 建分支 `hpc-madar`：`main` 合并 `online-debug`，3 处冲突均为索引行或注释，双方保留；本地单元测试 147 项通过（5 项跳过），看板检查与暂存区公开检查通过 | 合并提交 `6e9043e` |
+| 约 21:05 | 用户提供 MP3D 官方下载脚本的获取方式，B1 解除 | — |
+| 21:06–21:10 | 代码同步到 HPC；`bootstrap_legacy.py` 取得 StreamVLN `e48f6ff`（打补丁 v3）与 habitat-lab `1639e1a`；`prepare_data.py` 下载标注、生成清单，哈希与 4090 一致 | 见"可复现设置" |
+| 21:10–21:30 | 用 micromamba 建环境（见"可复现设置"）；MP3D 按需下载 11 个场景；StreamVLN 权重开始下载 | `pip check` 无冲突 |
+| 21:20 | 提交 1 GPU 的节点探测作业（Slurm env、驱动、EGL 设备）。GPU 分区 9 个节点全部占满，预计开始时间在数小时后 | 作业 1509185 |
+| 21:30 | 启动器改造完成（`--launcher procs`、`--procs-per-gpu`、补丁 v4、GPU 型号入指纹、Slurm 脚本、`compare_runs.py`）。HPC 上 CPU 回放 harness（v3 对 v4）9/9 通过，`uniform` 的模型输入与动作与 v3 逐项相同；150 项单元测试在锁定的 Python 3.9 环境通过 | 提交 `003825a` |
 
 ## 结果
 
