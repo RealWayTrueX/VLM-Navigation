@@ -30,7 +30,7 @@ Madar's GPU partition has 9 nodes with 8 H200 GPUs (141 GB) each, a 3-day job li
 | M1 | Full `uniform` on H200 plus a cross-hardware comparison with the formal 4090 baseline | baseline (reproduction) | full (1,839) | 4090 run `r2r_baseline_20260916_full` | pending |
 | M2 | The three remaining G1 modes, in the order `black` → `shuffle` seed 1 → `reverse` | diagnostic | full | M1 (same hardware and software stack) | pending |
 | M3 | Re-run the 5 completed G1 modes (`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0) on H200 for a complete 8-mode ladder on one machine; the 4090 results become a cross-hardware replication | diagnostic | full | M1 | queued (starts after M1 and M2) |
-| M4 | Text arm 1: same-machine approximate replication of ReInsVLN reminder-only (ADR 0002, option B) | comparison (text arm, separate table) | 20 (determinism) + full | M1 | protocol fixed, code pending |
+| M4 | Text arm 1: same-machine approximate replication of ReInsVLN reminder-only (ADR 0002, option B) | comparison (text arm, separate table) | 20 (determinism) + full | M1 | queued (patch v5, separate runtime root) |
 
 ### Key constraint: results from different hardware are not paired directly
 
@@ -94,6 +94,8 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 - FlashAttention: the official prebuilt wheel `flash_attn-2.6.3+cu118torch2.1cxx11abiFALSE-cp39-cp39-linux_x86_64.whl`, SHA256 `b9e51701…ba7a2e`. It is the same build that `pip install flash-attn==2.6.3` downloads on a machine with CUDA; whether the 4090 server compiled from source instead was not recorded.
 - Data: the SHA256 of the `val_unseen.json.gz` annotation (`d173d802…`) and of the `full.json` manifest (`cfdb8642…`) match the 4090 baseline records, and the original navmesh SHA256 of all 11 scenes matches the values recorded in `failure_modes_2026-09-17.json`. GLB hashes are not recorded in the repository; the GLBs come from the same official archive and pass the ZIP CRC check.
 - Code: branch `hpc-madar`; each run's `run_metadata.json` records the full fingerprint.
+- Two runtime roots: M0–M3 use the main runtime root with patch v4 and frozen code; M4 uses patch v5 in a second runtime root with its own code checkout. The second root has its own StreamVLN checkout, while the environment, weights, data, manifests, Habitat config and model integrity record are symlinks to the main root, so annotation, config, model and hardware identities in the two fingerprints match and the runs can be paired; the source hashes differ and keep v4 and v5 apart.
+- Operational note: the login-node shell installs a DEBUG trap that logs every command to syslog. An ssh one-liner that starts with `set -e` exits before running anything; job scripts are new processes and are not affected.
 
 ## Blockers and open decisions
 
@@ -118,6 +120,7 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 | 21:30 | Launcher work done (`--launcher procs`, `--procs-per-gpu`, patch v4, GPU model in the fingerprint, Slurm scripts, `compare_runs.py`). On the HPC the CPU replay harness (v3 vs v4) passes 9/9, so `uniform` gives the same model inputs and actions as v3; the 150 unit tests pass in the pinned Python 3.9 environment | commit `003825a` |
 | 21:40 | Weights downloaded (20 files, 19.6 GB, each hash-verified); full-stage preflight passes; each action string is a single token (STOP 50669, ↑ 76286, ← 71858, → 51018). Cancelled the separate probe job, submitted the M0 acceptance job, and queued M1 and the three M2 modes behind it with `afterok:M0` (one H200, 3 processes per GPU, 12 CPUs, 192 GB). **Run-relevant code on the HPC is frozen at commit `ebd2e13` (runtime patch v4) until M1 and M2 are complete**: queued jobs read their scripts only when they start, and resuming requires an unchanged fingerprint | M0 1509213; M1 1509214; M2 black 1509215, shuffle s1 1509216, reverse 1509217 |
 | 21:55 | User decisions: M3 re-runs all 5 modes; text arm 1 uses the draft wording; the branch stays local. The five M3 jobs queue with `afterany` on M1 and M2; M4 protocol fixed | M3 none 1509243, current 1509244, oracle 1509245, foreign 1509246, shuffle s0 1509247 |
+| 22:20 | Text-arm code (patch v5, `prompt_arms.py`, `analyze_text_arm.py`, `text_arm_check.sbatch`) done and committed; harness 11/11 on the HPC. Created the second runtime root and code checkout and bootstrapped StreamVLN with patch v5; the main runtime root still verifies as v4. The M4 20-episode determinism check is queued with `afterok:M0` (the arm run twice must agree; `none` must reproduce M0's `20_p1`), and the full text-arm run with `afterok` on the check. Also fixed two read-after-write races in `test_benchmark_pipeline` that appear on NFS (only the test's wait conditions changed) | commit `20627b8`; M4 check 1509296, full 1509297 |
 
 ## Results
 

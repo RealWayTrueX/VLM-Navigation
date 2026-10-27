@@ -30,7 +30,7 @@ Madar 的 GPU 分区有 9 个节点，每节点 8 张 H200（141 GB），作业�
 | M1 | H200 上的 `uniform` 全量，并与 4090 正式基线做跨硬件对照 | baseline（复现） | full（1,839） | 4090 的 `r2r_baseline_20260916_full` | 待运行 |
 | M2 | G1 剩余三个模式，顺序 `black` → `shuffle` seed 1 → `reverse` | diagnostic | full | M1（同硬件、同软件栈） | 待运行 |
 | M3 | 在 H200 上复跑已完成的 5 个 G1 模式（`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0），得到同一硬件上完整的 8 模式阶梯；4090 结果作为跨硬件复现 | diagnostic | full | M1 | 已排队（M1、M2 结束后开始） |
-| M4 | 文本臂 1：ReInsVLN reminder-only 的同机近似复现（ADR 0002，选项 B） | comparison（文本臂，单独成表） | 20（确定性）+ full | M1 | 已定稿协议，代码待实现 |
+| M4 | 文本臂 1：ReInsVLN reminder-only 的同机近似复现（ADR 0002，选项 B） | comparison（文本臂，单独成表） | 20（确定性）+ full | M1 | 已排队（补丁 v5，独立运行目录） |
 
 ### 关键约束：跨硬件结果不能直接配对
 
@@ -94,6 +94,8 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 - FlashAttention：官方预编译 wheel `flash_attn-2.6.3+cu118torch2.1cxx11abiFALSE-cp39-cp39-linux_x86_64.whl`，SHA256 `b9e51701…ba7a2e`。这是有 CUDA 的机器上 `pip install flash-attn==2.6.3` 会下载的同一构建；4090 服务器当时是否从源码编译未记录。
 - 数据：标注 `val_unseen.json.gz` 的 SHA256（`d173d802…`）与 `full.json` 清单的 SHA256（`cfdb8642…`）都与 4090 基线记录一致；11 个场景的原配 navmesh SHA256 与 `failure_modes_2026-09-17.json` 中记录的逐一一致。GLB 文件的哈希仓库里没有记录，来自同一官方归档并通过 ZIP CRC 校验。
 - 代码：`hpc-madar` 分支；每次运行的 `run_metadata.json` 记录完整指纹。
+- 两套运行目录：M0–M3 用补丁 v4 的主运行目录，代码冻结；M4 用补丁 v5，放在第二个运行目录，配一个独立的代码检出。第二个运行目录有自己的 StreamVLN 检出，环境、权重、数据、清单、Habitat 配置和模型完整性记录都用符号链接指向主运行目录，所以两边指纹中的标注、配置、模型与硬件身份相同，可以配对；源码哈希不同，如实区分 v4 与 v5。
+- 操作注意：登录节点的 shell 对每条命令装了记录到 syslog 的 DEBUG trap。ssh 单行命令若以 `set -e` 开头，会在执行任何命令前退出；作业脚本是新进程，不受影响。
 
 ## 阻塞与待决事项
 
@@ -118,6 +120,7 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | 21:30 | 启动器改造完成（`--launcher procs`、`--procs-per-gpu`、补丁 v4、GPU 型号入指纹、Slurm 脚本、`compare_runs.py`）。HPC 上 CPU 回放 harness（v3 对 v4）9/9 通过，`uniform` 的模型输入与动作与 v3 逐项相同；150 项单元测试在锁定的 Python 3.9 环境通过 | 提交 `003825a` |
 | 21:40 | 权重下载完成（20 个文件、19.6 GB，逐个哈希校验）；全量预检通过；动作串各为单个 token（STOP 50669、↑ 76286、← 71858、→ 51018）。取消独立探测作业，提交 M0 验收作业，并以 `afterok:M0` 排队 M1 与 M2 三个模式（1 张 H200、每卡 3 进程、12 CPU、192 GB）。**运行相关代码在 HPC 上冻结于提交 `ebd2e13`（运行时补丁 v4），直到 M1、M2 全部完成**：排队作业在开始时才读取脚本，续跑也要求指纹不变 | M0 1509213；M1 1509214；M2 black 1509215、shuffle s1 1509216、reverse 1509217 |
 | 21:55 | 用户决定：M3 补跑全部 5 个模式；文本臂 1 采用草案措辞；分支暂不推送。M3 五个作业以 `afterany`（M1、M2）排队；M4 协议写定 | M3 none 1509243、current 1509244、oracle 1509245、foreign 1509246、shuffle s0 1509247 |
+| 22:20 | 文本臂代码（补丁 v5、`prompt_arms.py`、`analyze_text_arm.py`、`text_arm_check.sbatch`）完成并提交；HPC 上 harness 11/11。建立第二个运行目录与代码检出，引导出补丁 v5 的 StreamVLN，主运行目录复核仍为 v4。M4 的 20 回合确定性检查以 `afterok:M0` 排队（臂运行两次须一致；`none` 须复现 M0 的 `20_p1`），全量文本臂以 `afterok:检查` 排队。另修复 `test_benchmark_pipeline` 中两处在 NFS 上出现的读写竞争（只改测试的等待条件） | 提交 `20627b8`；M4 检查 1509296，全量 1509297 |
 
 ## 结果
 
