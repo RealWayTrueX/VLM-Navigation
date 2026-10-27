@@ -7,12 +7,14 @@ usage() {
 Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1|0,1,2,3]
        [--manifest FILE] [--config FILE] [--model DIR] [--sim-gpu-ids 0|0,1]
        [--seed 20260915] [--memory-mode MODE] [--memory-seed 0]
-       [--launcher torchrun|procs] [--procs-per-gpu 1]
+       [--launcher torchrun|procs] [--procs-per-gpu 1] [--prompt-arm none]
        [--save-video] [--resume] [--foreground] [--preflight-only]
 Default is persistent nohup/setsid. --gpus chooses CUDA_VISIBLE_DEVICES;
 --memory-mode other than uniform is a G1 diagnostic intervention (memory_probe.py)
 and never replaces the baseline; uniform reproduces the upstream memory rule.
 MODE: uniform|none|recent|oracle|foreign|current|shuffle|reverse|black.
+--prompt-arm other than none (prompt_arms.py) adds fixed text at scheduled decision
+calls; it is a text arm (ADR 0002), reported separately from the memory modes.
 --sim-gpu-ids supplies Habitat EGL device IDs (default rank-local IDs).
 Single-card CUDA_VISIBLE_DEVICES=1 maps Torch to cuda:0; EGL mapping must be measured.
 --launcher procs (Slurm) starts one process per rank without a process group, so
@@ -33,6 +35,7 @@ memory_mode=uniform
 memory_seed=0
 launcher=torchrun
 procs_per_gpu=1
+prompt_arm=none
 save_video=0
 resume=0
 foreground=0
@@ -52,6 +55,7 @@ while (($#)); do
     --memory-seed) memory_seed=$2; shift 2;;
     --launcher) launcher=$2; shift 2;;
     --procs-per-gpu) procs_per_gpu=$2; shift 2;;
+    --prompt-arm) prompt_arm=$2; shift 2;;
     --save-video) save_video=1; shift;;
     --resume) resume=1; shift;;
     --foreground) foreground=1; shift;;
@@ -70,6 +74,7 @@ IFS=',' read -r -a gpu_list <<< "$gpus"
 [[ -n "$run_id" && "$run_id" =~ ^[A-Za-z0-9_.-]+$ && "$run_id" != '.' && "$run_id" != '..' ]] || { echo 'A safe --run-id is required' >&2; exit 2; }
 [[ "$memory_mode" =~ ^(uniform|none|recent|oracle|foreign|current|shuffle|reverse|black)$ ]] || { echo 'Invalid --memory-mode' >&2; exit 2; }
 [[ "$memory_seed" =~ ^[0-9]+$ ]] || { echo '--memory-seed must be a non-negative integer' >&2; exit 2; }
+[[ "$prompt_arm" =~ ^[A-Za-z0-9_]+$ ]] || { echo 'Invalid --prompt-arm' >&2; exit 2; }
 if [[ -z "$manifest" ]]; then
   manifest_stage="$stage"
   [[ "$stage" == one ]] && manifest_stage=1
@@ -170,7 +175,7 @@ python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" prepare-run \
   --project-root "$VLN_PROJECT_ROOT" --manifest "$manifest" --config "$config" --model "$model" \
   --run-dir "$run_dir" --gpus "$gpus" --sim-gpu-ids "$sim_gpu_ids" --seed "$seed" \
   --memory-mode "$memory_mode" --memory-seed "$memory_seed" \
-  --launcher "$launcher" --procs-per-gpu "$procs_per_gpu" "${prepare_flags[@]}"
+  --launcher "$launcher" --procs-per-gpu "$procs_per_gpu" --prompt-arm "$prompt_arm" "${prepare_flags[@]}"
 # Do not remove an earlier exitcode until the fingerprint/resume checks pass.
 if [[ -f "$run_dir/exitcode" ]]; then mv "$run_dir/exitcode" "$run_dir/exitcode.previous.$(date +%s)"; fi
 printf '%s\n' "$$" > "$run_dir/supervisor.pid"
@@ -188,7 +193,7 @@ eval_args=(streamvln/streamvln_eval.py --model_path "$model"
   --habitat_config_path "$run_dir/habitat_config.yaml" --eval_split val_unseen
   --output_path "$run_dir" --manifest "$run_dir/manifest.json" --seed "$seed"
   --num_frames 32 --num_history 8 --num_future_steps 4 --model_max_length 4096
-  --memory_mode "$memory_mode" --memory_seed "$memory_seed" "${extra[@]}")
+  --memory_mode "$memory_mode" --memory_seed "$memory_seed" --prompt_arm "$prompt_arm" "${extra[@]}")
 set +e
 if [[ $launcher == procs ]]; then
   # One process per rank and no process group; rank r runs on --gpus entry r mod N.

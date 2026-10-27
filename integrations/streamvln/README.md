@@ -123,6 +123,15 @@ runs from different hardware by default. Patch v4 also records decision log-prob
 (`decision_logprobs`) in every generation trace: it only reads logits and leaves decoding unchanged;
 `VLN_DECISION_LOGPROBS=0` turns it off.
 
+## Text Arms (ADR 0002)
+
+`run_eval.sh --prompt-arm NAME` adds fixed text at scheduled decision calls of each episode and leaves every
+other call identical to upstream (patch v5). The exact text and call numbers are defined in
+[`scripts/prompt_arms.py`](scripts/prompt_arms.py); the file's hash and the arm name enter the run fingerprint,
+and the default `none` is the upstream prompt. Text arms are reported in their own table, not in the
+`--memory-mode` ladder; `scripts/analyze_text_arm.py --baseline-run <uniform, same hardware> --arm-run <arm>`
+pairs them and uses the actions before the baseline's decision call 2 as the determinism prefix.
+
 ## Scene, Trajectory, and Demonstration Audits
 
 Scene acceptance reads the original episode starting poses without snapping them to the navmesh, and checks sensors, navigation meshes, and actual GPU mappings:

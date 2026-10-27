@@ -33,6 +33,7 @@ from PIL import Image
 BUNDLE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BUNDLE / 'scripts'))
 import memory_probe  # noqa: E402
+import prompt_arms  # noqa: E402
 from eval_support import valid_completed  # noqa: E402
 
 UPSTREAM = None  # set by main() or the VLN_STREAMVLN_ROOT environment variable
@@ -362,7 +363,10 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
               {'donor_key': 'donor-key', 'reference_path': DONOR_PATH}}
     save_video = kwargs.pop('save_video', False)
     memory_seed = kwargs.pop('memory_seed', 0)
+    prompt_arm = kwargs.pop('prompt_arm', None)
     ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors, memory_seed=memory_seed)
+    if prompt_arm is not None:
+        ev.args.prompt_arm = prompt_arm
     env = FakeEnv(quaternion, **kwargs)
     FakeWriter.instances.clear()
     with contextlib.redirect_stdout(io.StringIO()):  # upstream prints prompts and actions
@@ -505,6 +509,38 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         shapes = {frame.shape for frame in writer.frames}
         self.assertEqual(len(shapes), 1)
         self.assertEqual(len(writer.frames), result['steps'] + 1)
+
+    def test_text_arm_injects_only_at_scheduled_calls(self):
+        base_ev, _, _, base, _ = run_episode(self.current, self.workdir('arm_none'), 'uniform', self.quaternion)
+        arm_ev, _, _, arm, _ = run_episode(self.current, self.workdir('arm_reins'), 'uniform', self.quaternion,
+                                           prompt_arm='reins_reminder_v1')
+        reminder = prompt_arms.injected_text('reins_reminder_v1', 2, EPISODE.instruction.instruction_text)
+        self.assertTrue(reminder.endswith('The instruction is: walk forward'))
+        self.assertGreater(len(base_ev.prompts), 13)
+        self.assertEqual(len(base_ev.prompts), len(arm_ev.prompts))
+        for call, (before, after) in enumerate(zip(base_ev.prompts, arm_ev.prompts), 1):
+            if call in (2, 13):
+                self.assertEqual((before, after), ('', reminder))
+            else:
+                self.assertEqual(before, after)
+        self.assertEqual(base['prompt_arm'], {'arm': 'none', 'injected_calls': []})
+        self.assertEqual(arm['prompt_arm'], {'arm': 'reins_reminder_v1', 'injected_calls': [2, 13]})
+        self.assertEqual(base['actions'], arm['actions'])  # the fake policy reads images only
+        rows = [json.loads(line) for line in Path(arm_ev.trace_path).read_text().splitlines()]
+        injected = [row['prompt_arm_text'] for row in rows if row['status'] == 'generation' and row['prompt_arm_text']]
+        self.assertEqual(injected, [reminder, reminder])
+
+    def test_text_arm_at_a_session_start_follows_the_memory_sentence(self):
+        prompt_arms.ARMS['harness_session_start'] = {'calls': (9,), 'text': 'Check {instruction}',
+                                                     'description': 'harness only'}
+        try:
+            ev, _, _, result, _ = run_episode(self.current, self.workdir('arm_session'), 'uniform', self.quaternion,
+                                              prompt_arm='harness_session_start')
+        finally:
+            del prompt_arms.ARMS['harness_session_start']
+        self.assertEqual(result['prompt_arm']['injected_calls'], [9])
+        self.assertIn('historical observations', ev.prompts[8])
+        self.assertTrue(ev.prompts[8].endswith('. Check walk forward'))
 
     def test_trace_rows_carry_memory_sessions(self):
         workdir = self.workdir('trace')

@@ -119,6 +119,14 @@ bash scripts/submit_legacy_slurm.sh --gpus-per-job 1 --time 12:00:00 -- \
 补丁 v4 还在每次生成的 trace 中记录决策对数概率（`decision_logprobs`）：只读取 logits，不改变解码，
 `VLN_DECISION_LOGPROBS=0` 可关闭。
 
+## 文本臂（ADR 0002）
+
+`run_eval.sh --prompt-arm NAME` 在每回合预定的决策调用中加入固定文本，其他调用与上游完全相同（补丁 v5）。
+确切文本与调用序号定义在 [`scripts/prompt_arms.py`](scripts/prompt_arms.py)，该文件的哈希和臂名都计入运行指纹；
+默认 `none` 即上游提示词。文本臂单独成表，不并入 `--memory-mode` 阶梯；用
+`scripts/analyze_text_arm.py --baseline-run <同硬件 uniform> --arm-run <文本臂>` 配对分析，
+它以基线 trace 中第 2 次决策调用之前的动作作为确定性前缀。
+
 ## 场景、轨迹与演示复核
 
 场景验收直接读取原始回合起点，不做吸附修正；检查传感器、导航网格和真实 GPU 映射：

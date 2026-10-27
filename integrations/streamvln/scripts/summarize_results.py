@@ -8,6 +8,7 @@ import sys
 from collections import Counter, defaultdict
 from eval_support import atomic_json, load_manifest, read_records, valid_completed
 import memory_probe
+import prompt_arms
 
 
 def metric_summary(rows):
@@ -90,6 +91,11 @@ def summarize(run_dir):
                                'description': spec['description']}
     if memory_probe.is_diagnostic(memory_mode):
         summary['author_reference']['comparison'] = ('not comparable: diagnostic memory intervention; '
+                                                     'compare paired with the uniform baseline run instead')
+    prompt_arm = metadata.get('identity', {}).get('parameters', {}).get('prompt_arm', prompt_arms.DEFAULT_ARM)
+    summary['prompt_arm'] = prompt_arms.arm_spec(prompt_arm)
+    if prompt_arm != prompt_arms.DEFAULT_ARM:
+        summary['author_reference']['comparison'] = ('not comparable: text arm (ADR 0002); '
                                                      'compare paired with the uniform baseline run instead')
     summary['rank_process_error_reports'] = [json.loads(path.read_text()) for path in sorted(run.glob('rank_*_error.json'))]
     atomic_json(run / 'summary.json', summary)

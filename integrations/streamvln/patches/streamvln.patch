@@ -1,8 +1,8 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..704288d 100644
+index d0e8499..6796d24 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
-@@ -8,6 +8,18 @@ import copy
+@@ -8,6 +8,19 @@ import copy
  import json
  import random
  import argparse
@@ -18,10 +18,11 @@ index d0e8499..704288d 100644
 +from eval_support import (append_jsonl, atomic_json, completed_keys, episode_key,
 +                          stable_seed, load_manifest, valid_completed, error_type, utc_now, fingerprint, scene_grouped_keys)
 +import memory_probe
++import prompt_arms
  import itertools
  import quaternion
  import transformers
-@@ -52,7 +64,7 @@ class VLNEvaluator:
+@@ -52,7 +65,7 @@ class VLNEvaluator:
          args: argparse.Namespace = None,
      ):
          self.args = args
@@ -30,7 +31,7 @@ index d0e8499..704288d 100644
          self.split = split
          self.env_num = env_num
          self.save_video = args.save_video
-@@ -66,6 +78,7 @@ class VLNEvaluator:
+@@ -66,6 +79,7 @@ class VLNEvaluator:
          with habitat.config.read_write(self.config):
              # self.config.habitat.task.measurements.success.success_distance=3.0
              self.config.habitat.dataset.split = self.split
@@ -38,7 +39,7 @@ index d0e8499..704288d 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +197,469 @@ class VLNEvaluator:
+@@ -184,200 +198,481 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -201,6 +202,9 @@ index d0e8499..704288d 100644
 +        recorded_seed = metadata.get('identity', {}).get('parameters', {}).get('memory_seed', 0)
 +        if int(recorded_seed) != int(self.args.memory_seed):
 +            raise ValueError(f'memory_seed {self.args.memory_seed} differs from run metadata ({recorded_seed})')
++        recorded_arm = metadata.get('identity', {}).get('parameters', {}).get('prompt_arm', prompt_arms.DEFAULT_ARM)
++        if recorded_arm != self.args.prompt_arm:
++            raise ValueError(f'prompt_arm {self.args.prompt_arm} differs from run metadata ({recorded_arm})')
 +        manifest, self.manifest_keys = load_manifest(self.args.manifest)
 +        self.rank = idx
 +        # First token of each action string: the first generated token decides the first action.
@@ -335,6 +339,8 @@ index d0e8499..704288d 100644
 +        memory_record = {'protocol': memory_probe.PROTOCOL, 'mode': memory_mode,
 +                         'uses_reference_path': memory_spec['uses_reference_path'],
 +                         'sessions': memory_sessions}
++        prompt_arm = getattr(self.args, 'prompt_arm', prompt_arms.DEFAULT_ARM)
++        arm_calls = []  # decision calls that received a text arm's injected text
 +        display_thumbs = []  # small display copies only when recording video
 +        self.memory_display = (([], [], 'no memory yet: first 32-step session')
 +                               if self.video_writer is not None else None)
@@ -402,18 +408,22 @@ index d0e8499..704288d 100644
 +            info = env.get_metrics()
 +            # import ipdb; ipdb.set_trace()
 +            if len(action_seq) == 0:
++                # Text arms (ADR 0002) add fixed text to scheduled decision calls only.
++                arm_text = prompt_arms.injected_text(prompt_arm, inference_calls + 1, episode.instruction.instruction_text)
 +                if output_ids is None:
 +                    sources = copy.deepcopy(self.conversation)
 +                    sources[0]["value"] = sources[0]["value"].replace(' Where should you go next to stay on track?', f' Please devise an action sequence to follow the instruction which may include turning left or right by a certain degree, moving forward by a certain distance or stopping once the task is complete.')
 +                    # memory_mode=none removes both the memory frames and this sentence.
 +                    if step_id != 0 and memory_spec['injects_memory']:
 +                        sources[0]["value"] += f' These are your historical observations {DEFAULT_MEMORY_TOKEN}.'
++                    if arm_text:
++                        sources[0]["value"] += ' ' + arm_text
 +                    sources[0]["value"] = sources[0]["value"].replace(DEFAULT_VIDEO_TOKEN+'\n', '')
 +                    sources[0]["value"] = sources[0]["value"].replace('<instruction>.', episode.instruction.instruction_text)
 +                    add_system = True
 +                    print(step_id, sources[0]["value"])
 +                else:
-+                    sources = [{"from": "human", "value": ""}, {"from": "gpt", "value": ""}]
++                    sources = [{"from": "human", "value": arm_text or ""}, {"from": "gpt", "value": ""}]
 +                    add_system = False
 +
 +                input_ids, conversations = self.preprocess_qwen([sources], self.tokenizer, True, add_system=add_system)
@@ -478,6 +488,8 @@ index d0e8499..704288d 100644
 +                call_seconds = time.perf_counter() - inference_started
 +                inference_seconds += call_seconds
 +                inference_calls += 1
++                if arm_text:
++                    arm_calls.append(inference_calls)
 +
 +                output_ids = outputs.sequences
 +                past_key_values = outputs.past_key_values
@@ -491,7 +503,7 @@ index d0e8499..704288d 100644
 +                    parsed_actions=list(action_seq), invalid_output=invalid_output,
 +                    inference_seconds=call_seconds, input_conversations=conversations,
 +                    input_frames=len(images), memory_mode=memory_mode, memory_session=memory_session,
-+                    decision_logprobs=self._decision_logprobs(outputs)))
++                    decision_logprobs=self._decision_logprobs(outputs), prompt_arm_text=arm_text))
 +                if len(action_seq) == 0: ## preserve the official invalid-output STOP policy
 +                    invalid_output_count += 1
 +                    action_seq = [0]
@@ -691,11 +703,12 @@ index d0e8499..704288d 100644
 +                    inference_seconds=inference_seconds, inference_calls=inference_calls,
 +                    timing_scope='CUDA-synchronized model.generate wall time; no warmup excluded',
 +                    invalid_output_count=invalid_output_count, memory_probe=memory_record,
++                    prompt_arm={'arm': prompt_arm, 'injected_calls': arm_calls},
 +                    video_path=str(video_path) if video_path else None)
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +783,13 @@ def eval():
+@@ -501,6 +796,15 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -706,10 +719,12 @@ index d0e8499..704288d 100644
 +                        help='Memory-slot intervention (G1 diagnostic); uniform is the upstream rule; local addition')
 +    parser.add_argument('--memory_seed', type=int, default=0,
 +                        help='Extra seed for the shuffle control; recorded for every mode; local addition')
++    parser.add_argument('--prompt_arm', choices=sorted(prompt_arms.ARMS), default=prompt_arms.DEFAULT_ARM,
++                        help='Text arm (ADR 0002): fixed text at scheduled decision calls; none is upstream; local addition')
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +802,38 @@ def eval():
+@@ -513,8 +817,38 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -748,7 +763,7 @@ index d0e8499..704288d 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +857,7 @@ def eval():
+@@ -538,7 +872,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -757,7 +772,7 @@ index d0e8499..704288d 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +869,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +884,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

@@ -201,7 +201,8 @@ class BenchmarkPipelineTests(unittest.TestCase):
         self.control['sleep_stage']='one'; self.write_control()
         result=PIPELINE.launch_pipeline(self.plan,self.directory)
         self.assertEqual(result['status'],'started')
-        self.assertEqual(PIPELINE.read_json(self.directory/'state.json')['supervisor'],result['supervisor'])
+        # state.json is replaced atomically by the background supervisor; network disks can hide it briefly.
+        self.wait_for(lambda:(PIPELINE.read_json(self.directory/'state.json') or {}).get('supervisor')==result['supervisor'])
         self.wait_for(lambda:(self.root/'child_started').exists())
         with self.assertRaisesRegex(ValueError,'active supervisor'):
             PIPELINE.launch_pipeline(self.plan,self.directory,resume=True)
@@ -214,6 +215,8 @@ class BenchmarkPipelineTests(unittest.TestCase):
         for path,payload in snapshots.items(): self.assertEqual(Path(path).read_bytes(),payload)
         self.assertEqual(PIPELINE.stop_pipeline(self.directory)['status'],'stop_requested')
         self.wait_for(lambda:PIPELINE.read_json(self.directory/'state.json',{}).get('status')=='interrupted')
+        # The supervisor writes state.json before exitcode; on slow shared disks the gap is visible.
+        self.wait_for(lambda:PIPELINE.exit_code(self.directory/'exitcode') is not None)
         self.assertEqual(PIPELINE.exit_code(self.directory/'exitcode'),143)
         self.control.pop('sleep_stage'); self.write_control()
         self.wait_for(lambda:not PIPELINE.same_process(PIPELINE.read_json(self.directory/'supervisor.json')))

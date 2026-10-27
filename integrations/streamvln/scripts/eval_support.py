@@ -18,6 +18,7 @@ import sys
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.append(str(Path(__file__).resolve().parent))
 import memory_probe  # noqa: E402
+import prompt_arms  # noqa: E402
 
 SCHEMA_VERSION = 1
 DATASET = 'R2R_VLNCE_v1-3'
@@ -313,6 +314,7 @@ def prepare_run(args):
         'eval_support_sha256': sha256_file(__file__),
         'run_wrapper_sha256': sha256_file(Path(__file__).with_name('run_eval.sh')),
         'memory_probe_sha256': sha256_file(Path(__file__).with_name('memory_probe.py')),
+        'prompt_arms_sha256': sha256_file(Path(__file__).with_name('prompt_arms.py')),
         'habitat_source_commits': {
             path.name: subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path, text=True).strip()
             for path in (root / 'src').glob('habitat*') if (path / '.git').exists()},
@@ -346,7 +348,8 @@ def prepare_run(args):
                        'procs_per_gpu': procs_per_gpu, 'launcher': launcher,
                        'sim_gpu_ids': args.sim_gpu_ids,
                        'memory_mode': getattr(args, 'memory_mode', memory_probe.DEFAULT_MODE),
-                       'memory_seed': int(getattr(args, 'memory_seed', 0))},
+                       'memory_seed': int(getattr(args, 'memory_seed', 0)),
+                       'prompt_arm': getattr(args, 'prompt_arm', prompt_arms.DEFAULT_ARM)},
         'seed_protocol': 'first four SHA256 bytes of decimal base seed + NUL + canonical episode key',
     }
     run.mkdir(parents=True, exist_ok=True)
@@ -388,6 +391,7 @@ def main():
     init.add_argument('--memory-mode', default=memory_probe.DEFAULT_MODE, choices=sorted(memory_probe.MODES))
     init.add_argument('--memory-seed', type=int, default=0)
     init.add_argument('--procs-per-gpu', type=int, default=1)
+    init.add_argument('--prompt-arm', choices=sorted(prompt_arms.ARMS), default=prompt_arms.DEFAULT_ARM)
     init.add_argument('--launcher', choices=('torchrun', 'procs'), default='torchrun')
     init.add_argument('--save-video', action='store_true')
     init.add_argument('--resume', action='store_true')
