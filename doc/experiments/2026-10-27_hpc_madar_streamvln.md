@@ -29,7 +29,8 @@ Madar's GPU partition has 9 nodes with 8 H200 GPUs (141 GB) each, a 3-day job li
 | M0 | Environment and pipeline acceptance: environment checks, model load, rendering, 1 episode, 20 episodes; launch-layout invariance check | diagnostic | 1 / 20 | — | in progress |
 | M1 | Full `uniform` on H200 plus a cross-hardware comparison with the formal 4090 baseline | baseline (reproduction) | full (1,839) | 4090 run `r2r_baseline_20260916_full` | pending |
 | M2 | The three remaining G1 modes, in the order `black` → `shuffle` seed 1 → `reverse` | diagnostic | full | M1 (same hardware and software stack) | pending |
-| M3 (optional) | Re-run the 5 completed G1 modes (`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0) on H200 to test whether the memory ladder replicates across hardware | diagnostic | full | M1 | lead to decide |
+| M3 | Re-run the 5 completed G1 modes (`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0) on H200 for a complete 8-mode ladder on one machine; the 4090 results become a cross-hardware replication | diagnostic | full | M1 | queued (starts after M1 and M2) |
+| M4 | Text arm 1: same-machine approximate replication of ReInsVLN reminder-only (ADR 0002, option B) | comparison (text arm, separate table) | 20 (determinism) + full | M1 | protocol fixed, code pending |
 
 ### Key constraint: results from different hardware are not paired directly
 
@@ -57,6 +58,18 @@ G1's per-episode pairing and its "first 32 actions must match" determinism check
 ### Amendment 2026-10-27 21:40 (written before any H200 result)
 
 The GPU partition is fully allocated and every job queues for hours. To save queue time, M1 and the three M2 modes run **in parallel** once M0 passes (Slurm dependency `afterok:M0`). M2 shares M1's hardware and software stack, so the pairing itself does not depend on run order; the analysis order is unchanged: M1's cross-hardware equivalence check comes first, and M2 is analysed only after it passes. If M1 fails, the M2 results are discarded and rerun after the cause is found. Formal runs use one H200 with 3 processes per GPU (covered by M0's `20_p3` check).
+
+### M4 (text arm 1) protocol (written before implementation and runs)
+
+ReInsVLN (arXiv 2610.26545) describes only the content of its reminder ("a fixed prompt asks the navigator to review its available history against the original instruction, followed by a restatement of that instruction") and its schedule (the 2nd and 13th decision calls of an episode); it gives no wording, insertion point or counting rule. This arm is an **approximate replication** of that description; the wording and position below are this project's choice, confirmed by the user:
+
+- Injected text (verbatim; `{instruction}` is the episode instruction): `Review your historical observations against the original instruction before choosing the next actions. The instruction is: {instruction}`
+- Call counting: `model.generate` calls are counted from 1 per episode and are not reset at the 32-step sessions; call 1 is the full prompt at step 0. Text is injected only at calls 2 and 13; all other calls are identical to the baseline.
+- Position: in a mid-session call the baseline user turn holds only a conjunction plus `<image>` (e.g. `you can see <image>.`), and the arm inserts the text before it; if call 2 or 13 is a session's first call, the text follows the memory sentence, before the conjunction and `<image>`. The conjunction is still drawn by the original random rule, so the random sequence matches the baseline.
+- Memory slots, action parsing, the step limit and scoring are unchanged; the text, schedule and position enter the run fingerprint and the repository.
+- Paired with M1. Call 1 receives the same input as in M1, so each episode's first action chunk (at most 4 actions) must match M1, which serves as this arm's determinism check; in addition, per ADR 0002, the 20-episode manifest is run twice with the same seed and must give identical actions per episode (determinism only, never interpreted).
+- Endpoints: as for G1 (ΔSR with both CIs, exact McNemar, flips +/−, timeout rate, SR among stoppers, forced-stop SR, stops after entering, never-STOP, first divergence step). The source of the net gain is also reported: whether the first divergence falls between calls 2 and 13 (early registration) or after call 13, which addresses ReInsVLN's own remark that 7 of its 11 net successes occurred at initial registration.
+- Interpretation (fixed in advance): a per-episode CI lower bound > 0 with exact McNemar p < 0.05 counts as "gain replicated"; a point estimate ≥ +3 pp as "similar magnitude" (ReInsVLN reminder-only: +5.17 pp); anything else as "not replicated", and the difference goes into the mechanism chapter. If the gain replicates, a content-matched control with irrelevant text of equal length follows, as in survey section 6.2.
 
 ### M0 criteria
 
@@ -88,7 +101,9 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 | --- | --- | --- |
 | B1 | No MP3D scenes on the HPC. The 11 val_unseen scenes need their `.glb` files and original `.navmesh` files: either the official `download_mp.py` is provided (`scripts/prepare_mp3d.py` only parses its resource address and downloads the 22 needed files), or the scenes are copied from the 4090 server | **Resolved** (2026-10-27): the user provided how to obtain the official script (its address is license-bound and not committed); the 11 scenes (663 MB) were downloaded selectively and their navmesh hashes match the 4090 setup |
 | B2 | Per-episode action sequences of the 4090 baseline are not in the repository; an action-level M1 comparison needs that run's `rank_*.jsonl` from the 4090 server | optional |
-| B3 | Whether to run M3 (re-running the 5 completed G1 modes on H200) | lead to decide |
+| B3 | Whether to run M3 (re-running the 5 completed G1 modes on H200) | **Decided** (2026-10-27, user): re-run all 5, after M1 and M2 |
+| B4 | Text arm 1 reminder wording: ReInsVLN does not publish its text or insertion point | **Decided** (2026-10-27, user): use the M4 draft wording below |
+| B5 | Whether to push `hpc-madar` to GitHub | the user chose to keep it local for now |
 
 ## Run log
 
@@ -102,6 +117,7 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 | 21:20 | Submitted a 1-GPU node probe job (Slurm environment, driver, EGL devices). All 9 GPU nodes are fully allocated; the estimated start is hours away | job 1509185 |
 | 21:30 | Launcher work done (`--launcher procs`, `--procs-per-gpu`, patch v4, GPU model in the fingerprint, Slurm scripts, `compare_runs.py`). On the HPC the CPU replay harness (v3 vs v4) passes 9/9, so `uniform` gives the same model inputs and actions as v3; the 150 unit tests pass in the pinned Python 3.9 environment | commit `003825a` |
 | 21:40 | Weights downloaded (20 files, 19.6 GB, each hash-verified); full-stage preflight passes; each action string is a single token (STOP 50669, ↑ 76286, ← 71858, → 51018). Cancelled the separate probe job, submitted the M0 acceptance job, and queued M1 and the three M2 modes behind it with `afterok:M0` (one H200, 3 processes per GPU, 12 CPUs, 192 GB). **Run-relevant code on the HPC is frozen at commit `ebd2e13` (runtime patch v4) until M1 and M2 are complete**: queued jobs read their scripts only when they start, and resuming requires an unchanged fingerprint | M0 1509213; M1 1509214; M2 black 1509215, shuffle s1 1509216, reverse 1509217 |
+| 21:55 | User decisions: M3 re-runs all 5 modes; text arm 1 uses the draft wording; the branch stays local. The five M3 jobs queue with `afterany` on M1 and M2; M4 protocol fixed | M3 none 1509243, current 1509244, oracle 1509245, foreign 1509246, shuffle s0 1509247 |
 
 ## Results
 
