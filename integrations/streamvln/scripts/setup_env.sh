@@ -3,7 +3,9 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/activate_project.sh"
 # Conda (VLN_CONDA_SH) or a standalone micromamba binary (VLN_MAMBA_EXE, e.g. on Madar HPC).
 if [[ -n ${VLN_MAMBA_EXE:-} ]]; then
-  pkg() { "$VLN_MAMBA_EXE" "$@"; }
+  # A private HOME keeps micromamba's environment registry and personal rc files out of the user's home.
+  mamba_home="$VLN_PROJECT_ROOT/tmp/mamba-home"
+  pkg() { mkdir -p "$mamba_home" && HOME="$mamba_home" "$VLN_MAMBA_EXE" "$@"; }
   channels=(-c conda-forge)  # micromamba has no default channel
 elif declare -F conda >/dev/null; then
   pkg() { conda "$@"; }

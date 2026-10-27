@@ -122,6 +122,7 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | 21:55 | 用户决定：M3 补跑全部 5 个模式；文本臂 1 采用草案措辞；分支暂不推送。M3 五个作业以 `afterany`（M1、M2）排队；M4 协议写定 | M3 none 1509243、current 1509244、oracle 1509245、foreign 1509246、shuffle s0 1509247 |
 | 22:20 | 文本臂代码（补丁 v5、`prompt_arms.py`、`analyze_text_arm.py`、`text_arm_check.sbatch`）完成并提交；HPC 上 harness 11/11。建立第二个运行目录与代码检出，引导出补丁 v5 的 StreamVLN，主运行目录复核仍为 v4。M4 的 20 回合确定性检查以 `afterok:M0` 排队（臂运行两次须一致；`none` 须复现 M0 的 `20_p1`），全量文本臂以 `afterok:检查` 排队。另修复 `test_benchmark_pipeline` 中两处在 NFS 上出现的读写竞争（只改测试的等待条件） | 提交 `20627b8`；M4 检查 1509296，全量 1509297 |
 | 22:35 | 补齐分析工具：`analyze_cross_hardware.py`（M1）、`analyze_text_arm.py`（M4）、`analyze_decision_logprobs.py`（综述候选 3：按会话的 STOP 概率曲线、执行 STOP 时置信度对圈内/圈外的 AUROC、解码一致性检查），均有单元测试。全部 12 个作业在队列中，M0 预计开始时间约 2026-10-28 07:50（GPU 分区满载）；M1、M2 在 M0 通过后开始，M3 在 M1、M2 之后，M4 在其确定性检查通过后 | 提交 `d870a3e` |
+| 22:50 | 用户明确：`/dpc/kuin0164` 是课题组目录，只能在其中的个人文件夹内工作。核查：组目录下我们只拥有这个个人文件夹，其余位置没有写入。唯一的外溢是 micromamba 建环境时在个人家目录写下的环境登记文件 `~/.conda/environments.txt`（只含本项目环境路径），已删除；`setup_env.sh` 改为给 micromamba 一个运行目录内的私有 HOME，实测不再写家目录 | — |
 
 ## 结果
 
