@@ -54,6 +54,10 @@ G1's per-episode pairing and its "first 32 actions must match" determinism check
 - Pre-registered predictions: the table in [survey section 4.7](../research/memory_survey.zh-CN.md) (`black` SR estimated 30–40; `reverse` more negative than `shuffle`, estimated −5 to −12 pp; `shuffle` seed 1 inside seed 0's CI [−5.82, −2.17]). When results arrive they are listed side by side as "predicted vs observed".
 - Note: those predictions are relative to the 4090 baseline of 56.28, while M2's ΔSR is relative to M1. If M1 is not equivalent to the 4090 run, the prediction table is used for direction only.
 
+### Amendment 2026-10-27 21:40 (written before any H200 result)
+
+The GPU partition is fully allocated and every job queues for hours. To save queue time, M1 and the three M2 modes run **in parallel** once M0 passes (Slurm dependency `afterok:M0`). M2 shares M1's hardware and software stack, so the pairing itself does not depend on run order; the analysis order is unchanged: M1's cross-hardware equivalence check comes first, and M2 is analysed only after it passes. If M1 fails, the M2 results are discarded and rerun after the cause is found. Formal runs use one H200 with 3 processes per GPU (covered by M0's `20_p3` check).
+
 ### M0 criteria
 
 - Environment checks and model load pass; Habitat's EGL renderer reports NVIDIA; each process's model and rendering contexts sit on the same GPU (checked with `nvidia-smi`).
