@@ -121,6 +121,7 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | 21:40 | 权重下载完成（20 个文件、19.6 GB，逐个哈希校验）；全量预检通过；动作串各为单个 token（STOP 50669、↑ 76286、← 71858、→ 51018）。取消独立探测作业，提交 M0 验收作业，并以 `afterok:M0` 排队 M1 与 M2 三个模式（1 张 H200、每卡 3 进程、12 CPU、192 GB）。**运行相关代码在 HPC 上冻结于提交 `ebd2e13`（运行时补丁 v4），直到 M1、M2 全部完成**：排队作业在开始时才读取脚本，续跑也要求指纹不变 | M0 1509213；M1 1509214；M2 black 1509215、shuffle s1 1509216、reverse 1509217 |
 | 21:55 | 用户决定：M3 补跑全部 5 个模式；文本臂 1 采用草案措辞；分支暂不推送。M3 五个作业以 `afterany`（M1、M2）排队；M4 协议写定 | M3 none 1509243、current 1509244、oracle 1509245、foreign 1509246、shuffle s0 1509247 |
 | 22:20 | 文本臂代码（补丁 v5、`prompt_arms.py`、`analyze_text_arm.py`、`text_arm_check.sbatch`）完成并提交；HPC 上 harness 11/11。建立第二个运行目录与代码检出，引导出补丁 v5 的 StreamVLN，主运行目录复核仍为 v4。M4 的 20 回合确定性检查以 `afterok:M0` 排队（臂运行两次须一致；`none` 须复现 M0 的 `20_p1`），全量文本臂以 `afterok:检查` 排队。另修复 `test_benchmark_pipeline` 中两处在 NFS 上出现的读写竞争（只改测试的等待条件） | 提交 `20627b8`；M4 检查 1509296，全量 1509297 |
+| 22:35 | 补齐分析工具：`analyze_cross_hardware.py`（M1）、`analyze_text_arm.py`（M4）、`analyze_decision_logprobs.py`（综述候选 3：按会话的 STOP 概率曲线、执行 STOP 时置信度对圈内/圈外的 AUROC、解码一致性检查），均有单元测试。全部 12 个作业在队列中，M0 预计开始时间约 2026-10-28 07:50（GPU 分区满载）；M1、M2 在 M0 通过后开始，M3 在 M1、M2 之后，M4 在其确定性检查通过后 | 提交 `d870a3e` |
 
 ## 结果
 
