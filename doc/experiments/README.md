@@ -18,6 +18,7 @@ Public records contain only sanitized settings and results. Store raw logs, scen
 
 ## Existing records
 
+- [StreamVLN evaluation on Madar HPC (H200) and G1 follow-ups](2026-10-27_hpc_madar_streamvln.md): running record for the HPC series (M0 environment acceptance, M1 H200 baseline and cross-hardware comparison, M2 remaining G1 modes); in progress.
 - [LangMap project integration and public-scene GPU acceptance](2026-10-15_langmap_public_acceptance.md): four-task actions, six-task distance audit, reproduction steps and scoring limits.
 - [G1 memory-utilization diagnostic](2026-10-10_g1_memory_probe.md): paired memory counterfactuals on frozen StreamVLN; full `none` / `oracle` / `foreign` / `current` / `shuffle` seed 0 done, `black`, `shuffle` seed 1 and `reverse` pending.
 - [Full failure analysis](2026-09-17_failure_analysis.md): all 804 failures, success controls, exact rules, sensitivity and next experiments.

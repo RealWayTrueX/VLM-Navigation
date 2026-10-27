@@ -18,6 +18,7 @@
 
 ## 已有记录
 
+- [Madar HPC（H200）上的 StreamVLN 评测迁移与 G1 后续](2026-10-27_hpc_madar_streamvln.zh-CN.md)：HPC 系列总记录（M0 环境验收、M1 H200 基线与跨硬件对照、M2 G1 剩余模式）；进行中。
 - [LangMap 项目接入与公开场景 GPU 验收](2026-10-15_langmap_public_acceptance.zh-CN.md)：四任务动作诊断、六任务距离核对、复现步骤与评分边界。
 - [G1 记忆利用度诊断](2026-10-10_g1_memory_probe.zh-CN.md)：冻结 StreamVLN 的记忆反事实配对对比；全量 `none` / `oracle` / `foreign` / `current` / `shuffle` seed 0 已完成，`black`、`shuffle` seed 1、`reverse` 待运行。
 - [全量失败分析](2026-09-17_failure_analysis.zh-CN.md)：804 个失败、成功对照、精确规则、敏感性及后续实验。
