@@ -102,6 +102,17 @@ python -m unittest discover -s integrations/streamvln/tests -p 'test_*.py' -v
 `pip install flash-attn==2.6.3` 会下载的同一文件），`setup_env.sh` 的其余步骤不变。
 Slurm 账户写在同一文件的 `VLN_SLURM_ACCOUNT` 中。
 
+集群的系统 libstdc++ 比环境里的旧时（Madar 的 EL9 节点是 GCC 11），Torch 会先加载系统那份，
+随后 Habitat 的 `quaternion` → `numba` → `libLLVM-14` 因找不到 `GLIBCXX_3.4.30` 而导入失败。
+在 `.local/paths.env` 中预加载环境自带的那份：
+
+```bash
+case ":${LD_PRELOAD:-}:" in
+  *":$VLN_ENV_PREFIX/lib/libstdc++.so.6:"*) ;;
+  *) export LD_PRELOAD="$VLN_ENV_PREFIX/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}" ;;
+esac
+```
+
 作业内用 `--launcher procs` 启动：每个 rank 一个独立进程，不建进程组，所以多个 rank 可以共用一张 GPU
 （`--procs-per-gpu`）。逐回合种子只由回合键决定，rank 划分本不应改变结果；每种新布局仍要先用
 `scripts/compare_runs.py` 在 20 回合清单上核对动作逐回合一致。

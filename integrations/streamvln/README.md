@@ -104,6 +104,17 @@ When the cluster login node has micromamba but no CUDA toolkit (for example Mada
 `pip install flash-attn==2.6.3` downloads on a machine with CUDA) in `.local/paths.env`;
 the rest of `setup_env.sh` is unchanged. The Slurm account goes into `VLN_SLURM_ACCOUNT` in the same file.
 
+If the cluster's system libstdc++ is older than the environment's (Madar's EL9 nodes ship GCC 11),
+Torch loads the system copy first, and Habitat's `quaternion` → `numba` → `libLLVM-14` import then fails
+because `GLIBCXX_3.4.30` is not found. Preload the environment's copy from `.local/paths.env`:
+
+```bash
+case ":${LD_PRELOAD:-}:" in
+  *":$VLN_ENV_PREFIX/lib/libstdc++.so.6:"*) ;;
+  *) export LD_PRELOAD="$VLN_ENV_PREFIX/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}" ;;
+esac
+```
+
 Jobs launch with `--launcher procs`: one independent process per rank and no process group, so several
 ranks can share a GPU (`--procs-per-gpu`). Per-episode seeds depend only on the episode key, so the rank
 split should not change results; every new layout is still checked first with `scripts/compare_runs.py`,

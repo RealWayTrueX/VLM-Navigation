@@ -97,6 +97,7 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 - 两套运行目录：M0–M3 用补丁 v4 的主运行目录，代码冻结；M4 用补丁 v5，放在第二个运行目录，配一个独立的代码检出。第二个运行目录有自己的 StreamVLN 检出，环境、权重、数据、清单、Habitat 配置和模型完整性记录都用符号链接指向主运行目录，所以两边指纹中的标注、配置、模型与硬件身份相同，可以配对；源码哈希不同，如实区分 v4 与 v5。
 - 存储：本项目在个人文件夹内共约 31 GB（2026-10-27 22:55）：主运行目录 30 GB（缓存 22 GB，主要是约 20 GB 的模型权重；环境 6.7 GB；场景与标注 0.7 GB；上游源码 0.3 GB），第二个运行目录 30 MB（其余为符号链接），两个代码检出各约 216 MB。组配额 2 TB。
 - 操作注意：登录节点的 shell 对每条命令装了记录到 syslog 的 DEBUG trap。ssh 单行命令若以 `set -e` 开头，会在执行任何命令前退出；作业脚本是新进程，不受影响。
+- C++ 运行库：HPC 上的作业通过 `.local/paths.env` 里的 `LD_PRELOAD` 预加载环境自带的 libstdc++（conda-forge `libstdcxx 16.2.0`），因为系统那份（GCC 11.4.1）缺少环境中 `libLLVM-14` 所需的 `GLIBCXX_3.4.30`（见运行日志 2026-10-28 02:41）。4090 服务器是 Ubuntu 24.04，系统 libstdc++（GCC 14）足够新，同样的加载顺序在那里会用系统那份而不报错；那些运行实际加载的是哪一份没有记录。因此 C++ 运行库是两套软件栈之间又一处差异，与 GPU、驱动和重建的环境一起，由 M1 的跨硬件对照覆盖。
 
 ## 阻塞与待决事项
 
@@ -107,6 +108,7 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | B3 | M3（在 H200 上复跑已完成的 5 个 G1 模式）是否要做 | **已决定**（2026-10-27，用户）：补跑全部 5 个，排在 M1、M2 之后 |
 | B4 | 文本臂 1 的提醒语：ReInsVLN 未公开原文与插入位置 | **已决定**（2026-10-27，用户）：采用下文 M4 的草案措辞 |
 | B5 | `hpc-madar` 是否推送到 GitHub | 用户决定暂不推送，留在本地 |
+| B6 | 计算节点上无法导入 Habitat：系统 libstdc++ 比环境中 `libLLVM-14` 所需的旧 | **已解决**（2026-10-28）：预加载环境自带的 libstdc++（见运行日志） |
 
 ## 运行日志
 
@@ -124,6 +126,8 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | 22:20 | 文本臂代码（补丁 v5、`prompt_arms.py`、`analyze_text_arm.py`、`text_arm_check.sbatch`）完成并提交；HPC 上 harness 11/11。建立第二个运行目录与代码检出，引导出补丁 v5 的 StreamVLN，主运行目录复核仍为 v4。M4 的 20 回合确定性检查以 `afterok:M0` 排队（臂运行两次须一致；`none` 须复现 M0 的 `20_p1`），全量文本臂以 `afterok:检查` 排队。另修复 `test_benchmark_pipeline` 中两处在 NFS 上出现的读写竞争（只改测试的等待条件） | 提交 `20627b8`；M4 检查 1509296，全量 1509297 |
 | 22:35 | 补齐分析工具：`analyze_cross_hardware.py`（M1）、`analyze_text_arm.py`（M4）、`analyze_decision_logprobs.py`（综述候选 3：按会话的 STOP 概率曲线、执行 STOP 时置信度对圈内/圈外的 AUROC、解码一致性检查），均有单元测试。全部 12 个作业在队列中，M0 预计开始时间约 2026-10-28 07:50（GPU 分区满载）；M1、M2 在 M0 通过后开始，M3 在 M1、M2 之后，M4 在其确定性检查通过后 | 提交 `d870a3e` |
 | 22:50 | 用户明确：`/dpc/kuin0164` 是课题组目录，只能在其中的个人文件夹内工作。核查：组目录下我们只拥有这个个人文件夹，其余位置没有写入。唯一的外溢是 micromamba 建环境时在个人家目录写下的环境登记文件 `~/.conda/environments.txt`（只含本项目环境路径），已删除；`setup_env.sh` 改为给 micromamba 一个运行目录内的私有 HOME，实测不再写家目录 | — |
+| 2026-10-28 02:41–02:42 | M0（作业 1509213）比预计早约 5 小时开始，63 秒后失败。环境自检的 GPU 部分通过（bf16 矩阵乘、因果 FlashAttention），并在 CUDA 设备 0 上找到一个 EGL 设备；但 `habitat_sim`、`habitat`、`habitat_baselines` 导入失败，每个评测进程都在第一回合之前退出于 `import quaternion`（五次运行均为 0 回合）；`compare_runs.py` 随后在空运行上中止。原因：pip 版 Torch 的 `libtorch_cpu.so` 只带 `RUNPATH $ORIGIN`，`import torch` 会先于任何 conda 库加载系统的 libstdc++（GCC 11.4.1，最高 `GLIBCXX_3.4.29`）；之后 `quaternion` → `numba` → `llvmlite` 加载环境里的 `libLLVM-14.so` 时缺 `GLIBCXX_3.4.30`（环境自带的是 conda-forge `libstdcxx 16.2.0`，最高 `3.4.36`）。此前 HPC 上的检查（文件预检、CPU harness、单元测试）都没有在 Torch 之后导入 Habitat，所以只有 M0 能发现。M1、M2 与 M4 检查保持排队（`DependencyNeverSatisfied`），没有任何运行用到这套坏环境 | `hpc_m0_environment_check.json`、`ranks/rank_0.log`；输出已移到 `outputs/attempts/m0_1509213/` |
+| 02:50 | 修复：两个 HPC 检出中被 git 忽略的 `.local/paths.env` 预加载环境自带的 `libstdc++.so.6`（`LD_PRELOAD`；激活脚本被重复 source 时只加一次，已有条目保留）。登录节点上两个检出的 `torch` → `quaternion` → `habitat_sim` → `habitat` → `habitat_baselines` 与评测器 `--help` 均可导入，libstdc++ 与 libgcc_s 都来自环境。没有改动任何入库文件：冻结检出仍是干净的 `ebd2e13`，`paths.env` 和激活脚本都不在运行指纹里。用相同命令、相同运行 ID 重新提交 M0；M1、M2 与 M4 检查用 `scontrol update` 改为依赖新的 M0（保留原提交时间），M3 与 M4 全量不变 | M0 1509657（预计 03:28 开始） |
 
 ## 结果
 
