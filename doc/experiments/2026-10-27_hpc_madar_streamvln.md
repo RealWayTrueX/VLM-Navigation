@@ -101,6 +101,7 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 | 21:10–21:30 | Environment built with micromamba (see "Reproducible setup"); 11 MP3D scenes downloaded selectively; StreamVLN weights download started | `pip check` clean |
 | 21:20 | Submitted a 1-GPU node probe job (Slurm environment, driver, EGL devices). All 9 GPU nodes are fully allocated; the estimated start is hours away | job 1509185 |
 | 21:30 | Launcher work done (`--launcher procs`, `--procs-per-gpu`, patch v4, GPU model in the fingerprint, Slurm scripts, `compare_runs.py`). On the HPC the CPU replay harness (v3 vs v4) passes 9/9, so `uniform` gives the same model inputs and actions as v3; the 150 unit tests pass in the pinned Python 3.9 environment | commit `003825a` |
+| 21:40 | Weights downloaded (20 files, 19.6 GB, each hash-verified); full-stage preflight passes; each action string is a single token (STOP 50669, ↑ 76286, ← 71858, → 51018). Cancelled the separate probe job, submitted the M0 acceptance job, and queued M1 and the three M2 modes behind it with `afterok:M0` (one H200, 3 processes per GPU, 12 CPUs, 192 GB). **Run-relevant code on the HPC is frozen at commit `ebd2e13` (runtime patch v4) until M1 and M2 are complete**: queued jobs read their scripts only when they start, and resuming requires an unchanged fingerprint | M0 1509213; M1 1509214; M2 black 1509215, shuffle s1 1509216, reverse 1509217 |
 
 ## Results
 
