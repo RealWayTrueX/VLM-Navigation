@@ -8,7 +8,7 @@ English | [简体中文](2026-10-28_stop_verifier.zh-CN.md)
 - Date: from 2026-10-28 (Asia/Dubai)
 - Experiment IDs: `SV-dev` (development), `SV-R` and `SV-J` (full runs); paired with `HPC-M1` and compared with `HPC-M4` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline), with `diagnostic` ablations
-- Status: **in development**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria, and v3's grid was cancelled before any run started. v6 passed (2026-10-28 16:27), and the development grid with v6 is queued; no development run has started yet. Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
+- Status: **development finished, full runs next**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria, and v3's grid was cancelled before any run started. v6 passed (2026-10-28 16:27). The development grid with v6 finished on 2026-10-29 at 02:03, and the settings for the full runs were chosen by the rule fixed in advance (see "Settings chosen on the development grid"). No setting raised SR on the development episodes (see "Results"). Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
 - Review status: draft
 - Background: course proposal *Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification* (2026-09-18); the user chose its goal verification as the course report's main result (2026-10-28)
 - Maintenance: protocol below written before any development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -151,6 +151,14 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 - **Improvement** is claimed only if the CI lower bound of ΔSR(V-J − B) is above 0 and McNemar p < 0.05; **retrieval helps** only if the CI lower bound of ΔSR(V-J − V-R) is above 0. Otherwise the result is reported as null, with the accounting above.
 - Bound: on the baseline's own trajectories, a better choice of *when* to stop can add at most 7.61 points (failure analysis on the RTX 4090 run). A gate that rejects stops changes the trajectory afterwards, so it is not bounded by this, and it can also turn successes into failures.
 
+### Settings chosen on the development grid (2026-10-29 02:03, before any full run)
+
+`analyze_stop_verifier.py --select` over the 36 gated development runs against `sv_dev_none` (report `outputs/sv_dev_v6_selection_20261029T020314.json`):
+
+- **Chosen:** N 16, R 1, unresolved → accept, τ 0.90, prompts `sv-prompts-v6` (hash `26b6174d…`). The full runs SV-R and SV-J use these settings. SV-R keeps τ 0.95 as in its development runs, because τ acts only on JEPA retrieval.
+- **Why these.** All six settings with unresolved → accept have ΔSR 0 in every arm, because no stop was rejected. Every setting with unresolved → reject has a negative ΔSR (see "Results"). The criterion and both tie rules therefore leave the six accept settings tied (score 0, no false rejection, no rejection), and τ is tied as well. As implemented in `--select` before any development run, the script's order then takes N 16, R 1 and τ 0.90; five ties are reported. N, R and τ act only after a rejection, so on the development episodes these values make no difference.
+- **What this means for the full runs (written before them).** With these settings the gate rejects a stop only when the judge answers "contradicted", which it never did on the development episodes. The full runs are therefore expected to leave most or all val-unseen trajectories as in M1, with ΔSR near 0. They still measure, on all 1,839 val-unseen stops, how often each evidence arm leaves a failing or a succeeding stop unresolved, and the cost.
+
 ## Reproducible setup
 
 - Separate checkout `VLM-Navigation-verifier` and runtime root `vln-runtime-verifier` (StreamVLN patch with the gate), so the queued HPC-M0 to M4 runs are untouched; verifier environment, weights and code in a separate `verifier/` folder inside the user's directory.
@@ -184,10 +192,39 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 | 16:28–16:30 | Development grid submitted at commit `ea0c22a` (prompt `sv-prompts-v6`). Layout changed for the queue, not as an experimental factor: twelve jobs of three runs (N = 4, 8, 16), one job per evidence arm (`recent`, `jepa` τ 0.95, `jepa` τ 0.90), R and unresolved policy, each with a 2.5-hour limit so that it can start in gaps of the full GPU queue (about 1.5 hours expected per job from the smoke timings). The gate-off development baseline is the first run of the first job. Run IDs `sv_dev_none` and `sv_dev_v6_<arm>_n<N>_r<R>_<policy>`; 37 runs in all. M2 and M3 jobs moved to `nice 50`, behind these jobs (HPC record) | jobs 1512276–1512287 |
 | 16:43–17:17 | The first grid job started at 16:43 on `gpu-0911-03`, 14 minutes after submission; the others wait. Service ready at 16:44 (`sv-prompts-v6`, hash `26b6174d…`). The gate-off baseline took 13 minutes (121 episodes, no technical error) and the first gated run 17 minutes, so a job of three or four runs needs about an hour. **GPU checklists against the CPU lists** (rule under "Changes after the GPU smoke test"; GPU lists from the audit log, all 121 episodes): 113 of 121 lists are identical (93.4%). On the GPU lists every criterion holds except one: by the same counting they have 6 generic conditions, one above the limit. The extra one is "The robot is on the left side." for "stop in the doorway on the left", where the CPU list kept "in a doorway on the left". By the rule fixed before any v4 list, the CPU lists decided the check, so v6 stays accepted and the grid continues; this difference is a limitation of the check | `outputs/verifier_service_1512276/audit/requests.jsonl` |
 | 17:51 | First grid job done in 1 h 8 min (`sv_dev_none` and `recent` R 1 with unresolved → reject, N 4, 8, 16; 13–19 minutes per run). Engineering checks only, no outcome read: every run completed 121 of 121 episodes without a technical error, and in all three gated runs the actions before the first proposed stop equal the baseline's in every episode (`prefix_mismatches` 0). The other eleven jobs wait for GPUs | job 1512276 |
+| 2026-10-29 00:04–02:03 | The other eleven grid jobs ran: seven started at 00:04–00:05 and four at 00:56–01:06, on `gpu-0911-01`, `gpu-0911-03`, `gpu-0912-02` and `gpu-0913-02`, 48 to 67 minutes each. Engineering checks per job, before any outcome was read: every run completed 121 of 121 episodes with exit 0 and no technical error, and in all 36 gated runs the actions before the first proposed stop equal the baseline's in every episode | jobs 1512277–1512287; `analysis_checks/engineering_<job>.json` |
+| 02:03 | Selection by the rule fixed in advance (`analyze_stop_verifier.py --select`, 36 gated runs against `sv_dev_none`). Settings and reasons under "Settings chosen on the development grid", outcomes under "Results" | `outputs/sv_dev_v6_selection_20261029T020314.json` |
+| 02:05–02:20 | Verdict audit of the grid's service logs: in 4,704 verification calls (7,426 stage replies, all parsed) the judge never answered "contradicted" for a listed condition or for arrival. The parser was checked against the replies: "contradicted" occurs in 24 replies, each time for a condition number beyond the checklist, which the parser ignores by design | `outputs/verifier_service_15122{76..87}/audit/requests.jsonl` |
 
 ## Results
 
-None yet.
+### Development grid (SV-dev: 121 val-seen episodes, 2026-10-29)
+
+Gate-off development baseline `sv_dev_none`: SR 75.21% (91 of 121), SPL 0.684. ΔSR in points against it, paired by episode, with the 95% bootstrap CI over episodes:
+
+| Unresolved policy | R | N | recent | JEPA τ 0.95 | JEPA τ 0.90 |
+| --- | --- | --- | --- | --- | --- |
+| accept | 1 or 2 | 4, 8 or 16 | 0.00 (no stop rejected) | 0.00 (no stop rejected) | 0.00 (no stop rejected) |
+| reject | 1 | 4 | −4.96 [−9.11, −0.83] | −4.13 [−9.09, 0.00] | −5.79 [−10.74, −1.65] |
+| reject | 1 | 8 | −4.96 [−9.11, −0.83] | −4.13 [−9.09, 0.00] | −5.79 [−10.74, −1.65] |
+| reject | 1 | 16 | −9.09 [−15.70, −3.31] | −6.61 [−12.40, −1.65] | −8.26 [−14.05, −2.48] |
+| reject | 2 | 4 | −9.09 [−15.70, −3.31] | −7.44 [−13.22, −2.48] | −9.09 [−14.88, −3.31] |
+| reject | 2 | 8 | −9.09 [−14.90, −3.31] | −6.61 [−13.22, −0.83] | −8.26 [−14.88, −2.48] |
+| reject | 2 | 16 | −9.92 [−16.53, −3.31] | −8.26 [−14.88, −1.65] | −10.74 [−17.36, −4.13] |
+
+**Why the gate never helped.** The judge never answered "contradicted" for a listed condition or for arrival (run log, 02:05–02:20), so every rejection came from the unresolved policy. The first proposed stop is the same in every run of an arm, because the gate acts only from there. The judge left it unresolved in:
+
+| Evidence | Unresolved first stops | Of the 30 failing stops (≥ 3 m) | Of the 91 succeeding stops |
+| --- | --- | --- | --- |
+| recent | 41 | 13 (43%) | 28 (31%) |
+| JEPA τ 0.95 | 36 | 14 (47%) | 22 (24%) |
+| JEPA τ 0.90 | 41 | 14 (47%) | 27 (30%) |
+
+Stage 1 (current view only) left 67 of the 121 first stops unresolved in every arm. The two evidence views then led to acceptance for 26 of them with recent evidence, 31 with JEPA τ 0.95 and 26 with JEPA τ 0.90. Rejecting the unresolved stops seldom helped. With R 1, 1 or 2 of the 13–14 rejected failing stops ended in success (corrected episodes), while 6–13 episodes that succeeded in the baseline failed. With R 1 the longer mask lost more: 10–13 episodes with N 16 against 6–8 with N 4 or 8. With R 2, 2–4 episodes were corrected and 11–16 lost.
+
+**Cost.** With unresolved → accept an episode took 22.2 s (recent) or 24.4–24.6 s (JEPA) instead of 16.7 s, with three navigator processes sharing one service. The verification calls took 2.0–2.3 s per episode; the rest of the difference was not broken down. Checklists had 1.21 conditions on average.
+
+**Reading (development episodes only).** As specified, the gate cannot raise SR here. Under "accept" it never acts. Under "reject" it removes more successes than it recovers, for two reasons. An unresolved verdict is a weak sign of failure: it flags 43–47% of the failing stops but also 24–31% of the succeeding ones, and only a quarter of all stops fail. And a rejected stop seldom turns into a success. JEPA evidence with τ 0.95 left fewer succeeding stops unresolved than recent evidence (22 instead of 28) and flagged one more failing stop. These are few episodes, and the development set is not powered for that comparison.
 
 ## Evidence, conclusions and limitations
 
