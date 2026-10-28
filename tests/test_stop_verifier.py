@@ -66,6 +66,11 @@ class PromptParsing(unittest.TestCase):
         self.assertIn('"Stop by the bed."', current)
         self.assertIn('{"stop_text": "wait next to the bathroom sink", "conditions": ["The robot is next to a '
                       'bathroom sink."]}', current)
+        self.assertIn('"conditions": ["The robot is in a room with bookshelves.", "The robot is next to a tall '
+                      'clock."]}', current)
+        self.assertIn('{"stop_text": "into the dining room and wait by the table", "conditions": ["The robot is '
+                      'in a dining room.", "The robot is next to a table."]}',
+                      vp.checklist_prompt('Stop by the bed.', 'sv-prompts-v3'))
         self.assertIn('{"conditions": ["The robot is in the doorway of a bathroom."]}',
                       vp.checklist_prompt('Stop by the bed.', 'sv-prompts-v2'))
         self.assertNotIn('Examples', vp.checklist_prompt('Stop by the bed.', 'sv-prompts-v1'))
