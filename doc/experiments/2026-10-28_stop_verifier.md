@@ -103,7 +103,7 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 - **CPU lists in place of GPU lists (fixed before any v4 list was seen).** v4's comparison runs on the CPU partition. Greedy replies can differ between CPU and GPU kernels, so the same jobs regenerate the v2 lists:
   - If at least 90% of them equal the GPU lists of job 1511459 (same conditions in the same order), the CPU lists stand in for GPU lists in this check. Otherwise the acceptance waits for a GPU check.
   - Either way, the lists the grid itself generates on the GPU (audit log) are compared with the CPU lists afterwards, and the agreement is reported.
-  - Result (run log 16:14): 110 of the 121 v2 lists (90.9%) are identical on CPU and GPU, so CPU lists stand in for GPU lists. Of the 11 differences, 3 are an article or a final full stop; the rest word a condition differently, and in one the CPU list says "waiting" where the GPU list does not.
+  - Result (run log 16:14): 110 of the 121 v2 lists (90.9%) are identical on CPU and GPU, so CPU lists stand in for GPU lists. Of the 11 differences, 5 are only an article or a final full stop; the other 6 word a condition differently, and in one of them the CPU list says "waiting" where the GPU list does not.
 - **v4 fails; `sv-prompts-v5`.** On the first 104 of the 121 development episodes (CPU; run log 15:53) v4 already failed two criteria, which the remaining lists could only confirm. On all 121 (run log 16:14):
   - One reply does not parse: again "… sculptures of a man diving. Wait here.", with an empty list.
   - 6 conditions are generic: 4 "The robot is waiting", although the prompt forbids it, and 2 "outside", both stated by their instructions. No condition says only "in a room" any more.
