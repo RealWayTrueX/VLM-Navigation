@@ -79,7 +79,11 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 
   v3 first asks the judge to copy, word for word, the part of the instruction that says where to stop (`stop_text`), and then to write conditions from that part only, with no direction to face unless the part states one. Its three invented examples have one, one and two conditions and contain no stairs. The parser reads only `conditions`, so it is unchanged; the full reply, `stop_text` included, stays in the audit log.
 
-  The prompt for the grid is chosen on these text-only counts and on reading the lists, never on navigation outcomes. Only one prompt goes into the grid. v1 and v2 stay in `verifier_prompts.py` for reproduction; v1 was used only in the smoke test, and v2 only in this comparison.
+  The prompt for the grid is chosen on these text-only counts and on reading the lists, never on navigation outcomes. Only one prompt goes into the grid. v3 is accepted only if all of the following hold. These criteria were written before any v3 list was seen:
+  - every reply parses;
+  - `stop_text` is copied verbatim from the instruction in at least 90% of the lists;
+  - at most 5 conditions have an unstated facing, at most 5 are generic, at most 2 are negative, and none uses a compass word;
+  - reading all lists finds no object from an example copied into a list whose instruction does not name it. v1 and v2 stay in `verifier_prompts.py` for reproduction; v1 was used only in the smoke test, and v2 only in this comparison.
 - **Audit images.** In the smoke job the `jepa` run's thumbnails overwrote those of the `recent` run for the same episode and step, because the file names contained only those two. The service now prefixes a running number and returns the names in its reply, so they are kept in `requests.jsonl`. The job script also marks the start and end of every run in the audit log (a `ping` with a note).
 - **Tie rule, made complete before any development run.** Ties left after "fewer rejected stops that would have succeeded" go to fewer rejected stops overall; any tie still left is reported. `analyze_stop_verifier.py --select` implements this.
 
