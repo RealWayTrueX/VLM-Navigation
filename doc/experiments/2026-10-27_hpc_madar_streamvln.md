@@ -9,7 +9,7 @@ English | [简体中文](2026-10-27_hpc_madar_streamvln.zh-CN.md)
 - Branch: `hpc-madar`, created from `main@5af700e` merged with `online-debug@c312f83` (the G1 evaluator patch, `memory_probe.py` and the paired analysis live on `online-debug`)
 - Experiment IDs: `HPC-M0` to `HPC-M3`, see the sub-experiment table
 - Category: M0 `diagnostic`; M1 `baseline` (cross-hardware reproduction); M2 and M3 `diagnostic` (G1 memory interventions, `modified_config`: memory-slot content only)
-- Status: **in progress**: M0 passed (2026-10-28 07:27) and the M4 check passed (10:04). M1, M2 shuffle seed 1 and the M4 full run are running. M2 black and reverse aborted on a second faulty node (B11) and were resubmitted. M3 waits for M1 and M2 shuffle seed 1
+- Status: **in progress**: M0 passed (2026-10-28 07:27). M1, M2 shuffle seed 1 and M4 finished on 2026-10-28 and are analysed (see "Results"): M1 is equivalent to the 4090 baseline, and M4 does not replicate ReInsVLN's gain. M2 black and reverse (resubmitted after B11) and M3 wait for GPUs
 - Background: [project memory section 9](../PROJECT_MEMORY.md), [G1 record](2026-10-10_g1_memory_probe.md), [memory survey section 7.2](../research/memory_survey.zh-CN.md)
 - Review status: draft
 - Maintenance: this file is the running record for the whole HPC series. Each completed step adds one row to the run log; results and conclusions are written only after the run has finished and been checked. The Chinese and English versions are kept in sync.
@@ -27,10 +27,10 @@ Madar's GPU partition has 9 nodes with 8 H200 GPUs (141 GB) each, a 3-day job li
 | ID | Content | Category | Manifest | Paired with | Status |
 | --- | --- | --- | --- | --- | --- |
 | M0 | Environment and pipeline acceptance: environment checks, model load, rendering, 1 episode, 20 episodes; launch-layout invariance check | diagnostic | 1 / 20 | — | **passed** (2026-10-28, attempt 3) |
-| M1 | Full `uniform` on H200 plus a cross-hardware comparison with the formal 4090 baseline | baseline (reproduction) | full (1,839) | 4090 run `r2r_baseline_20260916_full` | running (job 1509214, from 2026-10-28 09:48) |
-| M2 | The three remaining G1 modes, in the order `black` → `shuffle` seed 1 → `reverse` | diagnostic | full | M1 (same hardware and software stack) | shuffle seed 1 running (1509216); black and reverse aborted on node `gpu-0913-01` (B11) and resubmitted with `--resume` (1511483, 1511484) |
-| M3 | Re-run the 5 completed G1 modes (`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0) on H200 for a complete 8-mode ladder on one machine; the 4090 results become a cross-hardware replication | diagnostic | full | M1 | queued (starts after M1 and M2 shuffle seed 1) |
-| M4 | Text arm 1: same-machine approximate replication of ReInsVLN reminder-only (ADR 0002, option B) | comparison (text arm, separate table) | 20 (determinism) + full | M1 | 20-episode check passed (2026-10-28 10:04); full run running (1509297, from 10:15) |
+| M1 | Full `uniform` on H200 plus a cross-hardware comparison with the formal 4090 baseline | baseline (reproduction) | full (1,839) | 4090 run `r2r_baseline_20260916_full` | **done** (job 1509214): equivalent within ±2 pp, see "Results" |
+| M2 | The three remaining G1 modes, in the order `black` → `shuffle` seed 1 → `reverse` | diagnostic | full | M1 (same hardware and software stack) | shuffle seed 1 **done** (1509216, see "Results"); black and reverse aborted on node `gpu-0913-01` (B11), resubmitted with `--resume` (1511483, 1511484) and waiting for GPUs |
+| M3 | Re-run the 5 completed G1 modes (`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0) on H200 for a complete 8-mode ladder on one machine; the 4090 results become a cross-hardware replication | diagnostic | full | M1 | queued (its dependencies on M1 and M2 shuffle seed 1 are met; waits for GPUs) |
+| M4 | Text arm 1: same-machine approximate replication of ReInsVLN reminder-only (ADR 0002, option B) | comparison (text arm, separate table) | 20 (determinism) + full | M1 | **done**: 20-episode check passed (2026-10-28 10:04); full run 1509297: gain not replicated, see "Results" |
 
 ### Key constraint: results from different hardware are not paired directly
 
@@ -145,11 +145,60 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 | 09:48–10:16 | Jobs started as GPUs freed: M1 at 09:48 (job 1509214, `gpu-0912-01`); M2 `black` at 10:03, `shuffle` seed 1 at 10:04 and `reverse` at 10:07; the M4 full run at 10:15 (1509297, `gpu-0911-03`). **The M4 check passed** (job 1509296, `gpu-0912-02`, 09:50–10:04). Arm `none` of patch v5 has the same actions as M0 `p1` in 20 of 20 episodes. The two repeats of the reminder arm are identical in 20 of 20 | `outputs/hpc_m4_20_regression_check.json`, `outputs/hpc_m4_20_repeat_check.json` in the v5 runtime root |
 | 10:17–10:25 | M2 `black` (1509215) and `reverse` (1509217), both on `gpu-0913-01`, aborted after 13.5 and 18 minutes (B11). All three processes of each job ended with SIGABRT and no message (exit 134). Each process had made only 6 to 23 model calls and no episode had completed | `logs/slurm/vln-hpc_m2_*_full-15092{15,17}.out` |
 | 10:33–10:40 | `gpu-0913-01` added to the node exclusion of every pending job: the five M3 jobs and the stop-verifier jobs. M2 `black` and `reverse` resubmitted with unchanged arguments plus `--resume`, `nice 10` (as in the 07:28 queue order) and both faulty nodes excluded (jobs 1511483 and 1511484). A kernel-log probe on `gpu-0913-01` is queued (1511481) | — |
+| 13:25–13:51 | M1 (1509214, `gpu-0912-01`, ended 13:25), M2 `shuffle` seed 1 (1509216, `gpu-0912-02`, 13:41) and M4 (1509297, `gpu-0911-03`, 13:51) finished. Each completed 1,839 of 1,839 episodes with no technical error and exit 0, in 3 h 36–37 min with three processes on one H200 | `outputs/hpc_m1_uniform_full`, `outputs/hpc_m2_shuffle_s1_full`; `outputs/hpc_m4_reminder_full` in the v5 runtime root |
+| 14:39–14:45 | Analyses, run from the verifier checkout (`74cd836`; reads the runs only): `analyze_cross_hardware.py` (M1 against the 4090 run), `analyze_memory_probe.py` (M2 `shuffle` seed 1 against M1), `analyze_text_arm.py` (M4 against M1) and `analyze_decision_logprobs.py` (M1, STOP confidence). M1 passes its stop rule, so M2 is analysed as planned (amendment 2026-10-27 21:40). Results under "Results". The kernel-log probe 1511481 is still pending | `analysis/` in the main runtime root |
 
 ## Results
 
-None yet.
+### M1: H200 against the 4090 baseline (job 1509214)
+
+| Metric | 4090 (`r2r_baseline_20260916_full`) | H200 (M1) |
+| --- | ---: | ---: |
+| SR (%) | 56.28 | 56.39 |
+| SPL (×100) | 50.05 | 50.14 |
+| Oracle SR (%) | 63.89 | 63.84 |
+| Never stopped (limit hit, %) | 4.46 | 4.79 |
+| SR among stoppers (%) | 58.91 | 59.22 |
+| Forced-stop SR (%) | 56.39 | 56.55 |
+
+- Paired ΔSR (H200 − 4090): +0.11 pp, 95% CI [−1.09, +1.36] over episodes and [−1.37, +1.45] over scene clusters; exact McNemar p = 0.93; flips +67 / −65.
+- Both CIs lie inside the ±2 pp margin, so **M1 is equivalent to the 4090 baseline** and its stop rule is not triggered.
+- As expected, the runs are not bit-identical: 132 of 1,839 episodes (7.2%) changed outcome, in both directions. Of the 737 episodes that failed on both machines, 507 (68.8%) ended with the same number of steps and the same final distance.
+- The navigator's own STOP confidence (`analyze_decision_logprobs.py`, part 2, unaffected by B10): at the 1,751 executed stops, the mean probability of the STOP token is 0.653 at the 1,037 successful stops and 0.623 at the 714 stops outside the goal radius; AUROC 0.536.
+
+### M2 `shuffle` seed 1, paired with M1 (job 1509216)
+
+| Metric | M1 | `shuffle` s1 | Δ (episode CI) | Δ (scene-cluster CI) |
+| --- | ---: | ---: | --- | --- |
+| SR (pp) | 56.39 | 51.39 | −5.00 [−6.80, −3.15] | [−7.77, −1.85] |
+| SPL (×100) | 50.14 | 46.45 | −3.69 [−5.14, −2.28] | [−5.57, −1.40] |
+| Oracle SR (pp) | 63.84 | 59.82 | −4.02 [−5.44, −2.56] | [−6.32, −1.60] |
+| Final distance (m) | 4.92 | 5.25 | +0.33 [+0.17, +0.49] | [+0.10, +0.59] |
+
+- Flips +95 / −187, exact McNemar p = 4.6 × 10⁻⁸.
+- Determinism check passed: no episode differs from M1 before action 32. The 35 episodes that end before memory enters are identical throughout.
+- STOP endpoints: never stopped 88 → 80; SR among stoppers 59.22 → 53.72%; failed stops after having entered the goal radius 134 → 152; forced-stop SR −5.00 [−6.74, −3.37] pp; median steps 60 → 56.
+- After memory entered, the first divergence came after a median of 3 actions; 217 of the 1,804 memory-exposed episodes kept identical actions.
+- Predicted against observed ([survey section 4.7](../research/memory_survey.zh-CN.md)): "`shuffle` seed 1 inside seed 0's CI [−5.82, −2.17]". Observed −5.00, inside (seed 0 on the 4090s: −3.97, flips +114 / −187). The prediction was relative to the 4090 baseline; M1 is equivalent to it, so the comparison holds. `black` and `reverse` are pending.
+
+### M4: text arm 1 (ReInsVLN reminder), paired with M1 (job 1509297)
+
+| Metric | M1 | M4 | Δ (episode CI) | Δ (scene-cluster CI) |
+| --- | ---: | ---: | --- | --- |
+| SR (pp) | 56.39 | 56.77 | +0.38 [−1.36, +2.12] | [−1.45, +2.04] |
+| SPL (×100) | 50.14 | 50.95 | +0.81 [−0.72, +2.25] | — |
+| Forced-stop SR (pp) | 56.55 | 56.99 | +0.44 [−1.14, +2.18] | — |
+
+- Flips +131 / −124, exact McNemar p = 0.71.
+- Determinism check passed: in every episode the actions before decision call 2 equal M1's.
+- Other STOP endpoints: never stopped 88 → 86; SR among stoppers 59.22 → 59.56%.
+- The reminder was injected at calls 2 and 13 in 1,354 episodes, and only at call 2 in the 485 episodes that ended before call 13.
+- Where the first divergence fell: from call 2 in 890 episodes, from call 13 in 371; 578 episodes kept identical actions. Flips by phase: from call 2 +116 / −96, from call 13 +15 / −28.
+- Pre-registered reading: the CI lower bound is below 0 and p ≥ 0.05, and the point estimate is below +3 pp, so the result is **not replicated** (ReInsVLN reports +5.17 pp for reminder-only). By the protocol the content-matched control is not run, since it follows only a replicated gain.
 
 ## Evidence, conclusions and limitations
 
-None yet.
+- **M1.** The H200 stack reproduces the 4090 baseline within ±2 pp, so the H200 runs can stand in for it, but they are paired only with M1. Moving to another machine still flips the outcome of 7.2% of episodes in both directions; this is the noise that the pairing rule keeps out of the H200 comparisons.
+- **M2 (partial).** On H200 the `shuffle` control costs 5.00 SR points, close to seed 0 on the 4090s (−3.97). The frozen policy is sensitive to the order of its memory frames. The G1 conclusion is written when `black` and `reverse` are in.
+- **M4.** With this project's wording and position (ReInsVLN publishes neither), a reminder at calls 2 and 13 does not change SR on R2R-CE val-unseen: +0.38 pp, CI [−1.36, +2.12]. The result concerns this wording; it does not rule out that another wording works.
+- **STOP confidence.** The navigator's STOP probability hardly separates correct from wrong stops (AUROC 0.536). A threshold on it would be a weak stop check, which supports verifying stops with external evidence (the [stop-verifier record](2026-10-28_stop_verifier.md)).
