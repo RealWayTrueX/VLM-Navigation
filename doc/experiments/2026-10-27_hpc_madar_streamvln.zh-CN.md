@@ -147,6 +147,7 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | 10:33–10:40 | 把 `gpu-0913-01` 加入所有排队作业的节点排除列表：5 个 M3 作业和 stop-verifier 作业。M2 `black` 与 `reverse` 按原参数加 `--resume` 重新提交，`nice 10`（与 07:28 定下的队列顺序一致），两个故障节点都排除（作业 1511483、1511484）。`gpu-0913-01` 的内核日志探针已在排队（1511481） | — |
 | 13:25–13:51 | M1（1509214，`gpu-0912-01`，13:25 结束）、M2 `shuffle` seed 1（1509216，`gpu-0912-02`，13:41）和 M4（1509297，`gpu-0911-03`，13:51）跑完。每个都完成了 1,839 / 1,839 个回合，没有技术错误，退出码 0，在一张 H200、三个进程上用时 3 小时 36–37 分 | `outputs/hpc_m1_uniform_full`、`outputs/hpc_m2_shuffle_s1_full`；v5 运行目录中的 `outputs/hpc_m4_reminder_full` |
 | 14:39–14:45 | 分析，从 verifier 检出（`74cd836`；只读运行结果）运行：`analyze_cross_hardware.py`（M1 对 4090 运行）、`analyze_memory_probe.py`（M2 `shuffle` seed 1 对 M1）、`analyze_text_arm.py`（M4 对 M1）和 `analyze_decision_logprobs.py`（M1，STOP 置信度）。M1 通过了它的停止规则，所以 M2 按计划分析（2026-10-27 21:40 的修订）。结果见“结果”。内核日志探针 1511481 仍在排队 | 主运行目录中的 `analysis/` |
+| 16:30 | 保持 07:28 定下的队列顺序：新的 stop-verifier 网格（十二个作业，优先级 2159）本会排在 M3 之后，因为 M3 排队时间长，尽管有 `nice 10`，优先级还是涨到了 2165。M2 和 M3 的作业现在是 `nice 50`（M2 2144，M3 2125）；所有作业的排队时长分数增长速度相同，所以这个顺序会保持。可以用 `scontrol update JobId=… Nice=0` 恢复 | — |
 
 ## 结果
 
