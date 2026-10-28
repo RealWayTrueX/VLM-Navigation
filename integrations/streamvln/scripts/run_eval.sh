@@ -9,6 +9,9 @@ Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1|0
        [--seed 20260915] [--memory-mode MODE] [--memory-seed 0]
        [--launcher torchrun|procs] [--procs-per-gpu 1] [--prompt-arm none]
        [--renderer gpu|llvmpipe] [--save-video] [--resume] [--foreground] [--preflight-only]
+       [--stop-gate none|recent|jepa --verifier-socket PATH --verifier-identity FILE
+        [--gate-variant checklist] [--gate-suppress-steps 8] [--gate-max-rejections 2]
+        [--gate-tau 0.95] [--gate-unresolved reject|accept]]
 Default is persistent nohup/setsid. --gpus chooses CUDA_VISIBLE_DEVICES;
 --memory-mode other than uniform is a G1 diagnostic intervention (memory_probe.py)
 and never replaces the baseline; uniform reproduces the upstream memory rule.
@@ -24,6 +27,9 @@ and --sim-gpu-ids gives one EGL device per --gpus entry (default: the same indic
 --renderer llvmpipe renders with Mesa's software rasterizer on this job's CPUs instead of
 the NVIDIA EGL driver (Hopper GPUs rasterize on very few units); the policy stays on the GPU.
 Its images differ from GPU rendering, so it is recorded in the fingerprint as its own condition.
+--stop-gate other than none (stop_gate.py, SV record) asks the running stop-verifier service
+(verifier_server.py) about every proposed STOP; its settings and the service's identity enter
+the fingerprint. The split (val_unseen, or val_seen for verifier development) comes from the manifest.
 EOF
 }
 stage=one
@@ -40,6 +46,14 @@ launcher=torchrun
 procs_per_gpu=1
 prompt_arm=none
 renderer=gpu
+stop_gate=none
+gate_variant=checklist
+gate_suppress_steps=8
+gate_max_rejections=2
+gate_tau=0.95
+gate_unresolved=reject
+verifier_socket=""
+verifier_identity=""
 save_video=0
 resume=0
 foreground=0
@@ -61,6 +75,14 @@ while (($#)); do
     --procs-per-gpu) procs_per_gpu=$2; shift 2;;
     --prompt-arm) prompt_arm=$2; shift 2;;
     --renderer) renderer=$2; shift 2;;
+    --stop-gate) stop_gate=$2; shift 2;;
+    --gate-variant) gate_variant=$2; shift 2;;
+    --gate-suppress-steps) gate_suppress_steps=$2; shift 2;;
+    --gate-max-rejections) gate_max_rejections=$2; shift 2;;
+    --gate-tau) gate_tau=$2; shift 2;;
+    --gate-unresolved) gate_unresolved=$2; shift 2;;
+    --verifier-socket) verifier_socket=$2; shift 2;;
+    --verifier-identity) verifier_identity=$2; shift 2;;
     --save-video) save_video=1; shift;;
     --resume) resume=1; shift;;
     --foreground) foreground=1; shift;;
@@ -81,6 +103,15 @@ IFS=',' read -r -a gpu_list <<< "$gpus"
 [[ "$memory_seed" =~ ^[0-9]+$ ]] || { echo '--memory-seed must be a non-negative integer' >&2; exit 2; }
 [[ "$prompt_arm" =~ ^[A-Za-z0-9_]+$ ]] || { echo 'Invalid --prompt-arm' >&2; exit 2; }
 [[ "$renderer" =~ ^(gpu|llvmpipe)$ ]] || { echo '--renderer must be gpu or llvmpipe' >&2; exit 2; }
+[[ "$stop_gate" =~ ^(none|recent|jepa)$ ]] || { echo '--stop-gate must be none, recent or jepa' >&2; exit 2; }
+[[ "$gate_variant" =~ ^(checklist|arrival_only|current_only)$ ]] || { echo 'Invalid --gate-variant' >&2; exit 2; }
+[[ "$gate_suppress_steps" =~ ^[0-9]+$ && "$gate_max_rejections" =~ ^[0-9]+$ ]] || { echo '--gate-suppress-steps and --gate-max-rejections must be non-negative integers' >&2; exit 2; }
+[[ "$gate_tau" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || { echo '--gate-tau must be a number in [0, 1]' >&2; exit 2; }
+[[ "$gate_unresolved" =~ ^(reject|accept)$ ]] || { echo '--gate-unresolved must be reject or accept' >&2; exit 2; }
+if [[ $stop_gate != none ]]; then
+  [[ -S "$verifier_socket" ]] || { echo "--stop-gate $stop_gate needs a running verifier service (--verifier-socket)" >&2; exit 2; }
+  [[ -f "$verifier_identity" ]] || { echo "--stop-gate $stop_gate needs the service's --verifier-identity file" >&2; exit 2; }
+fi
 if [[ $renderer == llvmpipe ]]; then
   mesa_vendor=${VLN_MESA_EGL_VENDOR_JSON:-/usr/share/glvnd/egl_vendor.d/50_mesa.json}
   [[ -f "$mesa_vendor" ]] || { echo "--renderer llvmpipe needs Mesa's EGL vendor file: $mesa_vendor" >&2; exit 2; }
@@ -90,6 +121,7 @@ if [[ -z "$manifest" ]]; then
   [[ "$stage" == one ]] && manifest_stage=1
   manifest="$VLN_PROJECT_ROOT/configs/manifests/$manifest_stage.json"
 fi
+split=$(python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" manifest-split --manifest "$manifest")
 workers=$(( ${#gpu_list[@]} * procs_per_gpu ))
 if [[ -z "$sim_gpu_ids" ]]; then
   # torchrun: rank-local CUDA ordinals 0..N-1; procs: the --gpus entries themselves.
@@ -185,12 +217,15 @@ fi
 prepare_flags=()
 [[ $resume == 1 ]] && prepare_flags+=(--resume)
 [[ $save_video == 1 ]] && prepare_flags+=(--save-video)
+[[ $stop_gate != none ]] && prepare_flags+=(--verifier-identity "$verifier_identity")
 python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" prepare-run \
   --project-root "$VLN_PROJECT_ROOT" --manifest "$manifest" --config "$config" --model "$model" \
   --run-dir "$run_dir" --gpus "$gpus" --sim-gpu-ids "$sim_gpu_ids" --seed "$seed" \
   --memory-mode "$memory_mode" --memory-seed "$memory_seed" \
   --launcher "$launcher" --procs-per-gpu "$procs_per_gpu" --prompt-arm "$prompt_arm" \
-  --renderer "$renderer" "${prepare_flags[@]}"
+  --renderer "$renderer" --stop-gate "$stop_gate" --gate-variant "$gate_variant" \
+  --gate-suppress-steps "$gate_suppress_steps" --gate-max-rejections "$gate_max_rejections" \
+  --gate-tau "$gate_tau" --gate-unresolved "$gate_unresolved" "${prepare_flags[@]}"
 # Do not remove an earlier exitcode until the fingerprint/resume checks pass.
 if [[ -f "$run_dir/exitcode" ]]; then mv "$run_dir/exitcode" "$run_dir/exitcode.previous.$(date +%s)"; fi
 printf '%s\n' "$$" > "$run_dir/supervisor.pid"
@@ -204,11 +239,15 @@ export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 extra=()
 [[ $save_video == 1 ]] && extra+=(--save_video)
+[[ $stop_gate != none ]] && extra+=(--verifier_socket "$verifier_socket")
 eval_args=(streamvln/streamvln_eval.py --model_path "$model"
-  --habitat_config_path "$run_dir/habitat_config.yaml" --eval_split val_unseen
+  --habitat_config_path "$run_dir/habitat_config.yaml" --eval_split "$split"
   --output_path "$run_dir" --manifest "$run_dir/manifest.json" --seed "$seed"
   --num_frames 32 --num_history 8 --num_future_steps 4 --model_max_length 4096
-  --memory_mode "$memory_mode" --memory_seed "$memory_seed" --prompt_arm "$prompt_arm" "${extra[@]}")
+  --memory_mode "$memory_mode" --memory_seed "$memory_seed" --prompt_arm "$prompt_arm"
+  --stop_gate "$stop_gate" --gate_variant "$gate_variant" --gate_suppress_steps "$gate_suppress_steps"
+  --gate_max_rejections "$gate_max_rejections" --gate_tau "$gate_tau" --gate_unresolved "$gate_unresolved"
+  "${extra[@]}")
 threads=$(( $(nproc) / workers ))
 (( threads > 0 )) || threads=1
 if [[ $renderer == llvmpipe ]]; then

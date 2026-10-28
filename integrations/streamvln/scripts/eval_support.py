@@ -19,9 +19,12 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.append(str(Path(__file__).resolve().parent))
 import memory_probe  # noqa: E402
 import prompt_arms  # noqa: E402
+import stop_gate  # noqa: E402
 
 SCHEMA_VERSION = 1
 DATASET = 'R2R_VLNCE_v1-3'
+# val_seen serves only the stop verifier's development episodes (SV record); results use val_unseen.
+SPLITS = ('val_unseen', 'val_seen')
 REQUIRED_METRICS = ('success', 'spl', 'oracle_success', 'distance_to_goal')
 
 
@@ -75,12 +78,17 @@ def scene_grouped_keys(keys):
     return sorted(keys, key=lambda key: json.loads(key)[2])
 
 
+def annotation_path(root, split):
+    return Path(root) / f'data/datasets/r2r/{split}/{split}.json.gz'
+
+
 def load_manifest(path):
     value = json.loads(Path(path).read_text())
     if isinstance(value, list):
         value = {'dataset': DATASET, 'split': 'val_unseen', 'episodes': value}
-    if value.get('dataset') != DATASET or value.get('split') != 'val_unseen':
-        raise ValueError('This baseline requires dataset R2R_VLNCE_v1-3 and split val_unseen')
+    if value.get('dataset') != DATASET or value.get('split') not in SPLITS:
+        raise ValueError('This baseline requires dataset R2R_VLNCE_v1-3 and split val_unseen '
+                         '(val_seen for stop-verifier development)')
     rows = value['episodes']
     if not isinstance(rows, list):
         raise ValueError('Manifest episodes must be a list')
@@ -208,7 +216,7 @@ def preflight(args):
     problems = []
     config = Path(args.config).resolve()
     model = Path(args.model).resolve()
-    annotation = root / 'data/datasets/r2r/val_unseen/val_unseen.json.gz'
+    annotation = annotation_path(root, manifest['split'])
     scenes_root = root / 'data/scene_datasets'
     missing_scenes = []
     for scene in sorted({canonical_scene(row['scene_id']) for row in manifest['episodes']}):
@@ -232,7 +240,7 @@ def preflight(args):
             data = json.load(stream)
         if manifest.get('annotation_sha256') and manifest['annotation_sha256'] != sha256_file(annotation):
             problems.append('Annotation SHA256 differs from the fixed manifest provenance')
-        available = {episode_key(row) for row in data['episodes']}
+        available = {episode_key(row, DATASET, manifest['split']) for row in data['episodes']}
         if set(keys) - available:
             problems.append('Manifest includes keys absent from the actual annotation')
     if config != (root / 'configs/vln_r2r.yaml').resolve():
@@ -296,10 +304,22 @@ def stable_model_integrity(report):
             'artifacts': sorted(artifacts, key=canonical_json)}
 
 
+def gate_settings(args):
+    """Stop-gate run parameters (SV record), as the evaluator checks them; None when the gate is off."""
+    mode = getattr(args, 'stop_gate', stop_gate.DEFAULT_MODE)
+    if mode == stop_gate.DEFAULT_MODE:
+        return None
+    return {'mode': mode, 'variant': args.gate_variant, 'suppress_steps': args.gate_suppress_steps,
+            'max_rejections': args.gate_max_rejections, 'tau': args.gate_tau, 'unresolved': args.gate_unresolved}
+
+
 def prepare_run(args):
     root = Path(args.project_root).resolve()
     run = Path(args.run_dir).resolve()
     manifest, keys = load_manifest(args.manifest)
+    gate = gate_settings(args)
+    if gate and not getattr(args, 'verifier_identity', None):
+        raise ValueError('An active stop gate needs --verifier-identity (written by verifier_server.py)')
     procs_per_gpu = int(getattr(args, 'procs_per_gpu', 1))
     launcher = getattr(args, 'launcher', 'torchrun')
     if procs_per_gpu < 1 or (launcher == 'torchrun' and procs_per_gpu != 1):
@@ -315,6 +335,8 @@ def prepare_run(args):
         'run_wrapper_sha256': sha256_file(Path(__file__).with_name('run_eval.sh')),
         'memory_probe_sha256': sha256_file(Path(__file__).with_name('memory_probe.py')),
         'prompt_arms_sha256': sha256_file(Path(__file__).with_name('prompt_arms.py')),
+        'stop_gate_sha256': sha256_file(Path(__file__).with_name('stop_gate.py')),
+        'verifier_protocol_sha256': sha256_file(Path(__file__).with_name('verifier_protocol.py')),
         'habitat_source_commits': {
             path.name: subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path, text=True).strip()
             for path in (root / 'src').glob('habitat*') if (path / '.git').exists()},
@@ -332,7 +354,7 @@ def prepare_run(args):
             (root / 'docs/model_integrity.json').read_text()))
             if (root / 'docs/model_integrity.json').is_file() else None,
         'config_sha256': sha256_file(args.config), 'manifest_sha256': sha256_file(args.manifest),
-        'annotation_sha256': sha256_file(root / 'data/datasets/r2r/val_unseen/val_unseen.json.gz'),
+        'annotation_sha256': sha256_file(annotation_path(root, manifest['split'])),
         'model': file_inventory(args.model),
         'scene_files': [
             dict(path=str(path.resolve()), bytes=path.stat().st_size,
@@ -353,6 +375,10 @@ def prepare_run(args):
                        'renderer': getattr(args, 'renderer', 'gpu')},
         'seed_protocol': 'first four SHA256 bytes of decimal base seed + NUL + canonical episode key',
     }
+    if gate:
+        # Judge and encoder weights, prompts and service code, as reported by the running service.
+        identity['parameters']['stop_gate'] = gate
+        identity['stop_verifier'] = json.loads(Path(args.verifier_identity).read_text())
     run.mkdir(parents=True, exist_ok=True)
     signature = fingerprint(identity)
     metadata_path = run / 'run_metadata.json'
@@ -379,6 +405,7 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     check = sub.add_parser('preflight')
     init = sub.add_parser('prepare-run')
+    sub.add_parser('manifest-split', help='Print the split a manifest selects').add_argument('--manifest', required=True)
     for command in (check, init):
         command.add_argument('--project-root', required=True)
         command.add_argument('--manifest', required=True)
@@ -395,10 +422,20 @@ def main():
     init.add_argument('--prompt-arm', choices=sorted(prompt_arms.ARMS), default=prompt_arms.DEFAULT_ARM)
     init.add_argument('--launcher', choices=('torchrun', 'procs'), default='torchrun')
     init.add_argument('--renderer', choices=('gpu', 'llvmpipe'), default='gpu')
+    init.add_argument('--stop-gate', choices=stop_gate.MODES, default=stop_gate.DEFAULT_MODE)
+    init.add_argument('--gate-variant', choices=stop_gate.VARIANTS, default='checklist')
+    init.add_argument('--gate-suppress-steps', type=int, default=8)
+    init.add_argument('--gate-max-rejections', type=int, default=2)
+    init.add_argument('--gate-tau', type=float, default=0.95)
+    init.add_argument('--gate-unresolved', choices=stop_gate.UNRESOLVED_POLICIES, default='reject')
+    init.add_argument('--verifier-identity', help='Identity JSON written by verifier_server.py --identity-out')
     init.add_argument('--save-video', action='store_true')
     init.add_argument('--resume', action='store_true')
     args = parser.parse_args()
     try:
+        if args.command == 'manifest-split':
+            print(load_manifest(args.manifest)[0]['split'])
+            return 0
         return preflight(args) if args.command == 'preflight' else prepare_run(args)
     except (OSError, ValueError, KeyError) as exc:
         print(f'{args.command} failed: {exc}', file=sys.stderr)

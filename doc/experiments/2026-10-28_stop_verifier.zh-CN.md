@@ -8,7 +8,7 @@
 - 日期：2026-10-28 起（Asia/Dubai）
 - 实验 ID：`SV-dev`（开发）、`SV-R` 与 `SV-J`（全量）；与 [HPC 记录](2026-10-27_hpc_madar_streamvln.zh-CN.md)中的 `HPC-M1` 配对，并与 `HPC-M4` 对比
 - 分类：`comparison`（方法对基线），附 `diagnostic` 消融
-- 状态：**计划中**；核验器的环境与权重正在准备
+- 状态：**准备中**：实现与环境已完成，下一步是 GPU 冒烟测试；尚无任何开发运行
 - 审阅状态：草稿
 - 背景：课程 proposal《Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification》（2026-09-18）；用户选定其中的目标核验作为课程报告的主结果（2026-10-28）
 - 维护方式：下面的协议写于任何开发运行和结果之前。每完成一步在运行日志追加一行。中英两版同步。
@@ -40,6 +40,20 @@
 - **拒绝。** 被拒的停止换成导航器在该次决策中概率最高的非 STOP 动作（来自已记录的输出概率）；之后 N 步内把 STOP 从导航器的生成中屏蔽；每回合至多拒绝 R 次，之后下一次提出的停止直接接受。
 - **评测侧记录。** 每次提出停止时，评测器记录到目标的真实测地距离，只用于分析，从不交给裁判。
 
+### 任何开发运行之前确定的实现细节（2026-10-28，补丁 v6）
+
+这些细节由上面的设计或评测器的结构决定，没有一项是看过任何结果后选的。
+
+- **闸门作用于何处。** 只改变执行的动作。导航器的对话历史保留它生成的内容，包括被拒绝的 STOP；拒绝后丢弃该动作块的剩余部分，下一步重新询问导航器。
+- **替代动作。** 在生成 STOP 的位置上，对数概率最高的移动 token（↑、←、→），取自导航器的原始输出 logits（因此闸门会打开 logits 输出，M1 也记录它；解码不变）。如果 STOP 不是以 token 形式生成的（无效输出规则给出的 STOP），替代动作为前进。
+- **屏蔽。** 拒绝后的 N 步内，导航器的 `generate` 调用带上含 STOP token 的 `bad_words_ids`。屏蔽期间仍出现的 STOP（无效输出规则，或由其他 token 拼出的 STOP）直接换成替代动作，不询问裁判，也不计入 R。
+- **调用对齐。** 导航器每 4 步决策一次，记忆 session 每 32 步开始一次。一次拒绝会让下一次调用偏离这个网格，所以该次调用的动作只执行到下一个 4 的倍数，之后网格恢复。不这样做，评测器在下一个 session 开始时的检查会失败。闸门关闭时没有任何变化（CPU 回放 harness 检查补丁 v6 在闸门关闭时重现 v5 的输入与动作）。
+- **关键帧与证据。** 导航器每次决策调用时的视图连同其步数进入关键帧记忆。V-R 用当前步之前最近的两个关键帧；V-J 恰好排除这两个，所以两臂从不共用证据帧。
+- **V-JEPA 输入（更正上文措辞）。** 编码器的图像路径接受时间维为 1 的 5 维输入 `[B, 3, 1, 384, 384]`，不是 4 维；权重保持 fp32，在 bf16 autocast 下运行（RoPE 注意力会把 query 和 key 升为 fp32）。裁剪取短边的中心正方形，640×480 的视图即 480×480。
+- **服务。** 裁判与编码器在每个 Slurm 作业的一个服务进程中运行（独立 Python 环境，Unix socket 放在运行根的临时目录），三个导航器进程共用；模型调用串行。每个请求都写入日志（`audit/requests.jsonl`），每次核验所用图片保存 320×240 缩略图。
+- **开发回合**（在任何运行之前由 `prepare_sv_dev.py` 从已存的压缩包抽取）：从 53 个 val-seen 场景中抽出 6 个，`1pXnuDYAj8r`、`e9zR4mvMWw7`、`i5noydFURQK`、`kEZ7cmS4wCh`、`r1Q1Z4BcV1o`、`rPc6DW4iMge`，共 121 个回合，全部使用（不足 150，不再抽样）。val-seen 标注 SHA256 `7fc94841…`；清单 `sv_dev.json` `2e2ca10f…`；另有 6 回合冒烟清单（每个场景的第一个回合，只用于工程检查）`acb60f08…`。这些场景都不是 val-unseen 场景。
+- **布局。** 与 M1 相同：一块 H200，三个导航器进程，12 个 CPU，192 GB，服务在同一块 GPU 上。开发基线是闸门关闭的补丁 v6，回合相同。
+
 ### 开发（在任何开发运行之前确定）
 
 - **回合。** R2R-CE val-seen（从已存的 `R2R_VLNCE_v1-3` 归档中提取）；用种子 20261028 从 val-seen 场景中抽 6 个，取其全部回合，至多 150 个（多于此数时用同一种子随机抽取）。这些场景用官方脚本下载；val-unseen 不用于开发。
@@ -63,12 +77,18 @@
 - 独立的代码检出 `VLM-Navigation-verifier` 与运行目录 `vln-runtime-verifier`（带闸门的 StreamVLN 补丁），排队中的 HPC-M0 至 M4 不受影响；核验器的环境、权重与代码放在用户目录内单独的 `verifier/` 文件夹。
 - 核验器环境：Python 3.11、torch 2.5.1+cu121、torchvision 0.20.1、transformers 4.51.3、accelerate 1.6.0、einops 0.8.1、timm 1.0.15、numpy 1.26.4；准备完成时记录完整的 `pip freeze` 与全部权重文件的 SHA256。
 - 闸门参数、裁判与编码器身份以及提示词哈希进入运行指纹；不同闸门设置的运行不会互相续跑。
+- 已安装（2026-10-28）：Python 3.11.18，torch 2.5.1+cu121，torchvision 0.20.1+cu121，transformers 4.51.3，accelerate 1.6.0，tokenizers 0.21.4，einops 0.8.1，timm 1.0.15，numpy 1.26.4，pillow 12.3.0（`verifier/pip-freeze.txt`）。V-JEPA 2.1 权重 SHA256 `7ea9b7cb…`（磁盘上 4.8 GB）；Qwen2.5-VL-7B-Instruct 共 5 个 safetensors 分片（16 GB），其哈希列在 `SHA256SUMS` 中（该清单的 SHA256 为 `f7603169…`，由服务写入每次运行的指纹）；V-JEPA 代码 `facebookresearch/vjepa2@204698b`。
+- 代码：评测器补丁 v6（`integrations/streamvln/patches/streamvln.patch`；v5 移到 `previous/`），评测器一侧的 `stop_gate.py` 与 `verifier_protocol.py`，服务中的 `verifier_server.py`、`verifier_prompts.py`、`jepa_memory.py` 与 `qwen_judge.py`，作业用的 `slurm/verifier_eval.sbatch` 与 `scripts/submit_verifier_slurm.sh`。核验器运行根 `vln-runtime-verifier` 有自己的 StreamVLN 检出（补丁 v6）；环境、权重、数据、Habitat 配置、模型记录与已有清单都是指向主运行根的符号链接，所以标注、配置、模型与硬件身份与 M1 一致。
+- 数据：val-seen 标注加入共享数据目录（`data/datasets/r2r/val_seen/`），6 个开发场景用官方脚本下载到暂存目录，再移入共享场景目录。没有任何已有文件改变；val-unseen 运行只对它们自己的标注与场景做哈希。
 
 ## 运行日志
 
 | 时间（Asia/Dubai） | 事项 | 结果 / 证据 |
 | --- | --- | --- |
 | 2026-10-28 07:03 | 协议确定（本记录）。在登录节点（无 GPU）开始准备核验器：V-JEPA 2.1 ViT-L 权重（5.15 GB，地址取自仓库中被注释掉的基础地址；该提交的 hub 模块指向 localhost）、Python 环境、固定 revision 的 Qwen2.5-VL-7B-Instruct | `verifier/logs/setup.log` |
+| 07:15 | 核验器准备完成（版本与哈希见"可复现设置"）。在 CPU 上跑一次 V-JEPA 编码器前向，发现其图像路径需要时间维为 1（5 维输入），且 bf16 权重与 RoPE 注意力中 fp32 的 query、key 冲突；按"实现细节"所述修正 | `verifier/SETUP_DONE` |
+| 07:20–07:47 | 实现：服务、提示词、关键帧记忆、闸门与补丁 v6。读评测器时发现两处结构性需要，均在任何运行之前处理：拒绝后的调用对齐，以及屏蔽期间出现的 STOP（见"实现细节"）。建立核验器运行根并用补丁 v6 初始化。HPC 上的测试：CPU 回放 harness 15/15（v5 对 v6，含四个闸门用例：闸门关闭时在停止处与 v5 一致；拒绝后取最佳移动、屏蔽 STOP 并重新对齐；session 开始前的拒绝保持记忆 session 对齐；屏蔽期间的 STOP 不询问裁判而前进），`test_eval_support` 11/11，评测环境中 181 个单元测试（3 个跳过），服务环境中 17 个核验器测试 | — |
+| 07:49 | 抽取开发回合（121 个回合，6 个场景；见"实现细节"）；开始下载开发场景 | 核验器运行根中的 `configs/manifests/sv_dev.json` |
 
 ## 结果
 

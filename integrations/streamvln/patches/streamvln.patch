@@ -1,8 +1,8 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..6796d24 100644
+index d0e8499..6a22b7f 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
-@@ -8,6 +8,19 @@ import copy
+@@ -8,6 +8,20 @@ import copy
  import json
  import random
  import argparse
@@ -19,10 +19,11 @@ index d0e8499..6796d24 100644
 +                          stable_seed, load_manifest, valid_completed, error_type, utc_now, fingerprint, scene_grouped_keys)
 +import memory_probe
 +import prompt_arms
++import stop_gate
  import itertools
  import quaternion
  import transformers
-@@ -52,7 +65,7 @@ class VLNEvaluator:
+@@ -52,7 +66,7 @@ class VLNEvaluator:
          args: argparse.Namespace = None,
      ):
          self.args = args
@@ -31,7 +32,7 @@ index d0e8499..6796d24 100644
          self.split = split
          self.env_num = env_num
          self.save_video = args.save_video
-@@ -66,6 +79,7 @@ class VLNEvaluator:
+@@ -66,6 +80,7 @@ class VLNEvaluator:
          with habitat.config.read_write(self.config):
              # self.config.habitat.task.measurements.success.success_distance=3.0
              self.config.habitat.dataset.split = self.split
@@ -39,7 +40,7 @@ index d0e8499..6796d24 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +198,481 @@ class VLNEvaluator:
+@@ -184,200 +199,549 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -107,10 +108,34 @@ index d0e8499..6796d24 100644
 +        generated = outputs.sequences[0, -len(steps):].tolist()
 +        first = steps[0]
 +        top = torch.topk(first, 5)
++        # The reply starts with the chat header '<|im_start|>assistant\n', so 'action_first_token'
++        # (kept as in v4) is read at the header; 'action_at_first_action' is read where the first action is.
++        position = self._first_action_position(generated)
 +        return {'action_first_token': {action: float(first[ids[0]]) for action, ids in self.action_token_ids.items()},
 +                'generated_token_ids': generated,
 +                'generated_token_logprobs': [float(step[token]) for step, token in zip(steps, generated)],
-+                'first_top5': [[int(index), float(value)] for value, index in zip(top.values.tolist(), top.indices.tolist())]}
++                'first_top5': [[int(index), float(value)] for value, index in zip(top.values.tolist(), top.indices.tolist())],
++                'first_action_position': position,
++                'action_at_first_action': None if position is None else
++                    {action: float(steps[position][ids[0]]) for action, ids in self.action_token_ids.items()}}
++
++    def _first_action_position(self, generated):
++        """Index of the first generated action token, or None if the reply has none."""
++        action_tokens = {ids[0] for ids in self.action_token_ids.values()}
++        return next((index for index, token in enumerate(generated) if token in action_tokens), None)
++
++    def _stop_alternatives(self, outputs):
++        """Movement log-probabilities where the reply generated STOP; None if it generated no STOP token."""
++        logits = getattr(outputs, 'logits', None)
++        if not logits:
++            return None
++        generated = outputs.sequences[0, -len(logits):].tolist()
++        stop_token = self.action_token_ids['STOP'][0]
++        if stop_token not in generated:
++            return None  # the invalid-output rule's STOP, or STOP spelled by other tokens
++        step = torch.log_softmax(logits[generated.index(stop_token)][0].float(), dim=-1)
++        return {self.actions2idx[action][0]: float(step[ids[0]])
++                for action, ids in self.action_token_ids.items() if action != 'STOP'}
 +
 +    def _memory_indices(self, mode, session_start, trajectory, episode):
 +        """Which own frames fill the memory slots (geometry slots for foreign/black)."""
@@ -149,7 +174,7 @@ index d0e8499..6796d24 100644
 +                                       config=self.config.habitat.dataset)
 +        by_key = {}
 +        for episode in dataset.episodes:
-+            key = episode_key(self._episode_identity(episode))
++            key = episode_key(self._episode_identity(episode), *self.key_space)
 +            if key in by_key:
 +                raise ValueError(f'Duplicate dataset episode key: {key}')
 +            by_key[key] = episode
@@ -205,12 +230,30 @@ index d0e8499..6796d24 100644
 +        recorded_arm = metadata.get('identity', {}).get('parameters', {}).get('prompt_arm', prompt_arms.DEFAULT_ARM)
 +        if recorded_arm != self.args.prompt_arm:
 +            raise ValueError(f'prompt_arm {self.args.prompt_arm} differs from run metadata ({recorded_arm})')
++        gate_settings = {'mode': self.args.stop_gate, 'variant': self.args.gate_variant,
++                         'suppress_steps': self.args.gate_suppress_steps,
++                         'max_rejections': self.args.gate_max_rejections, 'tau': self.args.gate_tau,
++                         'unresolved': self.args.gate_unresolved}
++        recorded_gate = metadata.get('identity', {}).get('parameters', {}).get(
++            'stop_gate', {'mode': stop_gate.DEFAULT_MODE})
++        if recorded_gate.get('mode') != self.args.stop_gate or (
++                self.args.stop_gate != stop_gate.DEFAULT_MODE and recorded_gate != gate_settings):
++            raise ValueError(f'stop gate {gate_settings} differs from run metadata ({recorded_gate})')
++        client = None
++        if self.args.stop_gate != stop_gate.DEFAULT_MODE:
++            from verifier_protocol import VerifierClient
++            client = VerifierClient(self.args.verifier_socket)
++        self.stop_gate = stop_gate.StopGate(
++            self.args.stop_gate, client, self.args.gate_suppress_steps, self.args.gate_max_rejections,
++            self.args.gate_tau, self.args.gate_unresolved, self.args.gate_variant)
 +        manifest, self.manifest_keys = load_manifest(self.args.manifest)
++        self.key_space = (manifest['dataset'], manifest['split'])  # episode keys name their split
 +        self.rank = idx
 +        # First token of each action string: the first generated token decides the first action.
 +        self.action_token_ids = {action: self.tokenizer.encode(action, add_special_tokens=False)
 +                                 for action in self.actions2idx}
-+        self.decision_logprobs = os.environ.get('VLN_DECISION_LOGPROBS', '1') != '0'
++        # The stop gate reads the movement probabilities at a proposed stop; decoding is unchanged.
++        self.decision_logprobs = os.environ.get('VLN_DECISION_LOGPROBS', '1') != '0' or self.stop_gate.active
 +        self.rank_keys = self.manifest_keys[idx::self.env_num]
 +        self.done_keys = completed_keys(self.output_path, self.signature, self.manifest_keys)
 +        self.record_path = Path(self.output_path) / f'rank_{idx}.jsonl'
@@ -258,6 +301,7 @@ index d0e8499..6796d24 100644
 +            'hostname': socket.gethostname(), 'slurm_job_id': os.environ.get('SLURM_JOB_ID'),
 +            'gpu_name': torch.cuda.get_device_name(self.device), 'torch_num_threads': torch.get_num_threads(),
 +            'decision_logprobs': self.decision_logprobs, 'action_token_ids': self.action_token_ids,
++            'stop_gate': self.stop_gate.config(),
 +            'simulator_actual_renderer': 'must be checked in Habitat EGL startup log; configured ID alone is not proof',
 +            'environment_initialization_seconds': time.perf_counter() - started,
 +            'assigned_episodes': len(self.rank_keys),
@@ -271,7 +315,7 @@ index d0e8499..6796d24 100644
 +            for episode in tqdm.tqdm(list(env.episodes), desc=f'rank {idx}'):
 +                episode_instruction = episode.instruction.instruction_text
 +                identity = self._episode_identity(episode)
-+                key = episode_key(identity)
++                key = episode_key(identity, *self.key_space)
 +                seed = stable_seed(self.args.seed, key)
 +                self.active_episode = dict(identity, episode_key=key, run_id=self.run_id,
 +                    config_fingerprint=self.signature, dataset=manifest['dataset'],
@@ -332,6 +376,9 @@ index d0e8499..6796d24 100644
 +        inference_seconds = 0.0
 +        inference_calls = 0
 +        self.active_episode.update(trajectory=trajectory, actions=executed_actions)
++        # Stop gate (SV record): checklist at episode start; no-op when disabled.
++        self.stop_gate.begin_episode(self.active_episode['episode_key'], episode_instruction)
++        stop_alternatives = None  # movement log-probabilities at the latest generated STOP
 +
 +        memory_mode = self.args.memory_mode
 +        memory_spec = memory_probe.mode_spec(memory_mode)
@@ -479,11 +526,16 @@ index d0e8499..6796d24 100644
 +                    if key in ['images', 'depths', 'poses', 'intrinsics']:
 +                        input_dict[key] = input_dict[key].to(torch.bfloat16)
 +
++                # Stop gate: every decision call's view enters the verifier's keyframe memory, and
++                # after a rejected stop STOP is masked out of generation for the next N steps.
++                self.stop_gate.add_keyframe(step_id, rgb)
++                stop_masked = self.stop_gate.stop_masked(step_id)
++                gate_generation = {'bad_words_ids': [self.action_token_ids['STOP']]} if stop_masked else {}
 +                torch.cuda.synchronize(self.device)
 +                inference_started = time.perf_counter()
 +                with torch.inference_mode():
 +                    outputs = self.model.generate(**input_dict, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True, return_dict_in_generate=True, past_key_values=past_key_values,
-+                                                  output_logits=getattr(self, 'decision_logprobs', False))
++                                                  output_logits=getattr(self, 'decision_logprobs', False), **gate_generation)
 +                torch.cuda.synchronize(self.device)
 +                call_seconds = time.perf_counter() - inference_started
 +                inference_seconds += call_seconds
@@ -498,16 +550,32 @@ index d0e8499..6796d24 100644
 +                action_seq = self.parse_actions(llm_outputs)
 +                print('actions', action_seq, flush=True)
 +                invalid_output = len(action_seq) == 0
++                # After a rejected stop the next call is off the 4-step grid; executing its actions only up
++                # to the next grid step keeps decision calls aligned with the 32-step memory sessions.
++                offset = step_id % self.num_future_steps if self.stop_gate.active else 0
++                chunk_limit = self.num_future_steps - offset if offset else None
 +                append_jsonl(self.trace_path, dict(self._record_identity(),
 +                    status='generation', step=step_id, raw_text=llm_outputs,
 +                    parsed_actions=list(action_seq), invalid_output=invalid_output,
 +                    inference_seconds=call_seconds, input_conversations=conversations,
 +                    input_frames=len(images), memory_mode=memory_mode, memory_session=memory_session,
-+                    decision_logprobs=self._decision_logprobs(outputs), prompt_arm_text=arm_text))
++                    decision_logprobs=self._decision_logprobs(outputs), prompt_arm_text=arm_text,
++                    stop_masked=stop_masked, chunk_limit=chunk_limit))
++                if chunk_limit:
++                    action_seq = action_seq[:chunk_limit]
++                if self.stop_gate.active:
++                    stop_alternatives = self._stop_alternatives(outputs)
 +                if len(action_seq) == 0: ## preserve the official invalid-output STOP policy
 +                    invalid_output_count += 1
 +                    action_seq = [0]
 +            action = action_seq.pop(0)
++            if action == 0 and self.stop_gate.active:
++                # The true distance is recorded for analysis only; the verifier never sees it.
++                action, gate_event = self.stop_gate.review_stop(step_id, rgb, stop_alternatives,
++                                                                info['distance_to_goal'])
++                append_jsonl(self.trace_path, dict(self._record_identity(), status='stop_gate', **gate_event))
++                if action != 0:
++                    action_seq = []  # drop the rest of the chunk; the next step asks the navigator again
 +            # Display frames never enter the model; only small thumbnails are kept for the memory strip.
 +            if self.video_writer is not None:
 +                self._write_video(observations, info, episode_instruction, step_id,
@@ -704,11 +772,12 @@ index d0e8499..6796d24 100644
 +                    timing_scope='CUDA-synchronized model.generate wall time; no warmup excluded',
 +                    invalid_output_count=invalid_output_count, memory_probe=memory_record,
 +                    prompt_arm={'arm': prompt_arm, 'injected_calls': arm_calls},
++                    stop_gate=self.stop_gate.end_episode(),
 +                    video_path=str(video_path) if video_path else None)
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +796,15 @@ def eval():
+@@ -501,6 +865,24 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -721,10 +790,19 @@ index d0e8499..6796d24 100644
 +                        help='Extra seed for the shuffle control; recorded for every mode; local addition')
 +    parser.add_argument('--prompt_arm', choices=sorted(prompt_arms.ARMS), default=prompt_arms.DEFAULT_ARM,
 +                        help='Text arm (ADR 0002): fixed text at scheduled decision calls; none is upstream; local addition')
++    parser.add_argument('--stop_gate', choices=stop_gate.MODES, default=stop_gate.DEFAULT_MODE,
++                        help='Stop verification gate (SV record); none is upstream; local addition')
++    parser.add_argument('--gate_variant', choices=stop_gate.VARIANTS, default='checklist', help='local addition')
++    parser.add_argument('--gate_suppress_steps', type=int, default=8, help='local addition')
++    parser.add_argument('--gate_max_rejections', type=int, default=2, help='local addition')
++    parser.add_argument('--gate_tau', type=float, default=0.95, help='local addition')
++    parser.add_argument('--gate_unresolved', choices=stop_gate.UNRESOLVED_POLICIES, default='reject',
++                        help='local addition')
++    parser.add_argument('--verifier_socket', default=None, help='Stop-verifier service socket; local addition')
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +817,38 @@ def eval():
+@@ -513,8 +895,40 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -746,7 +824,9 @@ index d0e8499..6796d24 100644
 +    runtime_config = get_habitat_config(args.habitat_config_path)
 +    root = Path(os.environ['VLN_PROJECT_ROOT'])
 +    configured_data = Path(str(runtime_config.habitat.dataset.data_path).format(split=args.eval_split)).resolve()
-+    required_data = (root / 'data/datasets/r2r/val_unseen/val_unseen.json.gz').resolve()
++    if args.eval_split not in ('val_unseen', 'val_seen'):  # val_seen: stop-verifier development only
++        raise ValueError(f'Unsupported split {args.eval_split}')
++    required_data = (root / f'data/datasets/r2r/{args.eval_split}/{args.eval_split}.json.gz').resolve()
 +    if configured_data != required_data:
 +        raise ValueError(f'Derived config points to unexpected annotations: {configured_data}')
 +    if Path(runtime_config.habitat.dataset.scenes_dir).resolve() != (root / 'data/scene_datasets').resolve():
@@ -763,7 +843,7 @@ index d0e8499..6796d24 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +872,7 @@ def eval():
+@@ -538,7 +952,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -772,7 +852,7 @@ index d0e8499..6796d24 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +884,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +964,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

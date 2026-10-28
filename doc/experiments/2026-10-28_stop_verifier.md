@@ -8,7 +8,7 @@ English | [简体中文](2026-10-28_stop_verifier.zh-CN.md)
 - Date: from 2026-10-28 (Asia/Dubai)
 - Experiment IDs: `SV-dev` (development), `SV-R` and `SV-J` (full runs); paired with `HPC-M1` and compared with `HPC-M4` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline), with `diagnostic` ablations
-- Status: **planned**; the verifier environment and weights are being prepared
+- Status: **in preparation**: implementation and setup done, GPU smoke test next; no development run yet
 - Review status: draft
 - Background: course proposal *Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification* (2026-09-18); the user chose its goal verification as the course report's main result (2026-10-28)
 - Maintenance: protocol below written before any development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -40,6 +40,20 @@ Ablations, on the development episodes and, if time allows, on the full set: V-0
 - **Rejection.** The stop is replaced by the navigator's most probable non-STOP action at that decision (its recorded output probabilities); STOP is masked out of the navigator's generation for the next N steps; at most R stops per episode are rejected, after which the next proposed stop is accepted.
 - **Evaluation-side record.** At every proposed stop the evaluator records the true geodesic distance to the goal for analysis only; it never reaches the judge.
 
+### Implementation details fixed before any development run (2026-10-28, patch v6)
+
+These follow from the design above or from the evaluator's structure; none was chosen by looking at any result.
+
+- **Where the gate acts.** Only the executed action changes. The navigator's dialogue history keeps what it generated, including a rejected STOP; after a rejection the rest of that action chunk is dropped and the navigator is asked again at the next step.
+- **Fallback action.** The movement token (↑, ←, →) with the highest log-probability at the position where STOP was generated, read from the navigator's raw output logits (the gate therefore turns on logit output, as M1 also logs it; decoding is unchanged). If STOP was not generated as a token (the invalid-output rule's STOP), the fallback is forward.
+- **Masking.** For the N steps after a rejection, the navigator's `generate` call gets `bad_words_ids` with the STOP token. A STOP that still occurs while masked (the invalid-output rule, or STOP spelled by other tokens) is replaced by the fallback without asking the judge and does not count towards R.
+- **Call alignment.** The navigator decides every four steps and its memory sessions start every 32 steps. A rejection moves the next call off this grid, so that call's actions are executed only up to the next multiple of four; afterwards the grid is as before. Without this the evaluator's session check fails at the next session start. With the gate off nothing changes (the CPU replay harness checks that patch v6 with the gate off reproduces v5's inputs and actions).
+- **Keyframes and evidence.** The view at every navigator decision call enters the keyframe memory with its step. V-R uses the two latest keyframes before the current step; V-J excludes exactly those two, so the two arms never share an evidence frame.
+- **V-JEPA input (correction of the wording above).** The encoder's image path takes a 5-D input with a time dimension of 1, `[B, 3, 1, 384, 384]`, not a 4-D one; the weights stay in fp32 and run under bf16 autocast (the RoPE attention upcasts queries and keys). The crop is the centre square of the shorter side, 480×480 for the 640×480 views.
+- **Service.** The judge and the encoder run in one service process per Slurm job (own Python environment, Unix socket in the runtime's temporary folder), shared by the three navigator processes; model calls are serialised. Every request is logged (`audit/requests.jsonl`) with 320×240 thumbnails of the pictures behind each verification.
+- **Development episodes** (drawn by `prepare_sv_dev.py` from the stored archive, before any run): 6 of the 53 val-seen scenes, `1pXnuDYAj8r`, `e9zR4mvMWw7`, `i5noydFURQK`, `kEZ7cmS4wCh`, `r1Q1Z4BcV1o`, `rPc6DW4iMge`, with all their 121 episodes (fewer than 150, so no subsample). val-seen annotation SHA256 `7fc94841…`; manifest `sv_dev.json` `2e2ca10f…`; a 6-episode smoke manifest (the first episode of each scene, engineering checks only) `acb60f08…`. None of these scenes is a val-unseen scene.
+- **Layout.** As M1: one H200, three navigator processes, 12 CPUs, 192 GB, plus the service on the same GPU. The development baseline is patch v6 with the gate off on the same episodes.
+
 ### Development (fixed before any development run)
 
 - **Episodes.** R2R-CE val-seen (extracted from the stored `R2R_VLNCE_v1-3` archive); 6 scenes drawn with seed 20261028 from the val-seen scenes, all their episodes, at most 150 (random subsample with the same seed if more). The scenes are downloaded with the official script; val-unseen is not used for development.
@@ -63,12 +77,18 @@ Ablations, on the development episodes and, if time allows, on the full set: V-0
 - Separate checkout `VLM-Navigation-verifier` and runtime root `vln-runtime-verifier` (StreamVLN patch with the gate), so the queued HPC-M0 to M4 runs are untouched; verifier environment, weights and code in a separate `verifier/` folder inside the user's directory.
 - Verifier environment: Python 3.11, torch 2.5.1+cu121, torchvision 0.20.1, transformers 4.51.3, accelerate 1.6.0, einops 0.8.1, timm 1.0.15, numpy 1.26.4; the full `pip freeze` and the SHA256 of all weight files are recorded when the setup finishes.
 - The gate parameters, the judge and encoder identities and the prompt hash enter the run fingerprint; runs with different gate settings are never resumed into each other.
+- Installed (2026-10-28): Python 3.11.18, torch 2.5.1+cu121, torchvision 0.20.1+cu121, transformers 4.51.3, accelerate 1.6.0, tokenizers 0.21.4, einops 0.8.1, timm 1.0.15, numpy 1.26.4, pillow 12.3.0 (`verifier/pip-freeze.txt`). V-JEPA 2.1 checkpoint SHA256 `7ea9b7cb…` (4.8 GB on disk); Qwen2.5-VL-7B-Instruct, 5 safetensors shards (16 GB) whose hashes are listed in `SHA256SUMS` (SHA256 of that list `f7603169…`, recorded by the service in each run's fingerprint); V-JEPA code `facebookresearch/vjepa2@204698b`.
+- Code: patch v6 of the evaluator (`integrations/streamvln/patches/streamvln.patch`; v5 moved to `previous/`), `stop_gate.py` and `verifier_protocol.py` on the evaluator side, `verifier_server.py`, `verifier_prompts.py`, `jepa_memory.py` and `qwen_judge.py` in the service, `slurm/verifier_eval.sbatch` and `scripts/submit_verifier_slurm.sh` for jobs. The verifier runtime root `vln-runtime-verifier` has its own StreamVLN checkout (patch v6); environment, weights, data, the Habitat config, model records and the existing manifests are symlinks to the main runtime root, so annotation, config, model and hardware identities match M1's.
+- Data: the val-seen annotation was added to the shared data folder (`data/datasets/r2r/val_seen/`) and the 6 development scenes are downloaded with the official script into a staging folder, then moved into the shared scene folder. No existing file changes; the val-unseen runs hash only their own annotation and scenes.
 
 ## Run log
 
 | Time (Asia/Dubai) | Step | Result / evidence |
 | --- | --- | --- |
 | 2026-10-28 07:03 | Protocol fixed (this record). Verifier setup started on the login node (no GPU): V-JEPA 2.1 ViT-L checkpoint (5.15 GB, URL from the repository's commented base URL; the hub module at this commit points at localhost), Python environment, Qwen2.5-VL-7B-Instruct at the pinned revision | `verifier/logs/setup.log` |
+| 07:15 | Verifier setup finished (versions and hashes under "Reproducible setup"). A CPU forward of the V-JEPA encoder showed that its image path needs a time dimension of 1 (5-D input) and that bf16 weights clash with the RoPE attention's fp32 queries and keys; fixed as described under "Implementation details" | `verifier/SETUP_DONE` |
+| 07:20–07:47 | Implementation: service, prompts, keyframe memory, gate and patch v6. While reading the evaluator, two structural needs were found and fixed before any run: the call alignment after a rejection and the handling of a STOP while masked (see "Implementation details"). Verifier runtime root created and bootstrapped with patch v6. Tests on the HPC: CPU replay harness 15/15 (v5 against v6, including four gate cases: gate off equals v5 at a stop; rejection takes the best move, masks STOP and realigns; a rejection before a session start keeps the memory sessions aligned; a STOP while masked moves forward without asking), `test_eval_support` 11/11, 181 unit tests in the evaluation environment (3 skipped), 17 verifier tests in the service environment | — |
+| 07:49 | Development episodes drawn (121 episodes, 6 scenes; see "Implementation details"); dev-scene download started | `configs/manifests/sv_dev.json` in the verifier runtime root |
 
 ## Results
 

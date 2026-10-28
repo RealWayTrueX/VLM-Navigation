@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CPU replay harness for the memory-probe changes in the patched StreamVLN evaluator.
+"""CPU replay harness for the memory-probe and stop-gate changes in the patched StreamVLN evaluator.
 
 Builds the evaluator twice from a pristine upstream checkout (the pinned commit
 in upstream.lock.json): once with the previous patch and once with the current
@@ -34,6 +34,7 @@ BUNDLE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BUNDLE / 'scripts'))
 import memory_probe  # noqa: E402
 import prompt_arms  # noqa: E402
+import stop_gate  # noqa: E402
 from eval_support import valid_completed  # noqa: E402
 
 UPSTREAM = None  # set by main() or the VLN_STREAMVLN_ROOT environment variable
@@ -63,6 +64,18 @@ def _tensor(value):
     return np.asarray(value).view(FakeTensor)
 
 
+def _log_softmax(value, dim=-1):
+    value = np.asarray(value, dtype=np.float64)
+    shifted = value - value.max(axis=dim, keepdims=True)
+    return (shifted - np.log(np.exp(shifted).sum(axis=dim, keepdims=True))).view(FakeTensor)
+
+
+def _topk(value, k):
+    value = np.asarray(value)
+    order = np.argsort(-value, kind='stable')[:k]
+    return types.SimpleNamespace(values=value[order], indices=order)
+
+
 class FakeQuaternion:
     def __init__(self, w, x, y, z):
         self.w, self.x, self.y, self.z = float(w), float(x), float(y), float(z)
@@ -80,7 +93,7 @@ def stub_modules():
                     cat=lambda xs, dim=0: np.concatenate([np.asarray(x) for x in xs], axis=dim).view(FakeTensor),
                     from_numpy=_tensor, tensor=lambda data, **kw: _tensor(np.array(data)),
                     device=lambda *args: ('device',) + args, inference_mode=contextlib.nullcontext,
-                    manual_seed=lambda seed: None)
+                    manual_seed=lambda seed: None, log_softmax=_log_softmax, topk=_topk)
     torch.cuda = types.SimpleNamespace(synchronize=lambda *a: None, max_memory_allocated=lambda *a: 0,
                                        max_memory_reserved=lambda *a: 0, reset_peak_memory_stats=lambda *a: None,
                                        manual_seed_all=lambda seed: None, is_available=lambda: True)
@@ -266,15 +279,28 @@ class FakeEnv:
 
 
 # -------------------------------------------------------------------------- model
+# Small token ids: the reply is '<|im_start|>assistant\n' (three tokens), the actions, '<|im_end|>'.
+HEADER, IM_END, VOCAB = [1, 2, 3], 4, 10
+ACTION_TOKENS = {'STOP': [5], '↑': [6], '←': [7], '→': [8]}
+STOP_ALTERNATIVE_LOGITS = {'↑': 1.0, '←': 2.0, '→': 0.5}  # at a generated STOP: TURN LEFT is the best move
+
+
 class FakeOutputs:
-    def __init__(self, sequences):
+    def __init__(self, sequences, logits=None):
         self.sequences, self.past_key_values = sequences, object()
+        if logits is not None:
+            self.logits = logits
 
 
 class FakeModel:
-    """Deterministic policy whose actions depend on every input image's content."""
-    def __init__(self, stop_step=72, short_chunk_step=None):
+    """Deterministic policy whose actions depend on every input image's content.
+
+    From ``stop_step`` on it proposes STOP unless STOP is among ``bad_words_ids``; then it
+    moves as before, or replies without any action if ``invalid_when_masked``.
+    """
+    def __init__(self, stop_step=72, short_chunk_step=None, invalid_when_masked=False):
         self.calls, self.stop_step, self.short_chunk_step = [], stop_step, short_chunk_step
+        self.invalid_when_masked = invalid_when_masked
         self.text = ''
 
     def eval(self):
@@ -286,14 +312,30 @@ class FakeModel:
     def generate(self, images, inputs, time_ids, **kwargs):
         images = np.asarray(images)
         step = time_ids[0][-1]
-        self.calls.append({'step': step, 'images': images.copy(), 'num_views': images.shape[1]})
-        if step >= self.stop_step:
+        banned = [ids[0] for ids in kwargs.get('bad_words_ids') or []]
+        self.calls.append({'step': step, 'images': images.copy(), 'num_views': images.shape[1],
+                           'bad_words_ids': kwargs.get('bad_words_ids')})
+        if step >= self.stop_step and ACTION_TOKENS['STOP'][0] not in banned:
             self.text = 'STOP'
+        elif step >= self.stop_step and self.invalid_when_masked:
+            self.text = ''
         else:
             digest = hashlib.sha256(images.tobytes()).digest()
             count = 3 if self.short_chunk_step is not None and step >= self.short_chunk_step else 4
             self.text = ''.join('↑↑←→'[b % 4] for b in digest[:count])
-        return FakeOutputs(_tensor(np.asarray(inputs)))
+        if not kwargs.get('output_logits'):
+            return FakeOutputs(_tensor(np.asarray(inputs)))
+        actions = ['STOP'] if self.text == 'STOP' else list(self.text)
+        tokens = HEADER + [ACTION_TOKENS[action][0] for action in actions] + [IM_END]
+        logits = []
+        for token in tokens:
+            row = np.full((1, VOCAB), -5.0, dtype=np.float32)
+            row[0, token] = 5.0
+            if token == ACTION_TOKENS['STOP'][0]:
+                for action, value in STOP_ALTERNATIVE_LOGITS.items():
+                    row[0, ACTION_TOKENS[action][0]] = value
+            logits.append(_tensor(row))
+        return FakeOutputs(_tensor(np.asarray([tokens], dtype=np.int64)), logits=tuple(logits))
 
 
 class FakeTokenizer:
@@ -337,6 +379,8 @@ def make_evaluator(module, workdir, mode, model, save_video=False, donors=None, 
         environment=types.SimpleNamespace(max_episode_steps=500)))
     ev.memory_donors = donors or {}
     ev.prompts = []
+    ev.stop_gate = stop_gate.StopGate()  # off, as eval_action builds it for --stop_gate none
+    ev.action_token_ids = dict(ACTION_TOKENS)
 
     def preprocess_qwen(sources, tokenizer, has_image, add_system=False):
         ev.prompts.append(sources[0][0]['value'])
@@ -364,9 +408,12 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
     save_video = kwargs.pop('save_video', False)
     memory_seed = kwargs.pop('memory_seed', 0)
     prompt_arm = kwargs.pop('prompt_arm', None)
+    gate = kwargs.pop('gate', None)
     ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors, memory_seed=memory_seed)
     if prompt_arm is not None:
         ev.args.prompt_arm = prompt_arm
+    if gate is not None:
+        ev.stop_gate, ev.decision_logprobs = gate, True  # eval_action turns logits on with the gate
     env = FakeEnv(quaternion, **kwargs)
     FakeWriter.instances.clear()
     with contextlib.redirect_stdout(io.StringIO()):  # upstream prints prompts and actions
@@ -551,6 +598,96 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertEqual([row['step'] for row in sessions], [32, 64])
         self.assertTrue(all(row['memory_mode'] == 'oracle' for row in generations))
         self.assertEqual(sessions[0]['input_frames'], 9)
+
+    # ------------------------------------------------------------------ stop gate (patch v6+)
+    def needs_gate(self):
+        if not hasattr(self.current.VLNEvaluator, '_stop_alternatives'):
+            self.skipTest('the current patch has no stop gate')
+
+    def test_gate_off_matches_previous_patch_at_a_stop(self):
+        self.needs_gate()
+        _, _, old_model, old, _ = run_episode(self.previous, self.workdir('stop_old'), 'uniform', self.quaternion,
+                                              model=FakeModel(stop_step=40))
+        _, _, new_model, new, _ = run_episode(self.current, self.workdir('stop_new'), 'uniform', self.quaternion,
+                                              model=FakeModel(stop_step=40))
+        self.assertEqual((old['actions'], old['trajectory']), (new['actions'], new['trajectory']))
+        self.assertEqual((new['steps'], new['actions'][-1], new['stop_gate']), (41, 0, None))
+        self.assertEqual([c['step'] for c in old_model.calls], [c['step'] for c in new_model.calls])
+        self.assertTrue(all(c['bad_words_ids'] is None for c in new_model.calls))
+
+    def test_rejected_stop_takes_best_move_masks_stop_and_realigns_calls(self):
+        self.needs_gate()
+        _, _, _, plain, _ = run_episode(self.current, self.workdir('gate_off'), 'uniform', self.quaternion,
+                                        model=FakeModel(stop_step=40))
+        client = StubVerifier(['reject', 'accept'])
+        gate = stop_gate.StopGate('recent', client, suppress_steps=8, max_rejections=2)
+        workdir = self.workdir('gate_reject')
+        ev, env, model, result, _ = run_episode(self.current, workdir, 'uniform', self.quaternion,
+                                                model=FakeModel(stop_step=40), gate=gate)
+        self.assertEqual(result['actions'][:40], plain['actions'][:40])  # identical before the first stop
+        self.assertEqual(result['actions'][40], 2)  # TURN LEFT, the best movement at the rejected STOP
+        calls = [c['step'] for c in model.calls]
+        self.assertEqual(calls[calls.index(40):], [40, 41, 44, 48, 52])  # 41 executes 3 actions, then the grid
+        self.assertEqual([c['step'] for c in model.calls if c['bad_words_ids']], [41, 44, 48])
+        self.assertTrue(all(c['bad_words_ids'] == [ACTION_TOKENS['STOP']] for c in model.calls if c['bad_words_ids']))
+        self.assertEqual((result['steps'], result['actions'][-1], result['termination_reason']), (53, 0, 'stop'))
+        summary = result['stop_gate']
+        self.assertEqual({key: summary[key] for key in ('proposed_stops', 'rejected', 'accepted', 'masked')},
+                         {'proposed_stops': 2, 'rejected': 1, 'accepted': 1, 'masked': 0})
+        first = summary['events'][0]
+        self.assertEqual((first['step'], first['fallback_action'], first['masked_until_step']), (40, 2, 49))
+        self.assertEqual(max(first['move_logprobs'], key=first['move_logprobs'].get), 2)
+        ops = [op for op, _ in client.requests]
+        self.assertEqual((ops[0], ops[-1], ops.count('verify')), ('begin_episode', 'end_episode', 2))
+        self.assertEqual([fields['step'] for op, fields in client.requests if op == 'add_keyframe'], calls)
+        self.assertFalse(any('distance' in name for _, fields in client.requests for name in fields))
+        rows = [json.loads(line) for line in (workdir / 'trace_uniform.jsonl').read_text().splitlines()]
+        generations = {row['step']: row for row in rows if row['status'] == 'generation'}
+        self.assertEqual((generations[41]['chunk_limit'], generations[44]['chunk_limit']), (3, None))
+        self.assertEqual([step for step, row in generations.items() if row['stop_masked']], [41, 44, 48])
+        self.assertEqual(generations[40]['decision_logprobs']['first_action_position'], 3)
+        self.assertEqual([row['decision'] for row in rows if row['status'] == 'stop_gate'], ['reject', 'accept'])
+        self.assertTrue(valid_completed(result, 'harness'))
+
+    def test_rejection_before_a_session_start_keeps_memory_sessions_aligned(self):
+        self.needs_gate()
+        gate = stop_gate.StopGate('recent', StubVerifier(['reject', 'accept']), suppress_steps=8, max_rejections=2)
+        _, _, model, result, _ = run_episode(self.current, self.workdir('gate_session'), 'uniform', self.quaternion,
+                                             model=FakeModel(stop_step=60), gate=gate)
+        calls = [c['step'] for c in model.calls]
+        self.assertEqual(calls[calls.index(60):], [60, 61, 64, 68, 72])
+        self.assertEqual([s['step'] for s in result['memory_probe']['sessions']], [32, 64])
+        self.assertEqual(next(c for c in model.calls if c['step'] == 64)['num_views'], 9)
+        self.assertEqual((result['steps'], result['actions'][-1]), (73, 0))
+
+    def test_stop_while_masked_moves_forward_without_asking(self):
+        self.needs_gate()
+        client = StubVerifier(['reject', 'accept'])
+        gate = stop_gate.StopGate('jepa', client, suppress_steps=4, max_rejections=2)
+        _, _, model, result, _ = run_episode(self.current, self.workdir('gate_masked'), 'uniform', self.quaternion,
+                                             model=FakeModel(stop_step=40, invalid_when_masked=True), gate=gate)
+        # 41-44: masked replies without actions become STOP by the official rule; the gate moves forward
+        self.assertEqual(result['actions'][40:45], [2, 1, 1, 1, 1])
+        self.assertEqual((result['steps'], result['actions'][-1]), (46, 0))
+        self.assertEqual(result['stop_gate']['masked'], 4)
+        self.assertEqual(sum(op == 'verify' for op, _ in client.requests), 2)
+        self.assertEqual(result['invalid_output_count'], 4)
+
+
+class StubVerifier:
+    """Verifier client with scripted decisions; records every request."""
+    def __init__(self, decisions):
+        self.decisions, self.requests = list(decisions), []
+
+    def request(self, op, **fields):
+        self.requests.append((op, fields))
+        if op == 'begin_episode':
+            return {'conditions': ['at the end of the corridor']}
+        if op == 'verify':
+            stage = {'states': ['unknown'], 'arrival': 'unknown', 'decision': 'unresolved', 'parsed': True}
+            return {'decision': self.decisions.pop(0), 'stage': 2, 'evidence_steps': [], 'stage1': stage,
+                    'stage2': stage, 'seconds': 0.0}
+        return {}
 
 
 def main():
