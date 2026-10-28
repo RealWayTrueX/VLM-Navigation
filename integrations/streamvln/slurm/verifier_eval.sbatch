@@ -37,7 +37,17 @@ env -u LD_PRELOAD -u PYTHONPATH -u CONDA_PREFIX PYTHONNOUSERSITE=1 HF_HUB_OFFLIN
   --audit-dir "$service_dir/audit" --identity-out "$service_dir/identity.json" \
   > "$service_dir/service.log" 2>&1 &
 server=$!
-stop_service() { kill -TERM "$server" 2>/dev/null && wait "$server" 2>/dev/null || true; }
+# GPU memory of every process (service and navigators) once a minute, for the peak-memory endpoint.
+(while sleep 60; do
+   date -Is
+   nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader
+   nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader
+ done) > "$service_dir/gpu_memory.log" 2>&1 &
+monitor=$!
+stop_service() {
+  kill "$monitor" 2>/dev/null || true
+  kill -TERM "$server" 2>/dev/null && wait "$server" 2>/dev/null || true
+}
 trap stop_service EXIT
 ready=0
 for ((attempt = 0; attempt < 120; attempt++)); do
