@@ -13,7 +13,7 @@ import hashlib
 import json
 import re
 
-PROMPT_VERSION = 'sv-prompts-v5'
+PROMPT_VERSION = 'sv-prompts-v6'
 STATES = ('supported', 'contradicted', 'unknown')
 MAX_CONDITIONS = 4
 FALLBACK_CONDITION = 'The robot is at the final place that the instruction describes.'
@@ -119,6 +119,36 @@ CHECKLIST_PROMPTS = {
         '{{"place": "next to the bathroom sink", "conditions": ["The robot is next to a bathroom sink."]}}\n'
         'Instruction: "Turn left at the bed, leave the bedroom and go to the doorway of the office. Stop there."\n'
         '{{"place": "the doorway of the office", "conditions": ["The robot is in the doorway of an office."]}}\n'
+        'Instruction: "Walk through the kitchen, follow the hallway into the room with the bookshelves and go '
+        'to the tall clock and wait."\n'
+        '{{"place": "into the room with the bookshelves and go to the tall clock", "conditions": ["The robot '
+        'is in a room with bookshelves.", "The robot is next to a tall clock."]}}\n\n'
+        'Answer with JSON only, in the form {{"place": "...", "conditions": ["..."]}}.'),
+    # v5, compared on the development instructions only (CPU preview, no navigation): every reply parsed and
+    # "waiting" was gone, but "on your left" became a condition of its own ("The robot is on the left
+    # side.") and the place was often tidied rather than copied. v6 keeps left and right with the thing
+    # they describe and asks for an exact copy.
+    'sv-prompts-v6': (
+        'A robot follows this navigation instruction inside a building:\n"{instruction}"\n\n'
+        'First copy the words of the instruction that name the place where the robot should end up ("place"), '
+        'exactly as they are written, including any spelling mistakes: a run of consecutive words from the '
+        'instruction, with nothing added or changed. This is usually the last place the instruction names; if '
+        'the instruction ends with a bare "stop" or "wait here", it is the place named just before. Copy only '
+        'the words for the place, not the words for stopping or waiting. Then rewrite the copied words as the '
+        'conditions that must hold at that place ("conditions"): one condition for each room, area, object, '
+        'door or stairs they name, with its relation to the robot (in, at, next to, in front of, facing) only '
+        'as they state it. A condition says where the robot is, never what it does. Keep a word such as "left" '
+        'or "right" with the thing it describes, never as a condition of its own. Never write only that the '
+        'robot is in a room: say which room, or what the words say is in it. Do not add anything the copied '
+        'words do not say, such as a direction the robot faces or a room they do not name, and do not use '
+        'compass directions. Most instructions give one or two conditions; never more than 4.\n\n'
+        'Examples from other buildings:\n'
+        'Instruction: "Go down the hall past the piano and wait next to the bathroom sink."\n'
+        '{{"place": "next to the bathroom sink", "conditions": ["The robot is next to a bathroom sink."]}}\n'
+        'Instruction: "Turn left at the bed, leave the bedroom and go to the doorway of the office on the right. '
+        'Stop there."\n'
+        '{{"place": "the doorway of the office on the right", "conditions": ["The robot is in the doorway of '
+        'the office on the right."]}}\n'
         'Instruction: "Walk through the kitchen, follow the hallway into the room with the bookshelves and go '
         'to the tall clock and wait."\n'
         '{{"place": "into the room with the bookshelves and go to the tall clock", "conditions": ["The robot '

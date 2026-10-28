@@ -8,7 +8,7 @@ English | [简体中文](2026-10-28_stop_verifier.zh-CN.md)
 - Date: from 2026-10-28 (Asia/Dubai)
 - Experiment IDs: `SV-dev` (development), `SV-R` and `SV-J` (full runs); paired with `HPC-M1` and compared with `HPC-M4` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline), with `diagnostic` ablations
-- Status: **in development**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised four times, to `sv-prompts-v2` … `sv-prompts-v5` (see "Changes after the GPU smoke test"). v3 and v4 failed their checklist criteria; v3's grid was cancelled before any run started. v5's checklist comparison is running. No development run has started yet. Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
+- Status: **in development**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria; v3's grid was cancelled before any run started. v6's checklist comparison is running. No development run has started yet. Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
 - Review status: draft
 - Background: course proposal *Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification* (2026-09-18); the user chose its goal verification as the course report's main result (2026-10-28)
 - Maintenance: protocol below written before any development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -75,6 +75,8 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
   | v1 | 119 / 0 | 87 | 13 | 43 | 1 |
   | v2 | 0 / 116 | 33 | 32 | 1 | 0 |
   | v3 (CPU preview) | 1 / 44 | 1 | 11 | 0 | 0 |
+  | v4 (CPU) | 1 / 33 | 0 | 6 | 0 | 0 |
+  | v5 (CPU) | 0 / 30 | 0 | 7 | 0 | 0 |
 
   v2 removed the padding to four but padded to two. The second condition was often invented (facing the stairs, the pool, the bed) or generic. The stairs example's "facing the front door" was copied into three stairs instructions. Such conditions are what the decision rule rejects whenever the judge calls them contradicted, whatever the unresolved policy.
 
@@ -100,15 +102,25 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
   v4's prompt hash is `b54b3b59…`. **v4 acceptance, written before any v4 list was seen**: the same criteria as v3 (every reply parses; `stop_text` verbatim in at least 90% of the lists; at most 5 unstated facing, at most 5 generic, at most 2 negative, no compass word; reading all lists finds no object from an example copied into a list whose instruction does not name it). The examples' objects are a bathroom sink, an office doorway, bookshelves and a tall clock, and their routes name a piano, a bed, a bedroom, a hall, a kitchen and a hallway.
 - **CPU lists in place of GPU lists (fixed before any v4 list was seen).** v4's comparison runs on the CPU partition. Greedy replies can differ between CPU and GPU kernels, so the same jobs regenerate the v2 lists:
   - If at least 90% of them equal the GPU lists of job 1511459 (same conditions in the same order), the CPU lists stand in for GPU lists in this check. Otherwise the acceptance waits for a GPU check.
-  - Either way, the v4 lists the grid itself generates on the GPU (audit log) are compared with the CPU lists afterwards, and the agreement is reported.
-- **v4 fails; `sv-prompts-v5`.** On the first 104 of the 121 development episodes (CPU; run log 15:53) v4 already fails two criteria, and the remaining lists can only add to these counts:
+  - Either way, the lists the grid itself generates on the GPU (audit log) are compared with the CPU lists afterwards, and the agreement is reported.
+  - Result (run log 16:14): 110 of the 121 v2 lists (90.9%) are identical on CPU and GPU, so CPU lists stand in for GPU lists. Of the 11 differences, 3 are an article or a final full stop; the rest word a condition differently, and in one the CPU list says "waiting" where the GPU list does not.
+- **v4 fails; `sv-prompts-v5`.** On the first 104 of the 121 development episodes (CPU; run log 15:53) v4 already failed two criteria, which the remaining lists could only confirm. On all 121 (run log 16:14):
   - One reply does not parse: again "… sculptures of a man diving. Wait here.", with an empty list.
   - 6 conditions are generic: 4 "The robot is waiting", although the prompt forbids it, and 2 "outside", both stated by their instructions. No condition says only "in a room" any more.
-  - `stop_text` is verbatim in 95 of the 104 lists; there is no unstated facing, negative condition or compass word.
+  - `stop_text` is verbatim in 112 of the 121 lists (92.6%); there is no unstated facing, negative condition or compass word.
 
   Asking for the stopping *part* still makes the judge copy the stop or wait verb, which then turns into a condition. v5 asks only for the words that name the place (`place`), never the words for stopping or waiting; a bare final "stop" or "wait here" points to the place named just before. Its examples show "wait next to …", "… Stop there." and "… and wait", each without an action condition. The parser still reads only `conditions`. Prompt hash `a7b57602…`.
 
   **v5 acceptance, written before any v5 list was seen:** the same criteria as for v3 and v4, with `place` in the role of `stop_text` (verbatim in at least 90% of the lists). The examples' objects are those of v4. The CPU stand-in rule above applies unchanged; v2's CPU–GPU agreement is measured once, in the v4 jobs.
+- **v5 fails; `sv-prompts-v6`.** On all 121 lists (CPU; run log 16:14) v5 removes both v4 failures: every reply parses, the sculptures instruction included, and no condition says "waiting". It fails two other criteria:
+  - 7 conditions are generic: 3 "outside" (stated by their instructions), 3 "The robot is on the left side." made from "on your left" or "on the left", and 1 only "in a room".
+  - `place` is verbatim in 107 of the 121 lists (88.4%, below 90%): the judge tidied the words rather than copying them ("at the bottom of the stairs" for "a the bottom of the stairs", "in front of a bed" for "in front of bed").
+  - No unstated facing, negative condition or compass word.
+  - Reading all 121 lists finds no object copied from an example, and the closet instruction now ends in the closet. Problems the criteria do not count remain in a few lists: a place in the middle of the route (the second square table; the house rather than the black tile strip), a route landmark added ("a stairway near the robot", "next to three steps"), and one action ("moving towards a couch").
+
+  v6 keeps v5 and adds two rules: copy the place exactly as written, spelling mistakes included, as a run of consecutive words; and keep "left" or "right" with the thing it describes, never as a condition of its own. The office example now ends "… the doorway of the office on the right. Stop there." to show the second rule. Prompt hash `26b6174d…`.
+
+  **v6 acceptance, written before any v6 list was seen:** the same criteria as for v5.
 - **Audit images.** In the smoke job the `jepa` run's thumbnails overwrote those of the `recent` run for the same episode and step, because the file names contained only those two. The service now prefixes a running number and returns the names in its reply, so they are kept in `requests.jsonl`. The job script also marks the start and end of every run in the audit log (a `ping` with a note).
 - **Tie rule, made complete before any development run.** Ties left after "fewer rejected stops that would have succeeded" go to fewer rejected stops overall; any tie still left is reported. `analyze_stop_verifier.py --select` implements this.
 
@@ -158,6 +170,7 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 | 15:17 | v3 rejected (two criteria failed). The v3 GPU check 1511463 and the six grid jobs 1511470–1511475 were cancelled; none had started, so no development run exists | — |
 | 15:20–15:23 | v4 written (prompt hash `b54b3b59…`). Tests: 19 of 19 in the verifier environment, 187 locally (11 skipped). Synced to the verifier checkout (`78e5663`). v2 and v4 lists submitted on the CPU partition: four jobs, each over a quarter of the episodes; v2 is regenerated for the CPU stand-in rule | jobs 1512163–1512166 |
 | 15:53 | Three of the four jobs done; the fourth runs on a busy node. On the 104 episodes complete, v4 fails two criteria (see "Changes after the GPU smoke test"). v2's CPU lists equal the GPU lists of job 1511459 in 94 of 104 episodes (90.4%) | `outputs/sv_checklists_dev_cpu_v2v4_p*_151216*.jsonl` |
+| 15:56–16:14 | v5 written (prompt hash `a7b57602…`), tests as for v4, synced (`8da5827`); v5 lists on the CPU partition in four jobs (3–12 minutes each). The last v4 job ended at 16:13. Final counts of v4 and v5 and the v2 agreement in "Changes after the GPU smoke test": v4 and v5 fail; CPU lists may stand in for GPU lists | jobs 1512224–1512227; `outputs/sv_checklists_dev_cpu_v5_p*_15122*.jsonl` |
 
 ## Results
 
