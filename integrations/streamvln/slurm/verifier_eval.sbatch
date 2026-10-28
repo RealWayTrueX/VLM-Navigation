@@ -74,13 +74,19 @@ done
 (( ${#current[@]} )) && runs+=("$(printf '%q ' "${current[@]}")")
 (( ${#runs[@]} )) || { echo 'No runs given' >&2; exit 2; }
 status=0
+mark() {  # run boundaries in the service audit log
+  python "$VLN_LEGACY_CODE_ROOT/scripts/verifier_protocol.py" --socket "$socket" --timeout 60 \
+    --note "$1" > /dev/null 2>&1 || true
+}
 for run in "${runs[@]}"; do
   eval "arguments=($run)"
   echo "run start $(date -Is): ${arguments[*]}"
+  mark "run start ${arguments[*]}"
   code=0
   bash scripts/run_legacy.sh --foreground --launcher procs --gpus 0 \
     --verifier-socket "$socket" --verifier-identity "$service_dir/identity.json" "${arguments[@]}" || code=$?
   echo "run end $(date -Is): exit=$code"
+  mark "run end exit=$code ${arguments[*]}"
   (( code == 0 )) || status=$code
   kill -0 "$server" 2>/dev/null || { echo 'Verifier service died; remaining runs skipped' >&2; exit 4; }
 done

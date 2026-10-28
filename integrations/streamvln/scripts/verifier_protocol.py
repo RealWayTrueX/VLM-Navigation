@@ -83,13 +83,14 @@ class VerifierClient:
             self.sock = None
 
 
-def wait_until_ready(path, timeout_s, poll_s=5.0):
-    """Ping the service until it answers; returns its identity record."""
+def wait_until_ready(path, timeout_s, poll_s=5.0, note=None):
+    """Ping the service until it answers; returns its identity record. The service's audit
+    log keeps the note (the job script marks where each run starts and ends)."""
     deadline = time.monotonic() + timeout_s
     while True:
         client = VerifierClient(path, timeout=30.0)
         try:
-            return client.request('ping')['identity']
+            return client.request('ping', **({'note': note} if note else {}))['identity']
         except (OSError, ConnectionError, ValueError):
             if time.monotonic() > deadline:
                 raise TimeoutError(f'verifier at {path} not ready after {timeout_s} s')
@@ -103,5 +104,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Wait until the stop-verifier service answers.')
     parser.add_argument('--socket', required=True)
     parser.add_argument('--timeout', type=float, default=1200.0)
+    parser.add_argument('--note', help='Text kept in the service audit log')
     args = parser.parse_args()
-    print(json.dumps(wait_until_ready(args.socket, args.timeout), indent=2))
+    print(json.dumps(wait_until_ready(args.socket, args.timeout, note=args.note), indent=2))

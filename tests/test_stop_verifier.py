@@ -1,5 +1,6 @@
 """Stop verifier (SV record): prompt parsing, decision rule, gate logic, evidence selection and the
 service over a real Unix socket, all with stub models; no GPU, simulator or model weights."""
+import gzip
 import importlib.util
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'integrations/streamvln/scripts'))
 import prepare_sv_dev  # noqa: E402
 import stop_gate  # noqa: E402
+import sv_checklists  # noqa: E402
 import verifier_prompts as vp  # noqa: E402
 import verifier_protocol  # noqa: E402
 
@@ -58,6 +60,20 @@ class PromptParsing(unittest.TestCase):
         self.assertIn('{"conditions": [{"id": 1, "state": "supported"}]', text)
         self.assertEqual(len(vp.prompt_sha256()), 64)
 
+    def test_checklist_prompt_versions(self):
+        current = vp.checklist_prompt(' Stop by the bed. ')
+        self.assertEqual(current, vp.checklist_prompt('Stop by the bed.', vp.PROMPT_VERSION))
+        self.assertIn('"Stop by the bed."', current)
+        self.assertIn('{"stop_text": "wait next to the bathroom sink", "conditions": ["The robot is next to a '
+                      'bathroom sink."]}', current)
+        self.assertIn('{"conditions": ["The robot is in the doorway of a bathroom."]}',
+                      vp.checklist_prompt('Stop by the bed.', 'sv-prompts-v2'))
+        self.assertNotIn('Examples', vp.checklist_prompt('Stop by the bed.', 'sv-prompts-v1'))
+        conditions, parsed = vp.parse_checklist('{"stop_text": "stop by the bed", "conditions": ["The robot is '
+                                                'next to a bed."]}')
+        self.assertEqual((conditions, parsed), (['The robot is next to a bed.'], True))
+        self.assertEqual(vp.CHECKLIST_PROMPT, vp.CHECKLIST_PROMPTS[vp.PROMPT_VERSION])
+
 
 class StubClient:
     def __init__(self, decisions=()):
@@ -92,6 +108,41 @@ class DevelopmentEpisodes(unittest.TestCase):
         drawn, chosen = prepare_sv_dev.select(self.episodes(40))
         self.assertEqual(len(chosen), 150)
         self.assertEqual(drawn, prepare_sv_dev.select(self.episodes(5))[0])  # the scene draw comes first
+
+    def test_checklists_per_prompt_version_on_val_seen_only(self):
+        class Judge:
+            prompts = []
+
+            def ask(self, prompt, images=()):
+                self.prompts.append(prompt)
+                return '```json\n{"conditions": ["The robot is in a kitchen."]}\n```'
+
+        episodes = [{'scene_id': 'mp3d/S01/S01.glb', 'episode_id': 7,
+                     'instruction': {'instruction_text': 'Walk into the kitchen and stop.'}},
+                    {'scene_id': 'mp3d/S02/S02.glb', 'episode_id': 9,
+                     'instruction': {'instruction_text': 'Wait by the bed.'}}]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with gzip.open(root / 'val_seen.json.gz', 'wt') as stream:
+                json.dump({'episodes': episodes}, stream)
+            for split in ('val_seen', 'val_unseen'):
+                (root / f'{split}.json').write_text(json.dumps({
+                    'dataset': 'R2R_VLNCE_v1-3', 'split': split,
+                    'episodes': [{'scene_id': e['scene_id'], 'episode_id': str(e['episode_id'])} for e in episodes]}))
+            count = sv_checklists.write_checklists(Judge(), root / 'val_seen.json', root / 'val_seen.json.gz',
+                                                   ['sv-prompts-v1', 'sv-prompts-v2'], root / 'out.jsonl')
+            rows = [json.loads(line) for line in (root / 'out.jsonl').read_text().splitlines()]
+            self.assertEqual((count, [row['prompt_version'] for row in rows]),
+                             (4, ['sv-prompts-v1', 'sv-prompts-v2'] * 2))
+            self.assertEqual({row['instruction'] for row in rows[2:]}, {'Wait by the bed.'})
+            self.assertTrue(all(row['parsed'] and row['conditions'] == ['The robot is in a kitchen.'] for row in rows))
+            self.assertNotEqual(Judge.prompts[0], Judge.prompts[1])
+            with self.assertRaises(FileExistsError):
+                sv_checklists.write_checklists(Judge(), root / 'val_seen.json', root / 'val_seen.json.gz',
+                                               ['sv-prompts-v2'], root / 'out.jsonl')
+            with self.assertRaisesRegex(ValueError, 'development episodes only'):
+                sv_checklists.write_checklists(Judge(), root / 'val_unseen.json', root / 'val_seen.json.gz',
+                                               ['sv-prompts-v2'], root / 'other.jsonl')
 
 
 @mock.patch.object(verifier_protocol, 'encode_image', lambda rgb: 'image')
@@ -211,6 +262,8 @@ class EvidenceAndService(unittest.TestCase):
                 '{"conditions": [{"id": 1, "state": "supported"}, {"id": 2, "state": "unknown"}], '
                 '"arrival": "supported"}',
                 '{"conditions": [{"id": 1, "state": "supported"}, {"id": 2, "state": "supported"}], '
+                '"arrival": "supported"}',
+                '{"conditions": [{"id": 1, "state": "supported"}, {"id": 2, "state": "supported"}], '
                 '"arrival": "supported"}'], directory)
             begin = self.request(verifier, 'begin_episode', episode_key='e1', instruction='Go to the kitchen.',
                                  mode='recent', capacity=3)
@@ -223,8 +276,15 @@ class EvidenceAndService(unittest.TestCase):
             self.assertEqual([count for _, count in judge.prompts], [0, 1, 3])
             self.assertIn('taken 2 steps before now', judge.prompts[2][0])
             saved = sorted(path.name for path in (Path(directory) / 'images').iterdir())
-            self.assertEqual(len(saved), 3)
-            self.assertEqual(len((Path(directory) / 'requests.jsonl').read_text().splitlines()), 6)
+            self.assertEqual(saved, sorted(reply['images']))
+            self.assertEqual([name.split('_')[0] for name in reply['images']], ['000001'] * 3)
+            # the same episode and step in a later run of the service keeps the earlier pictures
+            again = self.request(verifier, 'verify', episode_key='e1', step=14, image=self.image('white'))
+            self.assertEqual((again['stage'], [name.split('_')[0] for name in again['images']]), (1, ['000002']))
+            self.assertEqual(len(list((Path(directory) / 'images').iterdir())), 4)
+            rows = [json.loads(line) for line in (Path(directory) / 'requests.jsonl').read_text().splitlines()]
+            self.assertEqual(len(rows), 7)
+            self.assertEqual(rows[-1]['reply']['images'], again['images'])
 
     def test_unresolved_policy_and_jepa_retrieval(self):
         verifier, judge = self.make_verifier([
@@ -241,16 +301,19 @@ class EvidenceAndService(unittest.TestCase):
         self.assertEqual((reply['decision'], reply['unresolved_policy_applied']), ('accept', True))
 
     def test_service_round_trip_over_a_unix_socket(self):
-        verifier, _ = self.make_verifier(['{"conditions": ["at the door"]}',
-                                          '{"conditions": [{"id": 1, "state": "contradicted"}], '
-                                          '"arrival": "supported"}'])
         with tempfile.TemporaryDirectory(dir='/tmp') as directory:
+            verifier, _ = self.make_verifier(['{"conditions": ["at the door"]}',
+                                              '{"conditions": [{"id": 1, "state": "contradicted"}], '
+                                              '"arrival": "supported"}'], Path(directory) / 'audit')
             path = str(Path(directory) / 'v.sock')
             server = self.vs.serve(verifier, path)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                self.assertEqual(verifier_protocol.wait_until_ready(path, 10, 0.1), {'name': 'stub'})
+                self.assertEqual(verifier_protocol.wait_until_ready(path, 10, 0.1, note='run start r1'),
+                                 {'name': 'stub'})
+                first = json.loads((Path(directory) / 'audit/requests.jsonl').read_text().splitlines()[0])
+                self.assertEqual((first['op'], first['note']), ('ping', 'run start r1'))
                 client = verifier_protocol.VerifierClient(path, timeout=10)
                 gate = stop_gate.StopGate('recent', client, suppress_steps=8, max_rejections=2)
                 gate.begin_episode('e3', 'Stop at the door.')

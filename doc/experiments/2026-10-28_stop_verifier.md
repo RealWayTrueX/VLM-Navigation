@@ -8,7 +8,7 @@ English | [简体中文](2026-10-28_stop_verifier.zh-CN.md)
 - Date: from 2026-10-28 (Asia/Dubai)
 - Experiment IDs: `SV-dev` (development), `SV-R` and `SV-J` (full runs); paired with `HPC-M1` and compared with `HPC-M4` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline), with `diagnostic` ablations
-- Status: **in preparation**: implementation and setup done, GPU smoke test next; no development run yet
+- Status: **in development**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised twice, to `sv-prompts-v2` and then `sv-prompts-v3` (see "Changes after the GPU smoke test"). Development grid queued; no development run has started yet
 - Review status: draft
 - Background: course proposal *Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification* (2026-09-18); the user chose its goal verification as the course report's main result (2026-10-28)
 - Maintenance: protocol below written before any development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -54,11 +54,40 @@ These follow from the design above or from the evaluator's structure; none was c
 - **Development episodes** (drawn by `prepare_sv_dev.py` from the stored archive, before any run): 6 of the 53 val-seen scenes, `1pXnuDYAj8r`, `e9zR4mvMWw7`, `i5noydFURQK`, `kEZ7cmS4wCh`, `r1Q1Z4BcV1o`, `rPc6DW4iMge`, with all their 121 episodes (fewer than 150, so no subsample). val-seen annotation SHA256 `7fc94841…`; manifest `sv_dev.json` `2e2ca10f…`; a 6-episode smoke manifest (the first episode of each scene, engineering checks only) `acb60f08…`. None of these scenes is a val-unseen scene.
 - **Layout.** As M1: one H200, three navigator processes, 12 CPUs, 192 GB, plus the service on the same GPU. The development baseline is patch v6 with the gate off on the same episodes.
 
+### Changes after the GPU smoke test (2026-10-28, before any development run)
+
+The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes are not used for these or any later choices.
+
+- **Checklist prompt `sv-prompts-v2`.** We read the smoke audit because the judge had marked conditions *unknown* at stops close to the goal. It showed that the v1 checklists do not meet the definition under "Fixed design":
+  - All six had exactly four conditions.
+  - They included landmarks of the route (the beach painting, the white couch, the chair with the pillow).
+  - They included details the instruction does not state ("the first door on the left is closed", "facing north", "near a railing", "facing a wall").
+  - One omitted the place to stop (the closet).
+
+  v2 changes only the checklist prompt. It asks for the stopping place only, with as few conditions as needed (at most four), no landmarks the agent only passes, no added details and no compass directions. It gives three invented examples (no dataset instruction). The verification and arrival prompts, the parser and the decision rule are unchanged.
+- **Checklist comparison and `sv-prompts-v3`.** Both versions turned all 121 development instructions into checklists. This was text only, with no navigation (`sv_checklists.py`, run log 10:22). The counts are mechanical:
+  - *Unstated facing*: a condition about the direction to face when the instruction never says "face" or "facing".
+  - *Generic*: "in a room", "waiting", "on the left/right side", "outside".
+  - *Negative*: a condition containing "not".
+
+  | Version | Lists with exactly 4 / exactly 2 conditions | Unstated facing | Generic | Negative | Compass |
+  | --- | --- | --- | --- | --- | --- |
+  | v1 | 119 / 0 | 87 | 13 | 43 | 1 |
+  | v2 | 0 / 116 | 33 | 32 | 1 | 0 |
+
+  v2 removed the padding to four but padded to two. The second condition was often invented (facing the stairs, the pool, the bed) or generic. The stairs example's "facing the front door" was copied into three stairs instructions. Such conditions are what the decision rule rejects whenever the judge calls them contradicted, whatever the unresolved policy.
+
+  v3 first asks the judge to copy, word for word, the part of the instruction that says where to stop (`stop_text`), and then to write conditions from that part only, with no direction to face unless the part states one. Its three invented examples have one, one and two conditions and contain no stairs. The parser reads only `conditions`, so it is unchanged; the full reply, `stop_text` included, stays in the audit log.
+
+  The prompt for the grid is chosen on these text-only counts and on reading the lists, never on navigation outcomes. Only one prompt goes into the grid. v1 and v2 stay in `verifier_prompts.py` for reproduction; v1 was used only in the smoke test, and v2 only in this comparison.
+- **Audit images.** In the smoke job the `jepa` run's thumbnails overwrote those of the `recent` run for the same episode and step, because the file names contained only those two. The service now prefixes a running number and returns the names in its reply, so they are kept in `requests.jsonl`. The job script also marks the start and end of every run in the audit log (a `ping` with a note).
+- **Tie rule, made complete before any development run.** Ties left after "fewer rejected stops that would have succeeded" go to fewer rejected stops overall; any tie still left is reported. `analyze_stop_verifier.py --select` implements this.
+
 ### Development (fixed before any development run)
 
 - **Episodes.** R2R-CE val-seen (extracted from the stored `R2R_VLNCE_v1-3` archive); 6 scenes drawn with seed 20261028 from the val-seen scenes, all their episodes, at most 150 (random subsample with the same seed if more). The scenes are downloaded with the official script; val-unseen is not used for development.
 - **Tuned, with these candidates only:** N ∈ {4, 8, 16}; R ∈ {1, 2}; τ ∈ {0.90, 0.95} (V-J only); the unresolved-after-stage-2 policy ∈ {reject, accept}; prompt wording, each version logged.
-- **Criterion.** Shared settings (N, R, policy, prompts) maximise the mean paired ΔSR of V-R and V-J against the development baseline; τ maximises V-J's. Ties go to fewer rejected stops that would have succeeded. The chosen values are fixed in this record before the first full run.
+- **Criterion.** Shared settings (N, R, policy, prompts) maximise the mean paired ΔSR of V-R and V-J against the development baseline; τ maximises V-J's. Ties go to fewer rejected stops that would have succeeded, then to fewer rejected stops overall (completed before any development run; see "Changes after the GPU smoke test"). The chosen values are fixed in this record before the first full run.
 
 ### Full evaluation
 
@@ -90,6 +119,10 @@ These follow from the design above or from the evaluator's structure; none was c
 | 07:20–07:47 | Implementation: service, prompts, keyframe memory, gate and patch v6. While reading the evaluator, two structural needs were found and fixed before any run: the call alignment after a rejection and the handling of a STOP while masked (see "Implementation details"). Verifier runtime root created and bootstrapped with patch v6. Tests on the HPC: CPU replay harness 15/15 (v5 against v6, including four gate cases: gate off equals v5 at a stop; rejection takes the best move, masks STOP and realigns; a rejection before a session start keeps the memory sessions aligned; a STOP while masked moves forward without asking), `test_eval_support` 11/11, 181 unit tests in the evaluation environment (3 skipped), 17 verifier tests in the service environment | — |
 | 07:49 | Development episodes drawn (121 episodes, 6 scenes; see "Implementation details"); dev-scene download started | `configs/manifests/sv_dev.json` in the verifier runtime root |
 | 08:09 | The 6 development scenes downloaded (442 MB in 19 min, GLB and original navmesh each) and moved into the shared scene folder; the file preflight passes for the smoke (6 episodes) and development (121) manifests. GPU smoke test submitted: one job, three runs on the smoke manifest (gate off, `recent`, `jepa`, with the default settings N 8, R 2, τ 0.95, unresolved → reject), one-hour limit. Engineering check only: it tests loading, memory, latency, reply parsing and the determinism prefix, and its outcomes are not interpreted | job 1510733 |
+| 09:59–10:06 | GPU smoke test passed (job 1510733, gpu-0911-02, 7 min 10 s, after 1 h 50 min in the queue). Service ready 51 s after the job started. Peak GPU memory 85.5 of 141 GB (service 19.8 GB; navigator processes 17–24 GB each). Mean latency: checklist 0.91 s, keyframe 0.09 s, verification 1.42 s with stage 1 only and 3.43 s with both stages. Replies parsed: 12 of 12 checklists, 34 of 34 verdicts (JSON inside code fences). Actions before the first proposed stop equal the gate-off run in 12 of 12 gate episodes. Each run of 6 episodes took 1:50 with the gate off, 2:06 with `recent` and 2:21 with `jepa`. No technical errors. Two problems found, both fixed before any development run (see "Changes after the GPU smoke test"): the checklists did not meet their definition, and audit thumbnails were overwritten between runs | `outputs/verifier_service_1510733` |
+| 10:10–10:19 | Fixes: checklist prompt `sv-prompts-v2` (prompt hash `f6a8630e…`), numbered audit images, run marks in the audit log, `sv_checklists.py`. Tests: 187 locally (11 skipped), 187 in the HPC evaluation environment (3 skipped), 19 of 19 in the verifier environment. Checklist comparison on the 121 development instructions (v1 and v2, text only) submitted | job 1511459 |
+| 10:20–10:22 | Checklist comparison v1 against v2 (job 1511459, gpu-0911-02, 2 min 35 s; 242 replies, all parsed): counts in "Changes after the GPU smoke test". v2 is not used | `outputs/sv_checklists_dev_1511459.jsonl` |
+| 10:35–10:50 | `sv-prompts-v3` written (prompt hash `a6e0ae5d…`). Tests on the HPC: 19 of 19 in the verifier environment, 187 in the evaluation environment (3 skipped), `test_eval_support` 11 of 11, CPU replay harness 15 of 15; 187 locally (11 skipped). v3's checklist comparison submitted (job 1511463). The GPU queue estimated its start more than a day later, so the development grid was submitted at the same time, with v3. It runs as six jobs of six runs each (split by R; the gate-off development baseline is the first run of the first job; 37 runs in all; 5-hour limit per job). If the v3 checklists fail the comparison, the grid jobs are cancelled and any run they have finished is discarded | jobs in the next row |
 
 ## Results
 

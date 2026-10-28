@@ -48,6 +48,7 @@ class Verifier:
         self.identity = identity or {}
         self.audit_dir = Path(audit_dir) if audit_dir else None
         self.episodes = {}
+        self.saved = 0  # verify requests with audit images, numbered across all runs of the service
         self.lock = threading.Lock()
         if self.audit_dir:
             (self.audit_dir / 'images').mkdir(parents=True, exist_ok=True)
@@ -140,8 +141,9 @@ class Verifier:
         if reply['decision'] == 'unresolved':
             policy = request.get('unresolved', 'reject')
             reply.update(decision=policy, unresolved_policy_applied=True)
-        self._save_images(request['episode_key'], step, current,
-                          [state['images'][state['steps'].index(s)] for s in reply['evidence_steps']])
+        reply['images'] = self._save_images(
+            request['episode_key'], step, current,
+            [state['images'][state['steps'].index(s)] for s in reply['evidence_steps']])
         return reply
 
     def end_episode(self, request):
@@ -149,13 +151,21 @@ class Verifier:
         return {'ended': True}
 
     def _save_images(self, key, step, current, evidence):
+        """Thumbnails of the pictures the judge saw; the running number keeps later runs from
+        overwriting earlier ones, and the names go into the audited reply."""
         if not self.audit_dir:
-            return
+            return []
+        with self.lock:
+            self.saved += 1
+            number = self.saved
         stem = re.sub(r'[^A-Za-z0-9_.-]+', '_', key)[-120:]
+        names = []
         for name, image in [('current', current)] + [(f'evidence{i}', im) for i, im in enumerate(evidence, 1)]:
             thumbnail = image.copy()
             thumbnail.thumbnail((320, 240))
-            thumbnail.save(self.audit_dir / 'images' / f'{stem}_step{step:03d}_{name}.jpg', quality=85)
+            names.append(f'{number:06d}_{stem}_step{step:03d}_{name}.jpg')
+            thumbnail.save(self.audit_dir / 'images' / names[-1], quality=85)
+        return names
 
     def _audit(self, request, reply):
         if not self.audit_dir:

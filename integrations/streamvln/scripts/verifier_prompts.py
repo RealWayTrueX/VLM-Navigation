@@ -6,24 +6,71 @@ fences and text around the JSON object but is strict about the states: anything
 missing or unparsable counts as unknown, never as supported. The decision rule is the
 pre-registered one: any contradicted condition or arrival rejects, all conditions and
 arrival supported accepts, and anything else is unresolved (more evidence, or the
-unresolved policy). Standard library only.
+unresolved policy). Prompt versions differ only in the checklist prompt; earlier
+versions stay here so that their checklists can be reproduced. Standard library only.
 """
 import hashlib
 import json
 import re
 
-PROMPT_VERSION = 'sv-prompts-v1'
+PROMPT_VERSION = 'sv-prompts-v3'
 STATES = ('supported', 'contradicted', 'unknown')
 MAX_CONDITIONS = 4
 FALLBACK_CONDITION = 'The robot is at the final place that the instruction describes.'
 
-CHECKLIST_PROMPT = (
-    'A robot follows this navigation instruction inside a building:\n"{instruction}"\n\n'
-    'List the conditions that must hold at the place where the robot should stop: the room or area '
-    'it should be in, the objects it should be next to, and its spatial relations to them. Leave out '
-    'steps that only describe the way there. Give at most 4 short conditions, each of which can be '
-    'checked from pictures taken at the stopping place.\n'
-    'Answer with JSON only, in the form {{"conditions": ["...", "..."]}}.')
+CHECKLIST_PROMPTS = {
+    # GPU smoke test only: the judge padded every list to four conditions, with landmarks of the
+    # route and details the instruction does not state (SV record, 2026-10-28).
+    'sv-prompts-v1': (
+        'A robot follows this navigation instruction inside a building:\n"{instruction}"\n\n'
+        'List the conditions that must hold at the place where the robot should stop: the room or area '
+        'it should be in, the objects it should be next to, and its spatial relations to them. Leave out '
+        'steps that only describe the way there. Give at most 4 short conditions, each of which can be '
+        'checked from pictures taken at the stopping place.\n'
+        'Answer with JSON only, in the form {{"conditions": ["...", "..."]}}.'),
+    'sv-prompts-v2': (
+        'A robot follows this navigation instruction inside a building:\n"{instruction}"\n\n'
+        'Where must the robot be when it stops? List only what the instruction says about the stopping '
+        'place: the room or area it ends in, and the object, door or stairs it stops at, next to, in front '
+        'of or facing. Leave out landmarks that the robot only passes or turns at on the way, add no detail '
+        'that the instruction does not state, and do not use compass directions. Use as few conditions as '
+        'the instruction needs, at most 4; one or two are often enough. Each condition must be checkable '
+        'from pictures taken at the stopping place.\n\n'
+        'Examples:\n'
+        'Instruction: "Walk past the piano, go up the stairs and stop in the doorway of the bathroom."\n'
+        '{{"conditions": ["The robot is in the doorway of a bathroom."]}}\n'
+        'Instruction: "Leave the bedroom, turn left down the hall and wait by the white sofa in the living '
+        'room."\n'
+        '{{"conditions": ["The robot is in a living room.", "The robot is next to a white sofa."]}}\n'
+        'Instruction: "Go through the kitchen, climb the stairs and stop at the top facing the front door."\n'
+        '{{"conditions": ["The robot is at the top of the stairs.", "The robot is facing the front door."]}}\n\n'
+        'Answer with JSON only, in the form {{"conditions": ["...", "..."]}}.'),
+    # v2, compared on the development instructions only (no navigation): 116 of 121 lists had exactly two
+    # conditions, the second often invented (a direction to face, "in a room"); the stairs example's
+    # "facing the front door" was copied into other stairs instructions. v3 has the judge copy the
+    # stopping part of the instruction first and rewrite only that part.
+    'sv-prompts-v3': (
+        'A robot follows this navigation instruction inside a building:\n"{instruction}"\n\n'
+        'First copy, word for word, the part of the instruction that says where the robot should end up or '
+        'stop ("stop_text"). Then rewrite only that part as the conditions that must hold at the stopping '
+        'place ("conditions"): one condition for each room, area, object, door or stairs that this part '
+        'names, with its relation to the robot (in, at, next to, in front of, facing) only as the part '
+        'states it. Do not add anything the copied part does not say, such as a direction the robot faces '
+        'or a room it does not name, and do not use compass directions. Most instructions give one or two '
+        'conditions; never more than 4.\n\n'
+        'Examples from other buildings:\n'
+        'Instruction: "Go down the hall past the piano and wait next to the bathroom sink."\n'
+        '{{"stop_text": "wait next to the bathroom sink", "conditions": ["The robot is next to a bathroom '
+        'sink."]}}\n'
+        'Instruction: "Turn left at the bed, leave the bedroom and stop in the doorway of the office."\n'
+        '{{"stop_text": "stop in the doorway of the office", "conditions": ["The robot is in the doorway of '
+        'an office."]}}\n'
+        'Instruction: "Walk through the kitchen into the dining room and wait by the table."\n'
+        '{{"stop_text": "into the dining room and wait by the table", "conditions": ["The robot is in a '
+        'dining room.", "The robot is next to a table."]}}\n\n'
+        'Answer with JSON only, in the form {{"stop_text": "...", "conditions": ["..."]}}.'),
+}
+CHECKLIST_PROMPT = CHECKLIST_PROMPTS[PROMPT_VERSION]
 
 VERIFY_PROMPT = (
     'A robot is following this navigation instruction inside a building and now proposes to stop:\n'
@@ -58,8 +105,8 @@ def image_legend(evidence_steps_back):
     return ' '.join(lines)
 
 
-def checklist_prompt(instruction):
-    return CHECKLIST_PROMPT.format(instruction=instruction.strip())
+def checklist_prompt(instruction, version=PROMPT_VERSION):
+    return CHECKLIST_PROMPTS[version].format(instruction=instruction.strip())
 
 
 def verify_prompt(instruction, conditions, evidence_steps_back):
