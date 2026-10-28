@@ -2,12 +2,19 @@
 """Policy STOP confidence from decision log-probabilities (survey candidate 3).
 
 Reads the generation traces of complete runs (patch v4+, `decision_logprobs`) and reports,
-per run: (1) the probability that a decision call starts with STOP, by 32-step session, which
-is the per-mode curve the memory-as-stage-cue reading predicts to differ; (2) at every
+per run: (1) the probability that a decision call's first action is STOP, by 32-step session,
+which is the per-mode curve the memory-as-stage-cue reading predicts to differ; (2) at every
 executed STOP, the probability of the STOP token where it was generated, and how well it
 separates successful stops from stops outside the goal radius (AUROC, Mann-Whitney);
 (3) a decoding check: the first generated token must be the most probable one.
-Probabilities over the four action tokens are renormalised; full-vocabulary values are kept.
+
+Each reply starts with the chat header '<|im_start|>assistant\n', so the first action is not
+the first generated token. Patches v4 and v5 logged the four action log-probabilities only at
+the header (`action_first_token`, B10 of the HPC record), where they carry no information, so
+for their runs (1) is reported as the share of calls whose first action is STOP and as bounds:
+P(STOP) is exact where STOP was generated and lies in [0, 1 - p(generated action)] elsewhere.
+Patch v6 logs the action log-probabilities at the first action (`action_at_first_action`),
+which gives the exact value. All probabilities are full-vocabulary values.
 """
 import argparse
 from collections import defaultdict
@@ -20,6 +27,7 @@ from analyze_benchmark import read_verified_run
 from analyze_memory_probe import run_identity
 
 SESSION = 32
+DEFAULT_ACTION_TOKENS = {'STOP': [50669], '↑': [76286], '←': [71858], '→': [51018]}  # StreamVLN v1-3
 
 
 def last_attempt_generations(run_dir):
@@ -40,13 +48,31 @@ def last_attempt_generations(run_dir):
     return calls
 
 
-def action_probabilities(logprobs):
-    """Renormalised probabilities of the four action tokens at the first generated position."""
-    first = logprobs['action_first_token']
-    top = max(first.values())
-    weights = {action: math.exp(value - top) for action, value in first.items()}
-    total = sum(weights.values())
-    return {action: weight / total for action, weight in weights.items()}
+def first_action_stop(logprobs, action_tokens, stop_token_id):
+    """(first action is STOP, exact P(STOP) or None, lower bound, upper bound) at the reply's first action.
+
+    None if the reply contains no action token (the invalid-output rule then stops).
+    """
+    tokens = logprobs['generated_token_ids']
+    position = next((index for index, token in enumerate(tokens) if token in action_tokens), None)
+    if position is None:
+        return None
+    is_stop = tokens[position] == stop_token_id
+    if logprobs.get('action_at_first_action'):  # patch v6
+        p_stop = math.exp(logprobs['action_at_first_action']['STOP'])
+        return is_stop, p_stop, p_stop, p_stop
+    p_generated = math.exp(logprobs['generated_token_logprobs'][position])
+    return (is_stop, p_generated, p_generated, p_generated) if is_stop else (is_stop, None, 0.0, 1.0 - p_generated)
+
+
+def run_action_tokens(run_dir):
+    """First token ID of each action string, as the evaluator logged it (rank 0 runtime record)."""
+    path = Path(run_dir) / 'rank_0_runtime.json'
+    if path.is_file():
+        logged = json.loads(path.read_text()).get('action_token_ids')
+        if logged:
+            return {ids[0] for ids in logged.values()}
+    return {ids[0] for ids in DEFAULT_ACTION_TOKENS.values()}
 
 
 def auroc(positives, negatives):
@@ -70,6 +96,7 @@ def analyze_run(run_dir, stop_token_id):
     _, rows, _ = read_verified_run(Path(run_dir))
     metadata, identity, mode = run_identity(Path(run_dir))
     generations = last_attempt_generations(run_dir)
+    action_tokens = run_action_tokens(run_dir)
     by_session = defaultdict(list)
     stop_scores = {'success': [], 'outside': []}
     argmax_violations = calls_with_logprobs = 0
@@ -82,7 +109,9 @@ def analyze_run(run_dir, stop_token_id):
             calls_with_logprobs += 1
             if logprobs['generated_token_ids'][0] != logprobs['first_top5'][0][0]:
                 argmax_violations += 1
-            by_session[call['step'] // SESSION].append(action_probabilities(logprobs)['STOP'])
+            first = first_action_stop(logprobs, action_tokens, stop_token_id)
+            if first is not None:
+                by_session[call['step'] // SESSION].append(first)
         if row['termination_reason'] not in ('stop', 'invalid_output_stop') or not calls:
             continue
         logprobs = calls[-1].get('decision_logprobs')
@@ -91,8 +120,14 @@ def analyze_run(run_dir, stop_token_id):
         position = logprobs['generated_token_ids'].index(stop_token_id)
         score = math.exp(logprobs['generated_token_logprobs'][position])
         stop_scores['success' if row['metrics']['success'] else 'outside'].append(score)
-    sessions = {str(session): {'decisions': len(values), 'mean_p_stop_first': sum(values) / len(values)}
-                for session, values in sorted(by_session.items())}
+    sessions = {}
+    for session, values in sorted(by_session.items()):
+        exact = [value[1] for value in values]
+        sessions[str(session)] = {
+            'decisions': len(values), 'stop_first_share': sum(value[0] for value in values) / len(values),
+            'mean_p_stop_first': None if None in exact else sum(exact) / len(exact),
+            'mean_p_stop_first_bounds': [sum(value[2] for value in values) / len(values),
+                                         sum(value[3] for value in values) / len(values)]}
     return {'run_id': metadata['run_id'], 'memory_mode': mode,
             'prompt_arm': identity['parameters'].get('prompt_arm', 'none'),
             'decisions_with_logprobs': calls_with_logprobs, 'first_token_not_argmax': argmax_violations,
