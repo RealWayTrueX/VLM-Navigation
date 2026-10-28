@@ -8,7 +8,7 @@ English | [简体中文](2026-10-28_stop_verifier.zh-CN.md)
 - Date: from 2026-10-28 (Asia/Dubai)
 - Experiment IDs: `SV-dev` (development), `SV-R` and `SV-J` (full runs); paired with `HPC-M1` and compared with `HPC-M4` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline), with `diagnostic` ablations
-- Status: **development finished; full runs queued** (2026-10-29 02:08): GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria, and v3's grid was cancelled before any run started. v6 passed (2026-10-28 16:27). The development grid with v6 finished on 2026-10-29 at 02:03, and the settings for the full runs were chosen by the rule fixed in advance (see "Settings chosen on the development grid"). No setting raised SR on the development episodes (see "Results"). Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
+- Status: **development finished; full runs queued** (2026-10-29 02:08): GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria, and v3's grid was cancelled before any run started. v6 passed (2026-10-28 16:27). The development grid with v6 finished on 2026-10-29 at 02:03, and the settings for the full runs were chosen by the rule fixed in advance (see "Settings chosen on the development grid"). No setting raised SR on the development episodes (see "Results"). The two development ablations finished on 2026-10-29 at 03:43, and neither raised SR (see "Ablations on the development episodes"). Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
 - Review status: draft
 - Background: course proposal *Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification* (2026-09-18); the user chose its goal verification as the course report's main result (2026-10-28)
 - Maintenance: protocol below written before any development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -197,6 +197,8 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 | 02:05–02:20 | Verdict audit of the grid's service logs: in 4,704 verification calls (7,426 stage replies, all parsed) the judge never answered "contradicted" for a listed condition or for arrival. The parser was checked against the replies: "contradicted" occurs in 24 replies, each time for a condition number beyond the checklist, which the parser ignores by design | `outputs/verifier_service_15122{76..87}/audit/requests.jsonl` |
 | 02:08 | Records synced to the verifier checkout (`02a1fc4`; since `ea0c22a` only documents changed). Full runs submitted with the chosen settings: SV-R `sv_full_v6_recent` and SV-J `sv_full_v6_jepa`, one H200 each, M1 layout, 10-hour limit. The seven M2 and M3 jobs had taken the GPUs the grid freed (HPC record), so Slurm estimates the starts at 13:10 and 13:58. No code in the verifier checkout changes while these jobs are queued or running | jobs 1514022 (SV-R), 1514023 (SV-J) |
 | 02:15 | The two ablations planned for the development episodes submitted as one job, each a change of V-J with the chosen settings (JEPA τ 0.90, N 16, R 1, unresolved → accept): V-0 (`current_only`: current view only, no second stage) and V-J without the checklist (`arrival_only`: one "has the robot arrived?" question). Run IDs `sv_abl_v6_jepa_t90_current_only_n16_r1_accept` and `sv_abl_v6_jepa_t90_arrival_only_n16_r1_accept`; both are paired with `sv_dev_none` | job 1514024 |
+| 03:12–03:43 | The ablation job ran on `gpu-0911-02` in 31 minutes. Engineering checks before any outcome was read: both runs completed 121 of 121 episodes with exit 0 and no technical error, and in every episode the actions before the first proposed stop equal the baseline's | job 1514024; `analysis_checks/engineering_1514024.json` |
+| 03:50 | Verdict audit of the ablation's service log, split by variant. `current_only`: 121 stage-1 replies, all parsed, no "contradicted". `arrival_only`: 121 stage-1 and 85 stage-2 replies, all parsed; "contradicted" for arrival 9 times, all at stage 1. Outcomes under "Ablations on the development episodes" | `outputs/verifier_service_1514024/audit/requests.jsonl` |
 
 ## Results
 
@@ -227,6 +229,22 @@ Stage 1 (current view only) left 67 of the 121 first stops unresolved in every a
 **Cost.** With unresolved → accept an episode took 22.2 s (recent) or 24.4–24.6 s (JEPA) instead of 16.7 s, with three navigator processes sharing one service. The verification calls took 2.0–2.3 s per episode; the rest of the difference was not broken down. Checklists had 1.21 conditions on average.
 
 **Reading (development episodes only).** As specified, the gate cannot raise SR here. Under "accept" it never acts. Under "reject" it removes more successes than it recovers, for two reasons. An unresolved verdict is a weak sign of failure: it flags 43–47% of the failing stops but also 24–31% of the succeeding ones, and only a quarter of all stops fail. And a rejected stop seldom turns into a success. JEPA evidence with τ 0.95 left fewer succeeding stops unresolved than recent evidence (22 instead of 28) and flagged one more failing stop. These are few episodes, and the development set is not powered for that comparison.
+
+### Ablations on the development episodes (2026-10-29)
+
+Each run changes one thing in V-J with the chosen settings (JEPA τ 0.90, N 16, R 1, unresolved → accept) and is paired with `sv_dev_none` (report `analysis_checks/engineering_1514024.json`). The first row is the grid run with these settings:
+
+| Run | ΔSR, points [CI over episodes] | Rejected stops (of them < 3 m from the goal) | Episodes gained / lost | Unresolved stops accepted by the policy | Seconds per episode (verification calls) |
+| --- | --- | --- | --- | --- | --- |
+| V-J, chosen settings (`sv_dev_v6_jepa_t90_n16_r1_accept`) | 0.00 | 0 | 0 / 0 | 41 | 24.4 (2.2) |
+| V-0, current view only (`current_only`) | 0.00 | 0 | 0 / 0 | 67 | 22.5 (1.1) |
+| V-J without the checklist (`arrival_only`) | −2.48 [−5.79, 0.00] | 9 (7) | 0 / 3 | 70 | 20.6 (0.6) |
+
+**V-0.** Stage 1 accepted 54 of the 121 first stops and left 67 unresolved, as in every grid arm. The policy accepted these, so every trajectory equals the baseline's. Under "accept" the second stage of V-J only changes how many stops end unresolved (41 instead of 67), not the outcome.
+
+**V-J without the checklist.** Asked only whether the robot has arrived, the judge does answer "contradicted": for 9 of the 121 first stops, always at stage 1 and always as the bare reply `{"arrival": "contradicted"}`. Otherwise stage 1 accepted 27 stops and left 85 unresolved. With the two evidence views stage 2 accepted 15 of these, and the policy accepted the other 70. The rejections did not point at failures: 7 of the 9 rejected stops were 0.11–1.62 m from the goal, and the other two 3.01 and 3.65 m. With R 1 the next stop was accepted by the cap. Of the 7 episodes rejected near the goal, 4 still succeeded and 3 failed, their next stops 3.06–4.55 m from the goal; the 2 others failed as in the baseline. McNemar p = 0.25; ΔSPL −0.030 [−0.059, −0.007]. The CI over scene clusters, [−4.72, −0.74], rests on only 6 scenes.
+
+**Reading (development episodes only).** That the checklist judge never answers "contradicted" depends on the prompt: without the checklist the same judge sometimes does. Those answers are no sign of failure here, though: 2 of the 9 rejected stops would have failed, against 30 of all 121 first stops. The timings come from different jobs and nodes and include parts that were not broken down (sending keyframes to the service, the V-JEPA embedding of every keyframe in JEPA mode, the checklist call).
 
 ## Evidence, conclusions and limitations
 
