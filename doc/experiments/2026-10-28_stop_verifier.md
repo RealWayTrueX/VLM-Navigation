@@ -8,7 +8,7 @@ English | [简体中文](2026-10-28_stop_verifier.zh-CN.md)
 - Date: from 2026-10-28 (Asia/Dubai)
 - Experiment IDs: `SV-dev` (development), `SV-R` and `SV-J` (full runs); paired with `HPC-M1` and compared with `HPC-M4` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline), with `diagnostic` ablations
-- Status: **in development**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised three times, to `sv-prompts-v2`, `sv-prompts-v3` and `sv-prompts-v4` (see "Changes after the GPU smoke test"). v3 failed its checklist criteria, so its grid was cancelled before any run started; v4's checklist comparison is running. No development run has started yet. Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
+- Status: **in development**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised four times, to `sv-prompts-v2` … `sv-prompts-v5` (see "Changes after the GPU smoke test"). v3 and v4 failed their checklist criteria; v3's grid was cancelled before any run started. v5's checklist comparison is running. No development run has started yet. Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
 - Review status: draft
 - Background: course proposal *Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification* (2026-09-18); the user chose its goal verification as the course report's main result (2026-10-28)
 - Maintenance: protocol below written before any development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -101,6 +101,14 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 - **CPU lists in place of GPU lists (fixed before any v4 list was seen).** v4's comparison runs on the CPU partition. Greedy replies can differ between CPU and GPU kernels, so the same jobs regenerate the v2 lists:
   - If at least 90% of them equal the GPU lists of job 1511459 (same conditions in the same order), the CPU lists stand in for GPU lists in this check. Otherwise the acceptance waits for a GPU check.
   - Either way, the v4 lists the grid itself generates on the GPU (audit log) are compared with the CPU lists afterwards, and the agreement is reported.
+- **v4 fails; `sv-prompts-v5`.** On the first 104 of the 121 development episodes (CPU; run log 15:53) v4 already fails two criteria, and the remaining lists can only add to these counts:
+  - One reply does not parse: again "… sculptures of a man diving. Wait here.", with an empty list.
+  - 6 conditions are generic: 4 "The robot is waiting", although the prompt forbids it, and 2 "outside", both stated by their instructions. No condition says only "in a room" any more.
+  - `stop_text` is verbatim in 95 of the 104 lists; there is no unstated facing, negative condition or compass word.
+
+  Asking for the stopping *part* still makes the judge copy the stop or wait verb, which then turns into a condition. v5 asks only for the words that name the place (`place`), never the words for stopping or waiting; a bare final "stop" or "wait here" points to the place named just before. Its examples show "wait next to …", "… Stop there." and "… and wait", each without an action condition. The parser still reads only `conditions`. Prompt hash `a7b57602…`.
+
+  **v5 acceptance, written before any v5 list was seen:** the same criteria as for v3 and v4, with `place` in the role of `stop_text` (verbatim in at least 90% of the lists). The examples' objects are those of v4. The CPU stand-in rule above applies unchanged; v2's CPU–GPU agreement is measured once, in the v4 jobs.
 - **Audit images.** In the smoke job the `jepa` run's thumbnails overwrote those of the `recent` run for the same episode and step, because the file names contained only those two. The service now prefixes a running number and returns the names in its reply, so they are kept in `requests.jsonl`. The job script also marks the start and end of every run in the audit log (a `ping` with a note).
 - **Tie rule, made complete before any development run.** Ties left after "fewer rejected stops that would have succeeded" go to fewer rejected stops overall; any tie still left is reported. `analyze_stop_verifier.py --select` implements this.
 
@@ -148,6 +156,8 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 | 14:38–14:46 | Systems B (HPC-M1, SR 56.39) and T (HPC-M4, SR 56.77) finished; their analyses are in the HPC record. The v3 checklist comparison and the six grid jobs still wait for GPUs: the partition is fully allocated, jobs of higher priority wait ahead, and Slurm estimates the start for 2026-10-29 21:05. To learn sooner whether v3 passes, the same comparison (`sv_checklists.py`, v3 only, same weights and manifest) runs on the CPU partition, bf16 on 48 cores. Greedy replies can differ between CPU and GPU kernels, so this is a preview: the acceptance check stays with the GPU lists (job 1511463, or the grid's audit log if a grid job starts first). If the preview clearly fails, the grid is cancelled before it starts | job 1512007 |
 | 14:49–15:15 | The single CPU job (1512007) took 1–2 minutes per list on a shared node, too slow for its 2-hour limit. It was cancelled after 6 minutes and replaced by four jobs, each over a quarter of the development episodes (each list is an independent greedy call, so the split changes no reply). They took 3 to 26 minutes, depending on how busy their node was. Results in "Changes after the GPU smoke test" | jobs 1512017–1512020; `outputs/sv_checklists_dev_cpu_p*_15120*.jsonl` |
 | 15:17 | v3 rejected (two criteria failed). The v3 GPU check 1511463 and the six grid jobs 1511470–1511475 were cancelled; none had started, so no development run exists | — |
+| 15:20–15:23 | v4 written (prompt hash `b54b3b59…`). Tests: 19 of 19 in the verifier environment, 187 locally (11 skipped). Synced to the verifier checkout (`78e5663`). v2 and v4 lists submitted on the CPU partition: four jobs, each over a quarter of the episodes; v2 is regenerated for the CPU stand-in rule | jobs 1512163–1512166 |
+| 15:53 | Three of the four jobs done; the fourth runs on a busy node. On the 104 episodes complete, v4 fails two criteria (see "Changes after the GPU smoke test"). v2's CPU lists equal the GPU lists of job 1511459 in 94 of 104 episodes (90.4%) | `outputs/sv_checklists_dev_cpu_v2v4_p*_15121*.jsonl` |
 
 ## Results
 

@@ -13,7 +13,7 @@ import hashlib
 import json
 import re
 
-PROMPT_VERSION = 'sv-prompts-v4'
+PROMPT_VERSION = 'sv-prompts-v5'
 STATES = ('supported', 'contradicted', 'unknown')
 MAX_CONDITIONS = 4
 FALLBACK_CONDITION = 'The robot is at the final place that the instruction describes.'
@@ -98,6 +98,32 @@ CHECKLIST_PROMPTS = {
         '{{"stop_text": "into the room with the bookshelves and go to the tall clock. Wait there", '
         '"conditions": ["The robot is in a room with bookshelves.", "The robot is next to a tall clock."]}}\n\n'
         'Answer with JSON only, in the form {{"stop_text": "...", "conditions": ["..."]}}.'),
+    # v4, compared on the development instructions only (CPU preview, no navigation): "in a room" was gone,
+    # but asking for the stopping part still made the judge copy the stop or wait verb, so "The robot is
+    # waiting" stayed and a bare "Wait here." again gave an empty list. v5 asks for the words that name
+    # the place only, never the words for stopping or waiting.
+    'sv-prompts-v5': (
+        'A robot follows this navigation instruction inside a building:\n"{instruction}"\n\n'
+        'First copy, word for word, the words of the instruction that name the place where the robot should '
+        'end up ("place"). This is usually the last place the instruction names; if the instruction ends with '
+        'a bare "stop" or "wait here", it is the place named just before. Copy only the words for the place, '
+        'not the words for stopping or waiting. Then rewrite the copied words as the conditions that must hold '
+        'at that place ("conditions"): one condition for each room, area, object, door or stairs they name, '
+        'with its relation to the robot (in, at, next to, in front of, facing) only as they state it. A '
+        'condition says where the robot is, never what it does. Never write only that the robot is in a room: '
+        'say which room, or what the words say is in it. Do not add anything the copied words do not say, '
+        'such as a direction the robot faces or a room they do not name, and do not use compass directions. '
+        'Most instructions give one or two conditions; never more than 4.\n\n'
+        'Examples from other buildings:\n'
+        'Instruction: "Go down the hall past the piano and wait next to the bathroom sink."\n'
+        '{{"place": "next to the bathroom sink", "conditions": ["The robot is next to a bathroom sink."]}}\n'
+        'Instruction: "Turn left at the bed, leave the bedroom and go to the doorway of the office. Stop there."\n'
+        '{{"place": "the doorway of the office", "conditions": ["The robot is in the doorway of an office."]}}\n'
+        'Instruction: "Walk through the kitchen, follow the hallway into the room with the bookshelves and go '
+        'to the tall clock and wait."\n'
+        '{{"place": "into the room with the bookshelves and go to the tall clock", "conditions": ["The robot '
+        'is in a room with bookshelves.", "The robot is next to a tall clock."]}}\n\n'
+        'Answer with JSON only, in the form {{"place": "...", "conditions": ["..."]}}.'),
 }
 CHECKLIST_PROMPT = CHECKLIST_PROMPTS[PROMPT_VERSION]
 
