@@ -109,6 +109,7 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | B4 | 文本臂 1 的提醒语：ReInsVLN 未公开原文与插入位置 | **已决定**（2026-10-27，用户）：采用下文 M4 的草案措辞 |
 | B5 | `hpc-madar` 是否推送到 GitHub | 用户决定暂不推送，留在本地 |
 | B6 | 计算节点上无法导入 Habitat：系统 libstdc++ 比环境中 `libLLVM-14` 所需的旧 | **已解决**（2026-10-28）：预加载环境自带的 libstdc++（见运行日志） |
+| B7 | H200 上 M0 的每次 20 回合运行都以 SIGABRT 中止（无错误信息），且每步约 5 秒而不是约 0.3 秒 | **未解决**（2026-10-28）：诊断作业 1509818；M0 通过前 M1–M4 不会开始 |
 
 ## 运行日志
 
@@ -128,6 +129,8 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | 22:50 | 用户明确：`/dpc/kuin0164` 是课题组目录，只能在其中的个人文件夹内工作。核查：组目录下我们只拥有这个个人文件夹，其余位置没有写入。唯一的外溢是 micromamba 建环境时在个人家目录写下的环境登记文件 `~/.conda/environments.txt`（只含本项目环境路径），已删除；`setup_env.sh` 改为给 micromamba 一个运行目录内的私有 HOME，实测不再写家目录 | — |
 | 2026-10-28 02:41–02:42 | M0（作业 1509213）比预计早约 5 小时开始，63 秒后失败。环境自检的 GPU 部分通过（bf16 矩阵乘、因果 FlashAttention），并在 CUDA 设备 0 上找到一个 EGL 设备；但 `habitat_sim`、`habitat`、`habitat_baselines` 导入失败，每个评测进程都在第一回合之前退出于 `import quaternion`（五次运行均为 0 回合）；`compare_runs.py` 随后在空运行上中止。原因：pip 版 Torch 的 `libtorch_cpu.so` 只带 `RUNPATH $ORIGIN`，`import torch` 会先于任何 conda 库加载系统的 libstdc++（GCC 11.4.1，最高 `GLIBCXX_3.4.29`）；之后 `quaternion` → `numba` → `llvmlite` 加载环境里的 `libLLVM-14.so` 时缺 `GLIBCXX_3.4.30`（环境自带的是 conda-forge `libstdcxx 16.2.0`，最高 `3.4.36`）。此前 HPC 上的检查（文件预检、CPU harness、单元测试）都没有在 Torch 之后导入 Habitat，所以只有 M0 能发现。M1、M2 与 M4 检查保持排队（`DependencyNeverSatisfied`），没有任何运行用到这套坏环境 | `hpc_m0_environment_check.json`、`ranks/rank_0.log`；输出已移到 `outputs/attempts/m0_1509213/` |
 | 02:50 | 修复：两个 HPC 检出中被 git 忽略的 `.local/paths.env` 预加载环境自带的 `libstdc++.so.6`（`LD_PRELOAD`；激活脚本被重复 source 时只加一次，已有条目保留）。登录节点上两个检出的 `torch` → `quaternion` → `habitat_sim` → `habitat` → `habitat_baselines` 与评测器 `--help` 均可导入，libstdc++ 与 libgcc_s 都来自环境。没有改动任何入库文件：冻结检出仍是干净的 `ebd2e13`，`paths.env` 和激活脚本都不在运行指纹里。用相同命令、相同运行 ID 重新提交 M0；M1、M2 与 M4 检查用 `scontrol update` 改为依赖新的 M0（保留原提交时间），M3 与 M4 全量不变 | M0 1509657（预计 03:28 开始） |
+| 02:52–03:58 | M0 第 2 次（作业 1509657，同一节点）。通过：环境自检（全部导入、bf16 与 FlashAttention、CUDA 0 上的 EGL 设备）、模型加载、GPU 渲染（`Renderer: NVIDIA H200/PCIe/SSE2`，OpenGL 4.6.0，驱动 580.95.05；`nvidia-smi` 显示每个进程的计算与图形上下文 `C+G` 都在 GPU 0）、带视频的 1 回合运行。失败：四次 20 回合运行全部以 SIGABRT 结束（退出码 134，有 core dump），日志里没有任何错误信息：`20_p1` 与 `20_nolp` 都在完成 3 个回合后、第 4 回合开始时中止；`20_p2` 每个 rank 完成 1 个回合后中止；`20_p3` 一个回合都没完成；同一次运行的各 rank 在 30–90 秒内相继中止。因此布局比较无法进行。此外每步约 5.2 秒，很慢（4090 含模型约 0.29 秒/步），而模型每次调用只要约 0.2 秒；整个作业平均只用了 12 个 CPU 中的 1.4 个（65 分钟内 CPU 时间 1 小时 34 分），RSS 峰值 27.7 GB（上限 192 GB），每进程显存稳定在 16–24 GB。已在登录节点排除：trace 写入（在 `/dpc` 上追加加 fsync 约 1 毫秒）、深度滤波与图像预处理（12 个 CPU 上分别 13 毫秒和 3.5 毫秒）。尚未解释：每种布局下 torch 都报告 24 个 intra-op 线程，而启动器把 `OMP_NUM_THREADS` 设为 12、6、4。在多次运行中都完成的回合：1460 在 `one`、`p1`、`p2`、`nolp` 中完全一致；730 在 `p1` 与 `nolp` 中一致；495 在 `p1` 与 `nolp` 中一致，但在 `p2` 中从第 41 步（共 45 步）起不同（它在那里是 rank 1 的第一个回合，在 `p1` 中是第二个）。这些回合都不作解释（M0 规则） | `outputs/hpc_m0_*`，Slurm 日志 `streamvln-m0-1509657.out` |
+| 04:20 | 从开发检出（补丁 v5、臂 `none`、同一环境）提交诊断作业：只渲染不加载模型的基准（每个传感器的绘制与回读，分别在无 CUDA 上下文、有 CUDA 上下文、CUDA 内核运行时测），一次带采样的评测（线程、内存、打开文件数、GPU 状态，以及每分钟一次的 Python 与原生调用栈），最后取节点上的 core dump 记录与内核消息。M1、M2 与 M4 检查又在等一个失败的 M0（`DependencyNeverSatisfied`） | 作业 1509818（预计 09:59 开始）；提交 `2ccb093` |
 
 ## 结果
 
