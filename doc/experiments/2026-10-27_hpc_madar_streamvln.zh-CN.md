@@ -28,8 +28,8 @@ Madar 的 GPU 分区有 9 个节点，每节点 8 张 H200（141 GB），作业�
 | --- | --- | --- | --- | --- | --- |
 | M0 | 环境与流水线验收：环境自检、模型加载、渲染、1 回合、20 回合；启动布局不变性检查 | diagnostic | 1 / 20 | — | **已通过**（2026-10-28，第 3 次） |
 | M1 | H200 上的 `uniform` 全量，并与 4090 正式基线做跨硬件对照 | baseline（复现） | full（1,839） | 4090 的 `r2r_baseline_20260916_full` | **已完成**（作业 1509214）：在 ±2 pp 内等价，见“结果” |
-| M2 | G1 剩余三个模式，顺序 `black` → `shuffle` seed 1 → `reverse` | diagnostic | full | M1（同硬件、同软件栈） | shuffle seed 1 **已完成**（1509216，见“结果”）；black 与 reverse 在节点 `gpu-0913-01` 上中止（B11），已用 `--resume` 重新提交（1511483、1511484），在等 GPU |
-| M3 | 在 H200 上复跑已完成的 5 个 G1 模式（`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0），得到同一硬件上完整的 8 模式阶梯；4090 结果作为跨硬件复现 | diagnostic | full | M1 | 排队中（对 M1 与 M2 shuffle seed 1 的依赖已满足，在等 GPU） |
+| M2 | G1 剩余三个模式，顺序 `black` → `shuffle` seed 1 → `reverse` | diagnostic | full | M1（同硬件、同软件栈） | shuffle seed 1 **已完成**（1509216，见“结果”）；black 与 reverse 在节点 `gpu-0913-01` 上中止（B11），已用 `--resume` 重新提交（1511483、1511484），自 2026-10-29 01:06 和 01:10 起在运行 |
+| M3 | 在 H200 上复跑已完成的 5 个 G1 模式（`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0），得到同一硬件上完整的 8 模式阶梯；4090 结果作为跨硬件复现 | diagnostic | full | M1 | 自 2026-10-29 01:18–01:58 起在运行（1509243–1509247） |
 | M4 | 文本臂 1：ReInsVLN reminder-only 的同机近似复现（ADR 0002，选项 B） | comparison（文本臂，单独成表） | 20（确定性）+ full | M1 | **已完成**：20 回合检查已通过（2026-10-28 10:04）；全量 1509297：增益未复现，见“结果” |
 
 ### 关键约束：跨硬件结果不能直接配对
