@@ -157,7 +157,7 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 | 14:49–15:15 | The single CPU job (1512007) took 1–2 minutes per list on a shared node, too slow for its 2-hour limit. It was cancelled after 6 minutes and replaced by four jobs, each over a quarter of the development episodes (each list is an independent greedy call, so the split changes no reply). They took 3 to 26 minutes, depending on how busy their node was. Results in "Changes after the GPU smoke test" | jobs 1512017–1512020; `outputs/sv_checklists_dev_cpu_p*_15120*.jsonl` |
 | 15:17 | v3 rejected (two criteria failed). The v3 GPU check 1511463 and the six grid jobs 1511470–1511475 were cancelled; none had started, so no development run exists | — |
 | 15:20–15:23 | v4 written (prompt hash `b54b3b59…`). Tests: 19 of 19 in the verifier environment, 187 locally (11 skipped). Synced to the verifier checkout (`78e5663`). v2 and v4 lists submitted on the CPU partition: four jobs, each over a quarter of the episodes; v2 is regenerated for the CPU stand-in rule | jobs 1512163–1512166 |
-| 15:53 | Three of the four jobs done; the fourth runs on a busy node. On the 104 episodes complete, v4 fails two criteria (see "Changes after the GPU smoke test"). v2's CPU lists equal the GPU lists of job 1511459 in 94 of 104 episodes (90.4%) | `outputs/sv_checklists_dev_cpu_v2v4_p*_15121*.jsonl` |
+| 15:53 | Three of the four jobs done; the fourth runs on a busy node. On the 104 episodes complete, v4 fails two criteria (see "Changes after the GPU smoke test"). v2's CPU lists equal the GPU lists of job 1511459 in 94 of 104 episodes (90.4%) | `outputs/sv_checklists_dev_cpu_v2v4_p*_151216*.jsonl` |
 
 ## Results
 
