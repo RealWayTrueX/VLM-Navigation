@@ -196,6 +196,7 @@
 | 02:03 | 按事先定好的规则选参（`analyze_stop_verifier.py --select`，36 个带闸门的运行对 `sv_dev_none`）。选出的设置与理由见"在开发网格上选出的设置"，结果见"结果" | `outputs/sv_dev_v6_selection_20261029T020314.json` |
 | 02:05–02:20 | 核查网格服务日志中的判定：在 4,704 次核验调用（7,426 个阶段回复，全部解析成功）中，评审模型从未对清单里的条件或"是否到达"回答 "contradicted"。对照原始回复检查了解析器："contradicted" 出现在 24 个回复里，每次都对应超出清单的条件编号，解析器按设计忽略这些编号 | `outputs/verifier_service_15122{76..87}/audit/requests.jsonl` |
 | 02:08 | 记录同步到 verifier 代码目录（`02a1fc4`；自 `ea0c22a` 以来只改了文档）。按选出的设置提交全量运行：SV-R `sv_full_v6_recent` 和 SV-J `sv_full_v6_jepa`，各用一块 H200，M1 布局，时限 10 小时。网格空出的 GPU 已被 M2 和 M3 的七个作业占用（见 HPC 记录），所以 Slurm 预估开始时间为 13:10 和 13:58。这两个作业排队或运行期间，verifier 代码目录里的代码不做任何改动 | 作业 1514022（SV-R）、1514023（SV-J） |
+| 02:15 | 计划在开发回合上做的两个消融作为一个作业提交，都是在 V-J 的选定设置（JEPA τ 0.90、N 16、R 1、未决 → 接受）上只改一处：V-0（`current_only`：只看当前视角，没有第二阶段）和不用清单的 V-J（`arrival_only`：只问一个"机器人到了吗？"）。运行 ID 为 `sv_abl_v6_jepa_t90_current_only_n16_r1_accept` 和 `sv_abl_v6_jepa_t90_arrival_only_n16_r1_accept`，都与 `sv_dev_none` 配对 | 作业 1514024 |
 
 ## 结果
 
