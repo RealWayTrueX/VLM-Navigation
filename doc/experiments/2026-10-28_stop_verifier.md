@@ -8,7 +8,7 @@ English | [简体中文](2026-10-28_stop_verifier.zh-CN.md)
 - Date: from 2026-10-28 (Asia/Dubai)
 - Experiment IDs: `SV-dev` (development), `SV-R` and `SV-J` (full runs); paired with `HPC-M1` and compared with `HPC-M4` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline), with `diagnostic` ablations
-- Status: **in development**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria; v3's grid was cancelled before any run started. v6's checklist comparison is running. No development run has started yet. Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
+- Status: **in development**: GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria, and v3's grid was cancelled before any run started. v6 passed (2026-10-28 16:27), and the development grid with v6 is queued; no development run has started yet. Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
 - Review status: draft
 - Background: course proposal *Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification* (2026-09-18); the user chose its goal verification as the course report's main result (2026-10-28)
 - Maintenance: protocol below written before any development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -77,6 +77,7 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
   | v3 (CPU preview) | 1 / 44 | 1 | 11 | 0 | 0 |
   | v4 (CPU) | 1 / 33 | 0 | 6 | 0 | 0 |
   | v5 (CPU) | 0 / 30 | 0 | 7 | 0 | 0 |
+  | v6 (CPU) | 0 / 22 | 0 | 5 | 0 | 0 |
 
   v2 removed the padding to four but padded to two. The second condition was often invented (facing the stairs, the pool, the bed) or generic. The stairs example's "facing the front door" was copied into three stairs instructions. Such conditions are what the decision rule rejects whenever the judge calls them contradicted, whatever the unresolved policy.
 
@@ -121,6 +122,14 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
   v6 keeps v5 and adds two rules: copy the place exactly as written, spelling mistakes included, as a run of consecutive words; and keep "left" or "right" with the thing it describes, never as a condition of its own. The office example now ends "… the doorway of the office on the right. Stop there." to show the second rule. Prompt hash `26b6174d…`.
 
   **v6 acceptance, written before any v6 list was seen:** the same criteria as for v5.
+- **v6 accepted.** On all 121 lists (CPU; run log 16:27) every criterion holds:
+  - Every reply parses.
+  - `place` is verbatim in 113 of the 121 lists (93.4%).
+  - No unstated facing, negative condition or compass word.
+  - 5 generic conditions: 3 "outside" (stated by their instructions), 1 only "in a room", and "The robot is on your left.". The pattern behind the counts misses the last one (it looks for "on the left side"), but it is the same kind of condition, so it is counted.
+  - Reading all 121 lists finds no object copied from an example.
+
+  Lists have one condition in 98 cases, two in 22 and three in 1. Problems the criteria do not count remain in a few lists, and the record keeps them as known limits of the checklist: a place in the middle of the route (the second square table; the house rather than the black tile strip; the fountain rather than the door after it), a route landmark added ("next to three steps"), an action ("moving towards a couch"), and two odd phrasings ("The robot is up the stairs.", "The robot is on the left side of the hallway."). v6 goes into the development grid; its GPU lists from the grid's audit log are compared with these CPU lists afterwards (rule above).
 - **Audit images.** In the smoke job the `jepa` run's thumbnails overwrote those of the `recent` run for the same episode and step, because the file names contained only those two. The service now prefixes a running number and returns the names in its reply, so they are kept in `requests.jsonl`. The job script also marks the start and end of every run in the audit log (a `ping` with a note).
 - **Tie rule, made complete before any development run.** Ties left after "fewer rejected stops that would have succeeded" go to fewer rejected stops overall; any tie still left is reported. `analyze_stop_verifier.py --select` implements this.
 
@@ -171,6 +180,7 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 | 15:20–15:23 | v4 written (prompt hash `b54b3b59…`). Tests: 19 of 19 in the verifier environment, 187 locally (11 skipped). Synced to the verifier checkout (`78e5663`). v2 and v4 lists submitted on the CPU partition: four jobs, each over a quarter of the episodes; v2 is regenerated for the CPU stand-in rule | jobs 1512163–1512166 |
 | 15:53 | Three of the four jobs done; the fourth runs on a busy node. On the 104 episodes complete, v4 fails two criteria (see "Changes after the GPU smoke test"). v2's CPU lists equal the GPU lists of job 1511459 in 94 of 104 episodes (90.4%) | `outputs/sv_checklists_dev_cpu_v2v4_p*_151216*.jsonl` |
 | 15:56–16:14 | v5 written (prompt hash `a7b57602…`), tests as for v4, synced (`8da5827`); v5 lists on the CPU partition in four jobs (3–12 minutes each). The last v4 job ended at 16:13. Final counts of v4 and v5 and the v2 agreement in "Changes after the GPU smoke test": v4 and v5 fail; CPU lists may stand in for GPU lists | jobs 1512224–1512227; `outputs/sv_checklists_dev_cpu_v5_p*_15122*.jsonl` |
+| 16:16–16:27 | v6 written (prompt hash `26b6174d…`), tests as before, synced (`685052d`); v6 lists on the CPU partition in four jobs (3–8 minutes each). **v6 passes every criterion** (see "Changes after the GPU smoke test") and goes into the grid | jobs 1512259–1512262; `outputs/sv_checklists_dev_cpu_v6_p*_15122[5-6]*.jsonl` |
 
 ## Results
 
