@@ -9,7 +9,7 @@
 - 分支：`hpc-madar`，由 `main@5af700e` 合并 `online-debug@c312f83` 而来（G1 的评测补丁、`memory_probe.py` 与配对分析都在 `online-debug` 上）
 - 实验 ID：`HPC-M0` 至 `HPC-M3`，见下文子实验表
 - 分类：M0 `diagnostic`；M1 `baseline`（跨硬件复现）；M2、M3 `diagnostic`（G1 记忆干预，`modified_config`：只改记忆槽内容）
-- 状态：**进行中**：M0 已通过（2026-10-28 07:27）。M1、M2 shuffle seed 1 和 M4 已于 2026-10-28 跑完并完成分析（见“结果”）：M1 与 4090 基线等价，M4 没有复现 ReInsVLN 的增益。M2 black 与 reverse（B11 之后重新提交）和 M3 在等 GPU
+- 状态：**进行中**：M0 已通过（2026-10-28 07:27）。M1、M2 shuffle seed 1 和 M4 已于 2026-10-28 跑完并完成分析（见“结果”）：M1 与 4090 基线等价，M4 没有复现 ReInsVLN 的增益。M2 black 与 reverse（B11 之后重新提交）和 M3 的五个作业自 2026-10-29 01:06–01:58 起在运行
 - 背景：[项目记忆第 9 节](../PROJECT_MEMORY.zh-CN.md)、[G1 实验记录](2026-10-10_g1_memory_probe.zh-CN.md)、[记忆优化综述第 7.2 节](../research/memory_survey.zh-CN.md)
 - 审阅状态：草稿
 - 维护方式：本文件是这一系列 HPC 运行的总记录。每完成一步在"运行日志"追加一行；结果和结论只在对应运行结束、复核后再写。中英两版同步。
@@ -149,6 +149,7 @@ ReInsVLN（arXiv 2610.26545）只描述了提醒的内容（"让导航器对照�
 | 14:39–14:45 | 分析，从 verifier 检出（`74cd836`；只读运行结果）运行：`analyze_cross_hardware.py`（M1 对 4090 运行）、`analyze_memory_probe.py`（M2 `shuffle` seed 1 对 M1）、`analyze_text_arm.py`（M4 对 M1）和 `analyze_decision_logprobs.py`（M1，STOP 置信度）。M1 通过了它的停止规则，所以 M2 按计划分析（2026-10-27 21:40 的修订）。结果见“结果”。内核日志探针 1511481 仍在排队 | 主运行目录中的 `analysis/` |
 | 16:30 | 保持 07:28 定下的队列顺序：新的 stop-verifier 网格（十二个作业，优先级 2159）本会排在 M3 之后，因为 M3 排队时间长，尽管有 `nice 10`，优先级还是涨到了 2165。M2 和 M3 的作业现在是 `nice 50`（M2 2144，M3 2125）；所有作业的排队时长分数增长速度相同，所以这个顺序会保持。可以用 `scontrol update JobId=… Nice=0` 恢复 | — |
 | 18:39 | `gpu-0913-01` 上的内核日志探针 1511481。该节点日志自 2026-05-20 起共有 563 行 NVIDIA Xid。全部 291 行 Xid 109（`CTX SWITCH TIMEOUT`）都在两块 GPU 上，按两个中止的 M2 作业 Slurm 日志里的 `nvidia-smi` 行，正是它们用的那两块：PCI `5D:00`（`black`，152 行）和 `3B:00`（`reverse`，139 行）。最后几行在 10:23:40–10:24:06，来自 `3B:00` 上的三个 Python 进程，比 `reverse` 结束早一分钟。该节点其余六块 GPU 没有 Xid 109。探针只按 GPU 和错误码给出行数，所以 `5D:00` 那些行的时间不知道。结论：与 B7 相同的 GPU 故障，这次在 `gpu-0913-01`；B11 已解决，该节点继续排除 | verifier 运行根中的 `logs/slurm/node-kernlog-1511481.out` |
+| 2026-10-29 01:06–01:58 | stop-verifier 网格空出的 GPU 分给了 M2 和 M3；它们的 `nice 50` 只是让它们排在我们的 stop-verifier 作业之后。开始时间：M2 `black` 01:06（1511483，`gpu-0913-02`），`reverse` 01:10（1511484，`gpu-0911-03`）；M3 `none` 01:18（1509243，`gpu-0912-02`），`current` 01:42（1509244，`gpu-0911-02`），`oracle` 01:48（1509245，`gpu-0911-03`），`foreign` 01:58（1509246，`gpu-0912-02`），`shuffle` seed 0 01:58（1509247，`gpu-0913-02`）。02:10 时七个作业都在写回合结果，没有一个在被排除的节点上 | — |
 
 ## 结果
 
