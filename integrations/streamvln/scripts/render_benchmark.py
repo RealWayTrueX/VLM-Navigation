@@ -8,8 +8,10 @@ while CUDA matmuls run. It writes no run outputs and its timings are never score
 import argparse
 import json
 import resource
+import sys
 import threading
 import time
+from pathlib import Path
 
 import habitat
 from habitat_baselines.config.default import get_config as get_habitat_config
@@ -46,12 +48,20 @@ def time_scene(env, condition, repeat):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--habitat-config', required=True)
+    parser.add_argument('--streamvln-root', type=Path, default=Path('.'),
+                        help='StreamVLN checkout whose measures the task config names')
     parser.add_argument('--scenes', type=int, default=2, help='Time the first episode of this many scenes')
     parser.add_argument('--repeat', type=int, default=10)
-    parser.add_argument('--gpu', type=int, default=0)
+    parser.add_argument('--gpu', type=int, default=0,
+                        help='Habitat EGL CUDA device; -1 lets EGL pick its first device (e.g. Mesa llvmpipe)')
     parser.add_argument('--cuda-gb', type=float, default=18,
                         help='CUDA memory held during the later passes (about one policy model); 0 skips them')
+    parser.add_argument('--save-frames', type=Path,
+                        help='Save the first RGB (PNG) and depth (NPY) observation of each scene here')
     args = parser.parse_args(argv)
+    # The evaluator registers OracleSuccess and OracleNavigationError on import, from its own directory.
+    sys.path.insert(0, str(args.streamvln_root.resolve() / 'streamvln'))
+    from habitat_extensions import measures  # noqa: F401
     config = get_habitat_config(args.habitat_config)
     with habitat.config.read_write(config):
         config.habitat.simulator.habitat_sim_v0.gpu_device_id = args.gpu
@@ -63,9 +73,16 @@ def main(argv=None):
     env = habitat.Env(config=config, dataset=dataset)
     for episode in dataset.episodes:
         started = time.perf_counter()
-        env.reset()
+        observations = env.reset()
         print(json.dumps({'phase': 'reset', 'scene': episode.scene_id, 'episode_id': episode.episode_id,
                           'wall': time.perf_counter() - started}), flush=True)
+        if args.save_frames:
+            import numpy as np
+            from PIL import Image
+            args.save_frames.mkdir(parents=True, exist_ok=True)
+            stem = args.save_frames / f'{Path(episode.scene_id).stem}_{episode.episode_id}'
+            Image.fromarray(observations['rgb']).save(f'{stem}_rgb.png')
+            np.save(f'{stem}_depth.npy', observations['depth'])
         time_scene(env, 'no CUDA context', args.repeat)
     if args.cuda_gb:
         import torch

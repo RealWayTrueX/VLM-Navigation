@@ -349,7 +349,8 @@ def prepare_run(args):
                        'sim_gpu_ids': args.sim_gpu_ids,
                        'memory_mode': getattr(args, 'memory_mode', memory_probe.DEFAULT_MODE),
                        'memory_seed': int(getattr(args, 'memory_seed', 0)),
-                       'prompt_arm': getattr(args, 'prompt_arm', prompt_arms.DEFAULT_ARM)},
+                       'prompt_arm': getattr(args, 'prompt_arm', prompt_arms.DEFAULT_ARM),
+                       'renderer': getattr(args, 'renderer', 'gpu')},
         'seed_protocol': 'first four SHA256 bytes of decimal base seed + NUL + canonical episode key',
     }
     run.mkdir(parents=True, exist_ok=True)
@@ -393,6 +394,7 @@ def main():
     init.add_argument('--procs-per-gpu', type=int, default=1)
     init.add_argument('--prompt-arm', choices=sorted(prompt_arms.ARMS), default=prompt_arms.DEFAULT_ARM)
     init.add_argument('--launcher', choices=('torchrun', 'procs'), default='torchrun')
+    init.add_argument('--renderer', choices=('gpu', 'llvmpipe'), default='gpu')
     init.add_argument('--save-video', action='store_true')
     init.add_argument('--resume', action='store_true')
     args = parser.parse_args()

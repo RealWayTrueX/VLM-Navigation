@@ -126,6 +126,11 @@ bash scripts/submit_legacy_slurm.sh --gpus-per-job 1 --time 12:00:00 -- \
   --stage full --run-id NAME --procs-per-gpu 3 [--memory-mode MODE] [--resume]
 ```
 
+Hopper GPU（H100/H200）只有极少的单元能做光栅化，在 Madar 上用 GPU 渲染每步约 5 秒。
+`--renderer llvmpipe` 改用 Mesa 的软件光栅器在作业的 CPU 上渲染（策略模型仍在 GPU 上；Basis 纹理与
+NVIDIA 驱动下一样转为 BC7；画面与线程数无关）。它的画面与 GPU 渲染不同，所以渲染器写入指纹，
+llvmpipe 的运行只与 llvmpipe 的运行配对。`integrations/streamvln/slurm/diagnose.sbatch` 可在新机器上测量两种渲染器。
+
 运行指纹记录 GPU 型号与算力版本，`analyze_memory_probe.py` 默认拒绝把不同硬件的运行配对。
 补丁 v4 还在每次生成的 trace 中记录决策对数概率（`decision_logprobs`）：只读取 logits，不改变解码，
 `VLN_DECISION_LOGPROBS=0` 可关闭。

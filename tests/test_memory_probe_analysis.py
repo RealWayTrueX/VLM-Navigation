@@ -25,7 +25,7 @@ def metrics(category, distance=None):
             'distance_to_goal': default if distance is None else distance}
 
 
-def make_run(root, name, mode, episodes, seed=20260915):
+def make_run(root, name, mode, episodes, seed=20260915, renderer=None):
     run = Path(root) / name
     run.mkdir()
     manifest = {'dataset': 'R2R_VLNCE_v1-3', 'split': 'val_unseen', 'episodes': EPISODES}
@@ -34,6 +34,8 @@ def make_run(root, name, mode, episodes, seed=20260915):
                 'config_sha256': 'config', 'model': [], 'model_integrity': None,
                 'parameters': {'num_frames': 32, 'num_history': 8, 'num_future_steps': 4,
                                'model_max_length': 4096, 'seed': seed, 'memory_mode': mode}}
+    if renderer is not None:  # runs from before the renderer option do not record it
+        identity['parameters']['renderer'] = renderer
     signature = fingerprint(identity)
     atomic_json(run / 'run_metadata.json', {'run_id': name, 'config_fingerprint': signature, 'identity': identity})
     for index, (actions, category) in enumerate(episodes):
@@ -172,6 +174,12 @@ class PairedReport(unittest.TestCase):
             analyze(self.baseline, [other], resamples=10)
         report = analyze(self.baseline, [other], resamples=10, allow_protocol_difference=True)
         self.assertEqual(report['probes'][0]['protocol_differences'], ['parameters.seed'])
+
+    def test_renderer_must_match_and_unrecorded_means_gpu(self):
+        report = analyze(self.baseline, [self.probe('probe_gpu', renderer='gpu')], resamples=10)
+        self.assertEqual(report['probes'][0]['protocol_differences'], [])
+        with self.assertRaisesRegex(ValueError, 'not comparable'):
+            analyze(self.baseline, [self.probe('probe_llvmpipe', renderer='llvmpipe')], resamples=10)
 
     def test_cli_writes_private_and_sanitized_outputs_once(self):
         probe = self.probe()

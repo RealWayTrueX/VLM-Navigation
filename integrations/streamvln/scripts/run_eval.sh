@@ -8,7 +8,7 @@ Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1|0
        [--manifest FILE] [--config FILE] [--model DIR] [--sim-gpu-ids 0|0,1]
        [--seed 20260915] [--memory-mode MODE] [--memory-seed 0]
        [--launcher torchrun|procs] [--procs-per-gpu 1] [--prompt-arm none]
-       [--save-video] [--resume] [--foreground] [--preflight-only]
+       [--renderer gpu|llvmpipe] [--save-video] [--resume] [--foreground] [--preflight-only]
 Default is persistent nohup/setsid. --gpus chooses CUDA_VISIBLE_DEVICES;
 --memory-mode other than uniform is a G1 diagnostic intervention (memory_probe.py)
 and never replaces the baseline; uniform reproduces the upstream memory rule.
@@ -21,6 +21,9 @@ Single-card CUDA_VISIBLE_DEVICES=1 maps Torch to cuda:0; EGL mapping must be mea
 --procs-per-gpu ranks can share a GPU. Rank r uses entry r mod N of --gpus, where
 entries index the devices already visible to this script (e.g. Slurm's allocation),
 and --sim-gpu-ids gives one EGL device per --gpus entry (default: the same indices).
+--renderer llvmpipe renders with Mesa's software rasterizer on this job's CPUs instead of
+the NVIDIA EGL driver (Hopper GPUs rasterize on very few units); the policy stays on the GPU.
+Its images differ from GPU rendering, so it is recorded in the fingerprint as its own condition.
 EOF
 }
 stage=one
@@ -36,6 +39,7 @@ memory_seed=0
 launcher=torchrun
 procs_per_gpu=1
 prompt_arm=none
+renderer=gpu
 save_video=0
 resume=0
 foreground=0
@@ -56,6 +60,7 @@ while (($#)); do
     --launcher) launcher=$2; shift 2;;
     --procs-per-gpu) procs_per_gpu=$2; shift 2;;
     --prompt-arm) prompt_arm=$2; shift 2;;
+    --renderer) renderer=$2; shift 2;;
     --save-video) save_video=1; shift;;
     --resume) resume=1; shift;;
     --foreground) foreground=1; shift;;
@@ -75,6 +80,11 @@ IFS=',' read -r -a gpu_list <<< "$gpus"
 [[ "$memory_mode" =~ ^(uniform|none|recent|oracle|foreign|current|shuffle|reverse|black)$ ]] || { echo 'Invalid --memory-mode' >&2; exit 2; }
 [[ "$memory_seed" =~ ^[0-9]+$ ]] || { echo '--memory-seed must be a non-negative integer' >&2; exit 2; }
 [[ "$prompt_arm" =~ ^[A-Za-z0-9_]+$ ]] || { echo 'Invalid --prompt-arm' >&2; exit 2; }
+[[ "$renderer" =~ ^(gpu|llvmpipe)$ ]] || { echo '--renderer must be gpu or llvmpipe' >&2; exit 2; }
+if [[ $renderer == llvmpipe ]]; then
+  mesa_vendor=${VLN_MESA_EGL_VENDOR_JSON:-/usr/share/glvnd/egl_vendor.d/50_mesa.json}
+  [[ -f "$mesa_vendor" ]] || { echo "--renderer llvmpipe needs Mesa's EGL vendor file: $mesa_vendor" >&2; exit 2; }
+fi
 if [[ -z "$manifest" ]]; then
   manifest_stage="$stage"
   [[ "$stage" == one ]] && manifest_stage=1
@@ -83,10 +93,14 @@ fi
 workers=$(( ${#gpu_list[@]} * procs_per_gpu ))
 if [[ -z "$sim_gpu_ids" ]]; then
   # torchrun: rank-local CUDA ordinals 0..N-1; procs: the --gpus entries themselves.
-  if [[ $launcher == torchrun ]]; then sim_gpu_ids=$(seq -s, 0 $(( ${#gpu_list[@]} - 1 ))); else sim_gpu_ids=$gpus; fi
+  # llvmpipe: -1, so EGL takes its first (Mesa software) device instead of a CUDA device.
+  if [[ $renderer == llvmpipe ]]; then sim_gpu_ids=$(printf -- '-1,%.0s' "${gpu_list[@]}"); sim_gpu_ids=${sim_gpu_ids%,}
+  elif [[ $launcher == torchrun ]]; then sim_gpu_ids=$(seq -s, 0 $(( ${#gpu_list[@]} - 1 ))); else sim_gpu_ids=$gpus; fi
 fi
 IFS=',' read -r -a sim_ids <<< "$sim_gpu_ids"
-[[ ${#sim_ids[@]} == "${#gpu_list[@]}" && "$sim_gpu_ids" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo '--sim-gpu-ids must give one integer per --gpus entry' >&2; exit 2; }
+sim_pattern='^[0-9]+(,[0-9]+)*$'
+[[ $renderer == gpu ]] || sim_pattern='^-1(,-1)*$'
+[[ ${#sim_ids[@]} == "${#gpu_list[@]}" && "$sim_gpu_ids" =~ $sim_pattern ]] || { echo '--sim-gpu-ids must give one integer per --gpus entry (-1 with --renderer llvmpipe)' >&2; exit 2; }
 # Devices already visible to this script (e.g. Slurm's allocation); procs entries index this list.
 IFS=',' read -r -a visible <<< "${CUDA_VISIBLE_DEVICES:-}"
 if [[ $launcher == procs && ${#visible[@]} -gt 0 ]]; then
@@ -175,7 +189,8 @@ python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" prepare-run \
   --project-root "$VLN_PROJECT_ROOT" --manifest "$manifest" --config "$config" --model "$model" \
   --run-dir "$run_dir" --gpus "$gpus" --sim-gpu-ids "$sim_gpu_ids" --seed "$seed" \
   --memory-mode "$memory_mode" --memory-seed "$memory_seed" \
-  --launcher "$launcher" --procs-per-gpu "$procs_per_gpu" --prompt-arm "$prompt_arm" "${prepare_flags[@]}"
+  --launcher "$launcher" --procs-per-gpu "$procs_per_gpu" --prompt-arm "$prompt_arm" \
+  --renderer "$renderer" "${prepare_flags[@]}"
 # Do not remove an earlier exitcode until the fingerprint/resume checks pass.
 if [[ -f "$run_dir/exitcode" ]]; then mv "$run_dir/exitcode" "$run_dir/exitcode.previous.$(date +%s)"; fi
 printf '%s\n' "$$" > "$run_dir/supervisor.pid"
@@ -194,11 +209,17 @@ eval_args=(streamvln/streamvln_eval.py --model_path "$model"
   --output_path "$run_dir" --manifest "$run_dir/manifest.json" --seed "$seed"
   --num_frames 32 --num_history 8 --num_future_steps 4 --model_max_length 4096
   --memory_mode "$memory_mode" --memory_seed "$memory_seed" --prompt_arm "$prompt_arm" "${extra[@]}")
+threads=$(( $(nproc) / workers ))
+(( threads > 0 )) || threads=1
+if [[ $renderer == llvmpipe ]]; then
+  # Hiding ASTC keeps habitat-sim's Basis textures in BC7, the format it uses on NVIDIA GPUs.
+  export __EGL_VENDOR_LIBRARY_FILENAMES="$mesa_vendor"
+  export MESA_EXTENSION_OVERRIDE=-GL_KHR_texture_compression_astc_ldr
+  export LP_NUM_THREADS="$threads"
+fi
 set +e
 if [[ $launcher == procs ]]; then
   # One process per rank and no process group; rank r runs on --gpus entry r mod N.
-  threads=$(( $(nproc) / workers ))
-  (( threads > 0 )) || threads=1
   mkdir -p "$run_dir/ranks"
   pids=()
   for ((rank = 0; rank < workers; rank++)); do

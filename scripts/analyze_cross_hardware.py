@@ -114,6 +114,7 @@ def analyze(run_dir, failure_modes_path, resamples=2000, seed=20261027):
         raise ValueError('Only a uniform run can be compared with the formal baseline')
     pairs = pair_runs(rows, failure_modes)
     return {'run_id': metadata['run_id'], 'gpu_hardware': metadata['identity'].get('gpu_hardware'),
+            'renderer': metadata['identity']['parameters'].get('renderer', 'gpu'),
             'reference_run': failure_modes['run'], 'resamples': resamples, 'seed': seed,
             'technical_error_attempts': history['technical_error_attempts'],
             'summary': summarize(pairs, failure_modes, resamples, seed), 'pairs': pairs}

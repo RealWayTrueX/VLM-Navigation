@@ -129,6 +129,12 @@ bash scripts/submit_legacy_slurm.sh --gpus-per-job 1 --time 12:00:00 -- \
   --stage full --run-id NAME --procs-per-gpu 3 [--memory-mode MODE] [--resume]
 ```
 
+Hopper GPUs (H100/H200) rasterize on very few units, and on Madar a GPU-rendered step took about 5 s.
+`--renderer llvmpipe` renders with Mesa's software rasterizer on the job's CPUs instead (the policy stays on
+the GPU; Basis textures stay in BC7 as on NVIDIA drivers; frames do not depend on the thread count). Its
+images differ from GPU rendering, so the renderer enters the fingerprint, and llvmpipe runs pair only with
+llvmpipe runs. `integrations/streamvln/slurm/diagnose.sbatch` measures both renderers on a new machine.
+
 The run fingerprint records GPU model and compute capability, and `analyze_memory_probe.py` refuses to pair
 runs from different hardware by default. Patch v4 also records decision log-probabilities
 (`decision_logprobs`) in every generation trace: it only reads logits and leaves decoding unchanged;

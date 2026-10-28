@@ -40,7 +40,10 @@ PUBLIC_CASE_LIMIT = 48
 # Identity fields that must match for a paired comparison; source files differ by design.
 # gpu_hardware: H200 and RTX 4090 numerics differ, so cross-hardware pairs are refused by default.
 COMPARABLE_IDENTITY = ('annotation_sha256', 'config_sha256', 'model', 'model_integrity', 'gpu_hardware')
-COMPARABLE_PARAMETERS = ('num_frames', 'num_history', 'num_future_steps', 'model_max_length', 'seed')
+# renderer: Mesa llvmpipe and NVIDIA GPU rasterization give different images.
+COMPARABLE_PARAMETERS = ('num_frames', 'num_history', 'num_future_steps', 'model_max_length', 'seed', 'renderer')
+# Runs recorded before a parameter existed used its default.
+PARAMETER_DEFAULTS = {'renderer': 'gpu'}
 
 
 def outcome_category(row):
@@ -135,7 +138,8 @@ def comparability(baseline_identity, probe_identity):
         if stable_identity(baseline_identity, field) != stable_identity(probe_identity, field):
             problems.append(field)
     for field in COMPARABLE_PARAMETERS:
-        if baseline_identity['parameters'].get(field) != probe_identity['parameters'].get(field):
+        default = PARAMETER_DEFAULTS.get(field)
+        if baseline_identity['parameters'].get(field, default) != probe_identity['parameters'].get(field, default):
             problems.append('parameters.' + field)
     return problems
 
