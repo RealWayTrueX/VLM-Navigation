@@ -111,6 +111,7 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 | B6 | Habitat cannot be imported on the compute nodes: the system libstdc++ is older than the one the env's `libLLVM-14` needs | **Resolved** (2026-10-28): preload the env's own libstdc++ (see the run log) |
 | B7 | On H200, every 20-episode M0 run aborts (SIGABRT, no message) and a step takes about 5 s instead of about 0.3 s | **Probably resolved** (2026-10-28): on another node the same code ran 20 GPU-rendered episodes cleanly at 0.20 s per step with identical actions, so node `gpu-0912-04` is excluded from all jobs; confirmation pending from probe 1510006 and M0 1509994. M1–M4 do not start until M0 passes |
 | B8 | Whether formal H200 runs render with Mesa llvmpipe instead of the GPU. It changes the renderer relative to the 4090 runs (M1 would then measure hardware and renderer together) and requires amending the M0 criterion "Habitat's EGL renderer reports NVIDIA" | **Not needed while GPU rendering works on healthy nodes** (see B7). On compute nodes llvmpipe would also need Mesa's software EGL device selected explicitly; any switch would still be the user's decision |
+| B9 | Main result of the course report | **Decided** (2026-10-28, user): the proposal's stop verifier, deadline two weeks or more; pre-registered in its own [record](2026-10-28_stop_verifier.md), paired with M1. The report on Overleaf is restructured around it (main results plus ablations), with the results still to be filled in |
 
 ## Run log
 
