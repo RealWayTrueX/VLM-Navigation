@@ -200,8 +200,12 @@ def score(args):
         gained = sum(p['success_probe'] > p['success_baseline'] for p in pairs)
         lost = sum(p['success_probe'] < p['success_baseline'] for p in pairs)
         d = paired_delta(pairs, 'success', 2000, rng)
+        c = paired_delta(pairs, 'success', 2000, rng, by_scene=True)
         s = paired_delta(pairs, 'spl', 2000, rng)
-        print(f"{args.label} {variant}: dSR {100 * d['delta']:+.2f} [{100 * d['ci95'][0]:+.2f}, {100 * d['ci95'][1]:+.2f}] "
+        print(f"{args.label} {variant}: SR {100 * sum(p['success_baseline'] for p in pairs) / len(pairs):.2f} -> "
+              f"{100 * sum(p['success_probe'] for p in pairs) / len(pairs):.2f}, "
+              f"dSR {100 * d['delta']:+.2f} [{100 * d['ci95'][0]:+.2f}, {100 * d['ci95'][1]:+.2f}] "
+              f"scene CI [{100 * c['ci95'][0]:+.2f}, {100 * c['ci95'][1]:+.2f}] "
               f"+{gained}/-{lost} p={mcnemar_exact(gained, lost):.2g} dSPL {100 * s['delta']:+.2f} | asked {asked}, "
               f"judged {judged}, agreed {agreed}, moved {moved} of {len(pairs)}")
     return 0

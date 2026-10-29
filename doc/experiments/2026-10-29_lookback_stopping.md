@@ -8,7 +8,7 @@ English | [简体中文](2026-10-29_lookback_stopping.zh-CN.md)
 - Date: from 2026-10-29 (Asia/Dubai)
 - Experiment IDs: `SV2-dev` (development on all of val-seen), `SV2-R`, `SV2-E` and `SV2-L` (full runs); paired with `HPC-M1` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline)
-- Status: **development: R and E scored, online checks queued** (2026-10-29 22:15). Gate-off baseline `sv2_dev_none` complete (job 1515699, patch v6). R and E winners chosen offline (R d = 1.0 m, E θ = 0.1); their online checks (jobs 1516100 and 1516101) and the two L development runs (jobs 1515704 and 1515705, patch v7 in its own checkout) wait for a GPU. No full run yet
+- Status: **R tested on val-unseen offline: null** (2026-10-29 23:35). R(1.0), chosen in development (+3.73 points on val-seen), gives −0.16 points [−1.25, +0.87] on all 1,839 val-unseen episodes (49 gained, 52 lost). Stronger judges (Qwen3.5-9B and -27B) did not beat R in development. The online checks, L runs and full runs remain queued for a GPU
 - Review status: draft
 - Background: the [stop verifier](2026-10-28_stop_verifier.md) did not change SR on val-unseen. On 2026-10-29 the user asked for a way to raise SR
 - Maintenance: protocol below written before any SV2 development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -115,6 +115,8 @@ At 22:45 every usable H200 was allocated, and five higher-priority 1–2-CPU job
 | 22:33–22:45 | Qwen2.5-VL-7B on CPU, test on 6 episodes: 5–14 s per call after a 64-s warm-up. In both presentation orders it named the last picture, so the two answers disagreed and the default applied. Informative episodes (the shown views differ in success): RJ(2) 54, RJ(3) 165, LJ(2) 62 and LJ(3) 165 of 753. The judge is asked only there, which leaves SR exact. Development run of the 7B judge started (about 20 s per call). M1's candidate views rendered for the val-unseen test; not inspected | jobs 1516130 (test, cancelled when redundant), 1516141 and 1516142 |
 | 22:43–22:48 | First Qwen3.5-27B development run (jobs 1516240–1516243): even in non-thinking mode the model explained in free text before the JSON, and the 64-token limit cut off every answer (13 episodes judged, none parsed, 60–146 s per call). It was cancelled together with the 9B run (job 1516249), and their answers were moved to `answers/sv2_dev_none/void_truncated/`. Fix (`0a27cf0`): the reply starts with the JSON prefix `{"view": "`, as the 7B judge's own replies do, and 8 new tokens suffice. Resubmitted (jobs 1516253–1516257): every answer parses, 13–38 s per call | jobs 1516240–1516257 |
 | 22:49–22:52 | Returns executed in habitat-sim (`simulate_lookback_returns.py`, `80bcd6b`; jobs 1516258 and 1516259), because a return does not consult the navigator. The recorded actions replayed from the start pose reproduce every recorded trajectory exactly (maximum error 0.0 m in 2,504 episodes). Of the 753 R(1.0) returns on val-seen, 748 (99.3%) land within 0.25 m of the target pose (maximum 1.58 m), and success at the landing pose equals success at the target pose in every episode, so R's offline score is unchanged (+3.73 points, 37 gained, 8 lost). Of all 11,908 candidate returns of both indexes, 97.1% land within 0.25 m. The offline judge scoring now uses the simulated landing poses | jobs 1516258 and 1516259; `judge35/views/*/returns_*.json` |
+| 22:52–23:28 | Judge development runs completed (jobs 1516141 and 1516253–1516257; 7B 46 min on one node, 27B 14–32 min on four, 9B 21 min on one). Scores and choice under "Extension: stronger judges on top of R": no judge variant exceeds R's +3.73 (7B: equal to R, because its two orders almost never agree), so R(1.0) remains the system tested | `judge35/answers/sv2_dev_none` |
+| 23:28–23:33 | R(1.0) scored on val-unseen offline (returns executed in habitat-sim): −0.16 points [−1.25, +0.87], 49 gained, 52 lost, McNemar p = 0.84, ΔSPL −5.06. Consistency check: the stop-pose distance gives the recorded success in all 1,751 stopped episodes | `judge35/views/hpc_m1_uniform_full` |
 
 ## Results
 
@@ -139,6 +141,43 @@ Gate-off baseline `sv2_dev_none`: SR 67.61% (526 of 778), SPL 0.618, OSR 75.84%;
 Under R every episode that ended with STOP (753) returns, so all of them change.
 
 **Reading (development, offline).** Going back 0.75–1.0 m recovers about half of the 64 failures that had been inside the goal radius (OSR − SR = 8.23 points) and costs 5–8 successes. Going back further turns more successes into failures than it recovers. SPL falls by 1.8–3.2 points, because every stop adds the way back. Early stopping changes few episodes and gains about as many as it loses. Both are development estimates on the episodes that chose the settings; the val-unseen runs test them.
+
+### Extension: stronger judges on top of R (development, offline, 2026-10-29 23:25)
+
+All 778 val-seen episodes, paired with `sv2_dev_none`; returns executed in habitat-sim; the judge asked only on informative episodes (SR exact; the default stands in for SPL elsewhere). ΔSR in points with the 95% bootstrap CI over episodes:
+
+| System | Judge | ΔSR [95% CI] | Gained / lost | McNemar p | ΔSPL | Informative asked / agreed |
+| --- | --- | --- | --- | --- | --- | --- |
+| **R (d = 1.0 m)** | — | **+3.73 [+2.18, +5.40]** | 37 / 8 | 1.5 × 10⁻⁵ | −3.24 | — |
+| RJ(2) | Qwen2.5-VL-7B | +3.73 [+2.18, +5.40] | 37 / 8 | 1.5 × 10⁻⁵ | −3.24 | 54 / 0 |
+| RJ(3) | Qwen2.5-VL-7B | +3.73 [+2.18, +5.40] | 37 / 8 | 1.5 × 10⁻⁵ | −3.25 | 165 / 3 |
+| RJ(2) | Qwen3.5-9B | +3.34 [+1.80, +5.01] | 34 / 8 | 6.9 × 10⁻⁵ | −3.55 | 54 / 8 |
+| RJ(3) | Qwen3.5-9B | +2.96 [+1.41, +4.63] | 33 / 10 | 6.1 × 10⁻⁴ | −3.75 | 165 / 45 |
+| RJ(2) | Qwen3.5-27B | +2.96 [+1.41, +4.63] | 31 / 8 | 2.9 × 10⁻⁴ | −3.81 | 54 / 13 |
+| RJ(3) | Qwen3.5-27B | +2.83 [+1.29, +4.50] | 34 / 12 | 0.0016 | −3.84 | 165 / 49 |
+| LJ(2) | Qwen2.5-VL-7B | 0.00 | 0 / 0 | 1.0 | 0.00 | 62 / 1 |
+| LJ(3) | Qwen2.5-VL-7B | 0.00 | 0 / 0 | 1.0 | 0.00 | 165 / 0 |
+| LJ(2) | Qwen3.5-9B | +0.64 [+0.13, +1.29] | 5 / 0 | 0.062 | +0.48 | 62 / 10 |
+| LJ(3) | Qwen3.5-9B | +0.39 [−0.26, +1.16] | 5 / 2 | 0.45 | +0.13 | 165 / 33 |
+| LJ(2) | Qwen3.5-27B | +0.77 [+0.26, +1.41] | 6 / 0 | 0.031 | +0.53 | 62 / 15 |
+| LJ(3) | Qwen3.5-27B | +0.39 [−0.26, +1.16] | 6 / 3 | 0.51 | +0.04 | 165 / 49 |
+
+**Judge behaviour** (RJ(3), 165 informative episodes): the two presentation orders agreed in 3 episodes with the 7B judge, 45 with 9B and 49 with 27B. The same picture position was named in both orders, so that the answers pointed to different views (position bias), in 136, 92 and 94 episodes. Of the agreed views, 3 of 3, 36 of 45 and 39 of 49 lay inside the goal radius. Median seconds per call on CPU: 17.5, 6.2 and 15.3.
+
+**Reading and choice (written before any val-unseen look-back score).** The newer judges agree far more often than the 7B one, which almost always names the last picture, and most of their agreed views are inside the radius. That is not enough to beat the fixed retreat. Where the R target is inside and the stop outside, they often agree on the stop view and so undo R's gains (27B RJ(2): 31 gained instead of 37); the keyframes further back that they pick are often outside. Views 1–2 m apart look alike, and whether the agent is within 3 m of the goal cannot be read off them. No judge variant reaches R's +3.73, so by the rule **R(1.0) remains the system tested**.
+
+### Test: R(1.0) on all 1,839 val-unseen episodes (offline, 2026-10-29 23:30)
+
+Scored on M1's recorded trajectories as amended at 22:50: the return to every R target executed in habitat-sim (1,715 of 1,751 returns, 97.9%, land within 0.25 m of the target pose; maximum 3.12 m; success at the landing pose equals success at the target pose in every episode), success from the navmesh distance at the landing pose. Consistency: in all 1,751 episodes that ended with STOP, the distance at the recorded stop pose gives the recorded success.
+
+| System | SR | ΔSR [95% CI] | Scene CI | Gained / lost | McNemar p | ΔSPL |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 (baseline) | 56.39 | — | — | — | — | — |
+| R (d = 1.0 m) | 56.23 | −0.16 [−1.25, +0.87] | [−1.87, +1.83] | 49 / 52 | 0.84 | −5.06 |
+
+**Primary result: no improvement.** The CI includes 0 and McNemar p = 0.84, so by the rule fixed in advance the result is null. The development gain (+3.73 points on val-seen) does not carry over to unseen houses.
+
+**Why (analysis written after the test).** The navigator stops less precisely in unseen houses. Of its successful stops, 14.6% are 2–3 m from the goal on val-unseen against 8.0% on val-seen, so going back 1 m leaves the goal radius in 52 of 1,037 successes (5.0%) against 8 of 526 (1.5%). And it overshoots further: R recovers 49 of the 136 failures that had been inside the radius (36%) against 37 of 64 (58%). Development on val-seen, where the navigator was trained, therefore overstated the benefit; the pre-registered split caught this before any claim.
 
 ## Evidence, conclusions and limitations
 
