@@ -8,7 +8,7 @@ English | [简体中文](2026-10-28_stop_verifier.zh-CN.md)
 - Date: from 2026-10-28 (Asia/Dubai)
 - Experiment IDs: `SV-dev` (development), `SV-R` and `SV-J` (full runs); paired with `HPC-M1` and compared with `HPC-M4` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline), with `diagnostic` ablations
-- Status: **development finished; full runs queued** (2026-10-29 02:08): GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria, and v3's grid was cancelled before any run started. v6 passed (2026-10-28 16:27). The development grid with v6 finished on 2026-10-29 at 02:03, and the settings for the full runs were chosen by the rule fixed in advance (see "Settings chosen on the development grid"). No setting raised SR on the development episodes (see "Results"). The two development ablations finished on 2026-10-29 at 03:43, and neither raised SR (see "Ablations on the development episodes"). Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
+- Status: **finished: no improvement** (2026-10-29 10:50): GPU smoke test passed (2026-10-28 10:06). After it the checklist prompt was revised five times, to `sv-prompts-v2` … `sv-prompts-v6` (see "Changes after the GPU smoke test"). v3, v4 and v5 failed their checklist criteria, and v3's grid was cancelled before any run started. v6 passed (2026-10-28 16:27). The development grid with v6 finished on 2026-10-29 at 02:03, and the settings for the full runs were chosen by the rule fixed in advance (see "Settings chosen on the development grid"). No setting raised SR on the development episodes (see "Results"). The two development ablations finished on 2026-10-29 at 03:43, and neither raised SR (see "Ablations on the development episodes"). The full runs finished at 07:23 (SV-R) and 08:03 (SV-J); neither changed SR against M1 (see "Full runs" and "Evidence, conclusions and limitations"). Systems B (HPC-M1) and T (HPC-M4) are done (see the HPC record)
 - Review status: draft
 - Background: course proposal *Fine-Grained Language Navigation with JEPA-Based Visual Memory and Goal Verification* (2026-09-18); the user chose its goal verification as the course report's main result (2026-10-28)
 - Maintenance: protocol below written before any development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -200,6 +200,8 @@ The smoke test (run log, 10:06) checks engineering only. Its navigation outcomes
 | 02:40–02:46 | The full runs started about ten hours before Slurm's estimate: SV-R at 02:40 on `gpu-0911-01`, SV-J at 02:46 on `gpu-0911-03`. At 03:52 they had completed 434 and 377 of the 1,839 episodes (progress only, no outcome read) | jobs 1514022, 1514023 |
 | 03:12–03:43 | The ablation job ran on `gpu-0911-02` in 31 minutes. Engineering checks before any outcome was read: both runs completed 121 of 121 episodes with exit 0 and no technical error, and in every episode the actions before the first proposed stop equal the baseline's | job 1514024; `analysis_checks/engineering_1514024.json` |
 | 03:50 | Verdict audit of the ablation's service log, split by variant. `current_only`: 121 stage-1 replies, all parsed, no "contradicted". `arrival_only`: 121 stage-1 and 85 stage-2 replies, all parsed; "contradicted" for arrival 9 times, all at stage 1. Outcomes under "Ablations on the development episodes" | `outputs/verifier_service_1514024/audit/requests.jsonl` |
+| 07:23–08:03 | Full runs ended: SV-R at 07:23 on `gpu-0911-01` after 4 h 43 min, SV-J at 08:03 on `gpu-0911-03` after 5 h 17 min, both `COMPLETED` with exit 0 | jobs 1514022, 1514023 |
+| 10:35–10:50 | Engineering checks before any outcome was read: both runs completed 1,839 of 1,839 episodes with exit 0 and no technical error, their identities are comparable with M1's, and in every episode the actions before the first proposed stop equal M1's (`prefix_mismatches` 0). Then the analysis against M1 and the paired V-J − V-R comparison (same bootstrap seed); outcomes under "Full runs" | `analysis_checks/engineering_full_v6.json` |
 
 ## Results
 
@@ -247,6 +249,37 @@ Each run changes one thing in V-J with the chosen settings (JEPA τ 0.90, N 16, 
 
 **Reading (development episodes only).** That the checklist judge never answers "contradicted" depends on the prompt: without the checklist the same judge sometimes does. Those answers are no sign of failure here, though: 2 of the 9 rejected stops would have failed, against 30 of all 121 first stops. The timings come from different jobs and nodes and include parts that were not broken down (sending keyframes to the service, the V-JEPA embedding of every keyframe in JEPA mode, the checklist call).
 
+### Full runs (SV-R and SV-J: 1,839 val-unseen episodes, 2026-10-29)
+
+Paired with M1 (`hpc_m1_uniform_full`: SR 56.39%, SPL 0.501), with 95% bootstrap CIs over episodes and over scene clusters (report `analysis_checks/engineering_full_v6.json`):
+
+| Endpoint | SV-R (recent) | SV-J (JEPA τ 0.90) |
+| --- | --- | --- |
+| SR | 56.44% | 56.33% |
+| ΔSR, points: episodes; scene clusters | +0.05 [0.00, +0.16]; [0.00, +0.16] | −0.05 [−0.22, +0.11]; [−0.25, +0.12] |
+| Exact McNemar p (episodes gained / lost) | 1.0 (1 / 0) | 1.0 (1 / 2) |
+| ΔSPL | +0.0003 [−0.0005, +0.0015] | −0.0007 [−0.0024, +0.0010] |
+| Rejected stops (of them < 3 m from the goal) | 7 (3) | 9 (5) |
+| Corrected episodes; false rejections that still succeeded | 1; 3 of 3 | 1; 3 of 5 |
+| Seconds per episode (M1: 20.5) | 27.1 | 30.4 |
+| Seconds of verification calls per episode | 2.05 | 2.08 |
+
+The primary endpoint, ΔSR(V-J − B), is −0.05 points [−0.22, +0.11] with McNemar p = 1.0: **no improvement**. ΔSR(V-J − V-R) is −0.11 points [−0.27, 0.00] (scene clusters [−0.28, 0.00]), with 0 episodes gained and 2 lost (p = 0.5): **retrieval does not help**. Both outcomes were predicted before the runs (see "Settings chosen on the development grid").
+
+Verdicts on the 1,751 first proposed stops (88 episodes never stopped):
+
+| Evidence | Unresolved first stops | Of the 714 failing stops (≥ 3 m) | Of the 1,037 succeeding stops | Failing among the unresolved |
+| --- | --- | --- | --- | --- |
+| recent | 739 | 397 (55.6%) | 342 (33.0%) | 53.7% |
+| JEPA τ 0.90 | 731 | 383 (53.6%) | 348 (33.6%) | 52.4% |
+
+In both arms 1,152 of the 1,751 first stops went on to stage 2. The judge answered "contradicted" at 7 (SV-R) and 9 (SV-J) first stops, 3 and 5 of them within 3 m of the goal.
+
+**Reading.** On val-unseen an unresolved verdict carries more information than on the development episodes (53–54% of the flagged stops fail, against 41% of all stops), but far less than rejecting them would need. As specified, the gate can only accept a stop or send the agent onward. Neither helps the largest group of stop failures: in 134 of M1's val-unseen episodes the agent passed through the goal circle and stopped outside it, and going onward takes it further away.
+
 ## Evidence, conclusions and limitations
 
-None yet.
+- **Conclusion (endpoints fixed in advance).** The training-free stop verifier (frozen Qwen2.5-VL-7B judge, V-JEPA 2.1 keyframe memory, checklist prompts `sv-prompts-v6`) does not change SR on R2R-CE val-unseen: ΔSR −0.05 points [−0.22, +0.11] with JEPA-retrieved evidence and +0.05 [0.00, +0.16] with the two latest keyframes. JEPA retrieval does not beat the latest keyframes (−0.11 [−0.27, 0.00]). With the settings chosen on development, the gate acts only on "contradicted" verdicts. These were rare (7–9 of 1,751 stops) and unreliable (3–5 of them at stops that would have succeeded).
+- **Why, from development and full runs.** (1) Absolute verdicts: with the checklist the judge almost never answers "contradicted"; without it, it does, but as often at succeeding stops as at failing ones (ablation). (2) "Unresolved" is a weak sign of failure on both splits. (3) A rejected stop seldom becomes a success, because the policy's continuation after a wrong stop seldom reaches the goal (development grid).
+- **Limitations.** One judge (7B) and one prompt family were tried. The GPU checklists had one generic condition above the limit (run log, 16:43–17:17). Development used 121 val-seen episodes in 6 scenes. Timings come from shared nodes. val-unseen was used once, for the two full runs.
+- **What this does not show.** It does not show that stop verification cannot help a frozen policy. It shows that this gate does not, because it can only accept a stop or send the agent onward. A follow-up that changes where the agent stops has its own record ([look-back stopping](2026-10-29_lookback_stopping.md)).
