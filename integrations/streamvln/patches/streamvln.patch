@@ -1,5 +1,5 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..8c9cbfd 100644
+index d0e8499..50d215f 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
 @@ -8,6 +8,21 @@ import copy
@@ -596,7 +596,7 @@ index d0e8499..8c9cbfd 100644
 +                self.lookback.add_keyframe(step_id, rgb)
 +                stop_masked = self.stop_gate.stop_masked(step_id)
 +                gate_generation = {'bad_words_ids': [self.action_token_ids['STOP']]} if stop_masked else {}
-+                if self.hidden_layers:
++                if getattr(self, 'hidden_layers', None):
 +                    for kept in self.hidden_calls.values():
 +                        kept.clear()
 +                torch.cuda.synchronize(self.device)
@@ -623,7 +623,7 @@ index d0e8499..8c9cbfd 100644
 +                offset = step_id % self.num_future_steps if self.stop_gate.active else 0
 +                chunk_limit = self.num_future_steps - offset if offset else None
 +                logprobs = self._decision_logprobs(outputs)
-+                if self.hidden_layers:
++                if getattr(self, 'hidden_layers', None):
 +                    self._keep_hidden(step_id, logprobs)
 +                append_jsonl(self.trace_path, dict(self._record_identity(),
 +                    status='generation', step=step_id, raw_text=llm_outputs,
