@@ -64,8 +64,15 @@ def views(entry, variant):
     return (sorted(chosen) + [stop], stop) if chosen else None
 
 
+ANSWER_PREFIX = '{"view": "'  # Qwen3.5 explains before answering; the prefix makes it answer at once
+
+
 class Qwen35Judge:
-    """Qwen3.5 (unified vision-language) in non-thinking mode, greedy; the 640x480 views are not resized."""
+    """Qwen3.5 (unified vision-language) in non-thinking mode, greedy; the 640x480 views are not resized.
+
+    Without a prefix the model writes free text before the JSON and a short token limit cuts the answer
+    off; with `prefix` the reply starts with it (as the 7B judge's own replies do) and a few tokens suffice.
+    """
 
     def __init__(self, model_dir, device='cpu', threads=None):
         import torch
@@ -76,15 +83,16 @@ class Qwen35Judge:
         self.processor = AutoProcessor.from_pretrained(model_dir)
         self.model = AutoModelForImageTextToText.from_pretrained(model_dir, dtype=torch.bfloat16).to(device).eval()
 
-    def ask(self, prompt, images=()):
+    def ask(self, prompt, images=(), prefix=''):
         content = [{'type': 'image'} for _ in images] + [{'type': 'text', 'text': prompt}]
         text = self.processor.apply_chat_template([{'role': 'user', 'content': content}], tokenize=False,
-                                                  add_generation_prompt=True, enable_thinking=False)
+                                                  add_generation_prompt=True, enable_thinking=False) + prefix
         inputs = self.processor(text=[text], images=list(images) or None, return_tensors='pt').to(self.device)
         with self.torch.inference_mode():
-            output = self.model.generate(**inputs, max_new_tokens=64, do_sample=False,
+            output = self.model.generate(**inputs, max_new_tokens=8 if prefix else 256, do_sample=False,
                                          temperature=None, top_p=None, top_k=None)
-        return self.processor.batch_decode(output[:, inputs['input_ids'].shape[1]:], skip_special_tokens=True)[0].strip()
+        reply = self.processor.batch_decode(output[:, inputs['input_ids'].shape[1]:], skip_special_tokens=True)[0]
+        return (prefix + reply).strip()
 
 
 def load_judge(kind, model_dir, threads):
@@ -131,7 +139,8 @@ def ask_all(args):
                     for presented in (order, order[::-1]):
                         prompt = verifier_prompts.lookback_prompt(entry['instruction'], len(presented))
                         start = time.time()
-                        text = judge.ask(prompt, [images[s] for s in presented])
+                        text = (judge.ask(prompt, [images[s] for s in presented], prefix=ANSWER_PREFIX)
+                                if args.judge == 'qwen3.5' else judge.ask(prompt, [images[s] for s in presented]))
                         view = verifier_prompts.parse_view(text, len(presented))
                         answers.append({'order': presented, 'raw': text, 'seconds': round(time.time() - start, 2),
                                         'step': None if view is None else presented[view]})
