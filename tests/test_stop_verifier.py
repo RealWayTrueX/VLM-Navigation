@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'integrations/streamvln/scripts'))
 import prepare_sv_dev  # noqa: E402
+import prepare_sv2_dev  # noqa: E402
 import stop_gate  # noqa: E402
 import sv_checklists  # noqa: E402
 import verifier_prompts as vp  # noqa: E402
@@ -117,6 +118,15 @@ class DevelopmentEpisodes(unittest.TestCase):
         drawn, chosen = prepare_sv_dev.select(self.episodes(40))
         self.assertEqual(len(chosen), 150)
         self.assertEqual(drawn, prepare_sv_dev.select(self.episodes(5))[0])  # the scene draw comes first
+
+    def test_sv2_keeps_every_scene_and_episode_in_numeric_order(self):
+        scenes, chosen = prepare_sv2_dev.select_all(self.episodes(40))
+        self.assertEqual(len(scenes), 12)
+        self.assertEqual(len(chosen), 480)
+        self.assertEqual([int(e['episode_id']) for e in chosen], sorted(int(e['episode_id']) for e in chosen))
+        _, dev = prepare_sv_dev.select(self.episodes(5))
+        self.assertTrue({e['episode_id'] for e in dev} <= {e['episode_id'] for e in prepare_sv2_dev.select_all(
+            self.episodes(5))[1]})
 
     def test_checklists_per_prompt_version_on_val_seen_only(self):
         class Judge:
