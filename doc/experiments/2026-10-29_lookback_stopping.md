@@ -115,6 +115,7 @@ The user asked for a method that improves the result, not an analysis. The exter
 - **Test.** Leave one val-unseen house out (11 folds), as in extension 2. The held-out outcomes are combined and paired with M1 over all 1,839 episodes, with the endpoints and the improvement rule of the main protocol.
 - **Caveats.** Designed after the results above. Its cost is one GPU re-run of the baseline, which is also an online determinism check of M1.
 - **Contingency (added 2026-10-30 02:50, before any probe analysis).** If `probe_m1_b` and `probe_m1_c` have not both finished by 06:00, the probe is analysed on the thirds that have finished; the test then pairs only their episodes with M1, and the record states which thirds were used. Third a finished at 02:43: 613 of 613 episodes, every action sequence equal to M1's, 613 hidden-state files.
+- **Amended 02:55, before any probe analysis.** The scheduler expects `probe_m1_b` and `_c` to start at about 17:00, so the probe is analysed now on third a (613 episodes), as a preliminary result. When b and c finish, the same procedure on all three thirds gives the final result; both are reported. A blind engineering run of `probe_lookback.py` on third a (job 1516792: exit 0 in 292 s, 11 folds; outcome lines discarded) preceded this.
 
 ## Reproducible setup
 
