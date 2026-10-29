@@ -8,7 +8,7 @@ English | [简体中文](2026-10-29_lookback_stopping.zh-CN.md)
 - Date: from 2026-10-29 (Asia/Dubai)
 - Experiment IDs: `SV2-dev` (development on all of val-seen), `SV2-R`, `SV2-E` and `SV2-L` (full runs); paired with `HPC-M1` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline)
-- Status: **protocol written; development data in preparation** (2026-10-29 11:00): the val-seen scenes are being downloaded. No SV2 development run exists yet
+- Status: **protocol written; development baseline queued** (2026-10-29 11:20): the val-seen scenes are in place and `sv2_dev_none` waits for a GPU. Patch v7 is written and tested but not deployed. No SV2 development result exists yet
 - Review status: draft
 - Background: the [stop verifier](2026-10-28_stop_verifier.md) did not change SR on val-unseen. On 2026-10-29 the user asked for a way to raise SR
 - Maintenance: protocol below written before any SV2 development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -74,6 +74,8 @@ These numbers chose the mechanism, not its settings. The settings are chosen bel
 | --- | --- | --- |
 | 10:30–10:47 | Exploratory look at `sv_dev_none` after the stop-verifier full runs: per-step geodesic distances from the navmesh, the overshoot pattern and the offline retreat and early-stop scores under "Why this mechanism". Scratch analysis, not used to choose settings | `analysis_checks/wb_opportunity_sv_dev_none.json` |
 | 10:48 | Development manifest written: all 778 val-seen episodes in 53 scenes (`prepare_sv2_dev.py` at `f6d2a63`). Download of the 47 missing scenes started | `configs/manifests/sv2_dev.json`; `mp3d-staging-sv2/download.log` |
+| 11:09 | The 47 scenes downloaded (3.5 GB in 18 minutes, no error) and moved into the shared scene folder, which now holds 64 scenes. Preflight of `sv2_dev.json` passed (778 episodes). Gate-off run `sv2_dev_none` submitted with patch v6, the M1 layout and a 4-hour limit | job 1514688 |
+| 11:10–11:18 | Patch v7 written (`81e500b`): look-back modes retreat, early and judge (`lookback.py`), the service's look-back operation and prompt `lb-prompts-v1` (hash `0358684b…`; the stop verifier's prompt hash `26b6174d…` is unchanged) and `analyze_lookback.py`. On Madar, from a scratch copy: 202 unit tests pass in the evaluation environment and 29 stop-verifier tests in the verifier environment. The CPU replay harness (v6 against v7, 19 tests) passes. It shows that v7 with look-back off reproduces v6's model inputs and actions, and that a return lands on its target pose. Not deployed yet: the verifier checkout stays at v6 while job 1514688 is queued or running | — |
 
 ## Results
 
