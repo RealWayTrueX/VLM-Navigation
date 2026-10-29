@@ -158,6 +158,14 @@ def score(args):
     index = {e['episode_key']: e for part in sorted(args.index_dir.glob('index_*of*.json'))
              for e in json.loads(part.read_text())['episodes']}
     run_rows = json.loads((args.index_dir / 'baseline_outcomes.json').read_text())  # every episode of the run
+    # Landing poses of the returns executed in habitat-sim (simulate_lookback_returns.py), where available;
+    # otherwise the target pose stands in for the landing pose.
+    landed = {}
+    for part in sorted(args.index_dir.glob('returns_*of*.json')):
+        for key, value in json.loads(part.read_text()).items():
+            for step, ret in value['returns'].items():
+                landed[(key, step)] = ret
+    print(f'simulated returns available: {len(landed)}')
     answers = {}
     for path in sorted(args.output.glob(f'answers_{args.label}_*.jsonl')):
         for record in map(json.loads, path.open()):
@@ -181,7 +189,9 @@ def score(args):
                 agreed += bool(record.get('agreed'))
                 if step != entry['stop'] and entry['stop'] + entry['return_actions'][str(step)] + 1 <= MAX_STEPS:
                     moved += 1
-                    success = float(entry['goal_distance'][str(step)] < GOAL_RADIUS_M)
+                    ret = landed.get((key, str(step)))
+                    distance = ret['landing_goal_distance'] if ret else entry['goal_distance'][str(step)]
+                    success = float(distance < GOAL_RADIUS_M)
                     walked = entry['path_length'] + entry['path_back'][str(step)]
                     spl = success * entry['shortest'] / max(walked, entry['shortest']) if entry['shortest'] > 0 else success
             pairs.append({'episode_key': key, 'scene': json.loads(key)[2], 'success_baseline': base['success'],
