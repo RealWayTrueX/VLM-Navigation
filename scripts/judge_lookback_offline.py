@@ -12,7 +12,10 @@ the same view, the agent goes there; otherwise it takes the variant's default. V
         each other; default: stay (as in L).
 
 Writes one JSON line per episode and variant (resumable, shardable). --score prints the paired result
-of each variant against the gate-off run, from the index's true goal distances.
+of each variant against the gate-off run, from the index's true goal distances. With --informative-only
+the judge is asked only where the shown views differ in success (some inside the goal radius, some
+outside); elsewhere every answer gives the same success, so SR is exact and the default stands in
+for SPL.
 """
 import argparse
 import json
@@ -115,6 +118,10 @@ def ask_all(args):
                 record = {'episode_key': entry['episode_key'], 'variant': variant, 'judge': args.label}
                 if shown is None:
                     record.update(shown=None, answers=[], chosen=None)
+                elif args.informative_only and len({entry['goal_distance'][str(s)] < GOAL_RADIUS_M
+                                                     for s in shown[0]}) == 1:
+                    record.update(shown=shown[0], default=shown[1], answers=[], chosen=shown[1], agreed=False,
+                                  skipped='uninformative')
                 else:
                     order, default = shown
                     images = {s: Image.open(args.index_dir / 'frames' / f"{entry['name']}_step{s:03d}.png").convert('RGB')
@@ -146,7 +153,7 @@ def score(args):
         for record in map(json.loads, path.open()):
             answers[(record['episode_key'], record['variant'])] = record
     for variant in args.variants:
-        pairs, asked, agreed, moved = [], 0, 0, 0
+        pairs, asked, agreed, moved, judged = [], 0, 0, 0, 0
         for key, base in sorted(run_rows.items()):
             entry, record = index.get(key), answers.get((key, variant))
             success, spl = base['success'], base['spl']
@@ -157,6 +164,7 @@ def score(args):
                     entry['retreat_target'] if variant.startswith('rj') and entry['retreat_target'] is not None
                     else entry['stop'])
                 asked += record['shown'] is not None
+                judged += bool(record['answers'])
                 agreed += bool(record.get('agreed'))
                 if step != entry['stop'] and entry['stop'] + entry['return_actions'][str(step)] + 1 <= MAX_STEPS:
                     moved += 1
@@ -172,7 +180,7 @@ def score(args):
         s = paired_delta(pairs, 'spl', 2000, rng)
         print(f"{args.label} {variant}: dSR {100 * d['delta']:+.2f} [{100 * d['ci95'][0]:+.2f}, {100 * d['ci95'][1]:+.2f}] "
               f"+{gained}/-{lost} p={mcnemar_exact(gained, lost):.2g} dSPL {100 * s['delta']:+.2f} | asked {asked}, "
-              f"agreed {agreed}, moved {moved} of {len(pairs)}")
+              f"judged {judged}, agreed {agreed}, moved {moved} of {len(pairs)}")
     return 0
 
 
@@ -186,6 +194,7 @@ def main(argv=None):
     parser.add_argument('--variants', nargs='+', default=['rj:2', 'rj:3', 'lj:2', 'lj:3'])
     parser.add_argument('--shard', default='0/1')
     parser.add_argument('--threads', type=int)
+    parser.add_argument('--informative-only', action='store_true')
     parser.add_argument('--score', action='store_true')
     args = parser.parse_args(argv)
     return score(args) if args.score else ask_all(args)
