@@ -22,7 +22,19 @@ from analyze_benchmark import read_verified_run  # noqa: E402
 import analyze_lookback as al  # noqa: E402
 
 
-def candidates(row, distances, decision_steps, distance, window):
+def decision_steps(run_dir):
+    """{episode key: set of steps with a navigator decision call}, from the traces of any patch version."""
+    found = {}
+    for path in sorted(Path(run_dir).glob('trace_rank_*.jsonl')):
+        with path.open() as stream:
+            for line in stream:
+                row = json.loads(line)
+                if row.get('status') == 'generation':
+                    found.setdefault(row['episode_key'], set()).add(int(row['step']))
+    return found
+
+
+def candidates(row, distances, called, distance, window):
     """(stop step, retreat target, [(keyframe step, path back in m)]) of one episode, or None."""
     if row['termination_reason'] == 'max_episode_steps':
         return None
@@ -30,7 +42,7 @@ def candidates(row, distances, decision_steps, distance, window):
     positions = [state['position'] for state in row['trajectory'][:stop + 1]]
     back = al.lookback.path_back(positions)
     target = al.lookback.retreat_target(positions, distance)
-    keyframes = [(k, back[k]) for k in sorted(decision_steps) if k < stop and back[k] <= window]
+    keyframes = [(k, back[k]) for k in sorted(called) if k < stop and back[k] <= window]
     steps = sorted({stop, *(k for k, _ in keyframes), *([] if target is None else [target])})
     plans = {s: 0 if s == stop else len(al.lookback.return_actions(row['actions'][:stop], positions, s)) for s in steps}
     return stop, target, keyframes, back, steps, plans
@@ -50,7 +62,7 @@ def main(argv=None):
 
     _, rows, _ = read_verified_run(args.run)
     geometry = al.episode_geometry(rows, args.data_root)
-    decisions = al.stop_probabilities(args.run)
+    decisions = decision_steps(args.run)
     scenes = sorted({json.loads(r['episode_key'])[2] for r in rows})
     mine = {scene for index, scene in enumerate(scenes) if index % shards == shard}
     frames = args.output / 'frames'
@@ -75,7 +87,7 @@ def main(argv=None):
             if key[2] != scene:
                 continue
             g = geometry[row['episode_key']]
-            found = candidates(row, g['distances'], decisions.get(row['episode_key'], {}), args.distance, args.window)
+            found = candidates(row, g['distances'], decisions.get(row['episode_key'], set()), args.distance, args.window)
             if found is None:
                 continue
             stop, target, keyframes, back, steps, plans = found
