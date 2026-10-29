@@ -187,7 +187,7 @@ def online(baseline_dir, run_dir, resamples=2000, seed=20261028):
                 'mean_return_actions': mean(e['return_actions'] for e in returns),
                 'landing_within_0_25_m': mean(error < 0.25 for error in landing),
                 'landing_error_max_m': max(landing) if landing else None,
-                'target_inside_radius': sum(1 for e in returns if e.get('goal_distance_at_landing_m', math.inf) < GOAL_RADIUS_M)},
+                'landing_inside_radius': sum(1 for e in returns if e.get('goal_distance_at_landing_m', math.inf) < GOAL_RADIUS_M)},
         judge=None if settings['mode'] != 'judge' else {
             'asked': len(answers), 'agreed': sum(a[0]['step'] == a[1]['step'] for a in answers if len(a) == 2),
             'chosen_earlier_view': sum(e.get('target_step') is not None for e in events),
