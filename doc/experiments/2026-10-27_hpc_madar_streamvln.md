@@ -9,7 +9,7 @@ English | [简体中文](2026-10-27_hpc_madar_streamvln.zh-CN.md)
 - Branch: `hpc-madar`, created from `main@5af700e` merged with `online-debug@c312f83` (the G1 evaluator patch, `memory_probe.py` and the paired analysis live on `online-debug`)
 - Experiment IDs: `HPC-M0` to `HPC-M3`, see the sub-experiment table
 - Category: M0 `diagnostic`; M1 `baseline` (cross-hardware reproduction); M2 and M3 `diagnostic` (G1 memory interventions, `modified_config`: memory-slot content only)
-- Status: **in progress**: M0 passed (2026-10-28 07:27). M1, M2 shuffle seed 1 and M4 finished on 2026-10-28 and are analysed (see "Results"): M1 is equivalent to the 4090 baseline, and M4 does not replicate ReInsVLN's gain. M2 black and reverse and four of the five M3 jobs finished on 2026-10-29 and are analysed (see "Results"); M3 `none` is still running
+- Status: **M0–M4 complete** (2026-10-29 17:05): M0 passed (2026-10-28 07:27). M1, M2 shuffle seed 1 and M4 finished on 2026-10-28 and are analysed (see "Results"): M1 is equivalent to the 4090 baseline, and M4 does not replicate ReInsVLN's gain. M2 black and reverse and all five M3 jobs finished on 2026-10-29 and are analysed (see "Results"): the H200 ladder replicates the 4090 ladder in every mode
 - Background: [project memory section 9](../PROJECT_MEMORY.md), [G1 record](2026-10-10_g1_memory_probe.md), [memory survey section 7.2](../research/memory_survey.zh-CN.md)
 - Review status: draft
 - Maintenance: this file is the running record for the whole HPC series. Each completed step adds one row to the run log; results and conclusions are written only after the run has finished and been checked. The Chinese and English versions are kept in sync.
@@ -29,7 +29,7 @@ Madar's GPU partition has 9 nodes with 8 H200 GPUs (141 GB) each, a 3-day job li
 | M0 | Environment and pipeline acceptance: environment checks, model load, rendering, 1 episode, 20 episodes; launch-layout invariance check | diagnostic | 1 / 20 | — | **passed** (2026-10-28, attempt 3) |
 | M1 | Full `uniform` on H200 plus a cross-hardware comparison with the formal 4090 baseline | baseline (reproduction) | full (1,839) | 4090 run `r2r_baseline_20260916_full` | **done** (job 1509214): equivalent within ±2 pp, see "Results" |
 | M2 | The three remaining G1 modes, in the order `black` → `shuffle` seed 1 → `reverse` | diagnostic | full | M1 (same hardware and software stack) | **done**: shuffle seed 1 (1509216), black (1511483) and reverse (1511484), the last two resubmitted with `--resume` after B11; see "Results" |
-| M3 | Re-run the 5 completed G1 modes (`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0) on H200 for a complete 8-mode ladder on one machine; the 4090 results become a cross-hardware replication | diagnostic | full | M1 | `oracle`, `foreign`, `current` and `shuffle` seed 0 **done** (1509245, 1509246, 1509244, 1509247; see "Results"); `none` running (1509243) |
+| M3 | Re-run the 5 completed G1 modes (`none` / `oracle` / `foreign` / `current` / `shuffle` seed 0) on H200 for a complete 8-mode ladder on one machine; the 4090 results become a cross-hardware replication | diagnostic | full | M1 | all five **done** (`none` 1509243, `current` 1509244, `oracle` 1509245, `foreign` 1509246, `shuffle` seed 0 1509247; see "Results") |
 | M4 | Text arm 1: same-machine approximate replication of ReInsVLN reminder-only (ADR 0002, option B) | comparison (text arm, separate table) | 20 (determinism) + full | M1 | **done**: 20-episode check passed (2026-10-28 10:04); full run 1509297: gain not replicated, see "Results" |
 
 ### Key constraint: results from different hardware are not paired directly
@@ -153,6 +153,8 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 | 2026-10-29 01:06–01:58 | GPUs freed by the stop-verifier grid went to M2 and M3, whose `nice 50` only orders them behind our stop-verifier jobs. Started: M2 `black` 01:06 (1511483, `gpu-0913-02`) and `reverse` 01:10 (1511484, `gpu-0911-03`); M3 `none` 01:18 (1509243, `gpu-0912-02`), `current` 01:42 (1509244, `gpu-0911-02`), `oracle` 01:48 (1509245, `gpu-0911-03`), `foreign` 01:58 (1509246, `gpu-0912-02`) and `shuffle` seed 0 01:58 (1509247, `gpu-0913-02`). At 02:10 all seven were writing episodes; none runs on an excluded node | — |
 | 05:07–10:19 | Six jobs finished, each with 1,839 of 1,839 episodes, exit 0 and no technical error: M2 `reverse` at 05:07 (3 h 57 min), M3 `foreign` 05:11 (3 h 13 min), `oracle` 05:34 (3 h 46 min), `shuffle` seed 0 05:40 (3 h 42 min), `current` 09:16 (7 h 35 min) and M2 `black` 10:19 (9 h 13 min). M3 `none` is still running | `outputs/hpc_m2_{black,reverse}_full`, `outputs/hpc_m3_{current,oracle,foreign,shuffle_s0}_full` |
 | 10:49–10:50 | `analyze_memory_probe.py` against M1 for these six runs, run from the verifier checkout (`f6d2a63`; it only reads results). The determinism check passed in all six: no episode differs from M1 before action 32. Results under "Results" | `analysis/m2_{black,reverse}`, `analysis/m3_{current,oracle,foreign,shuffle_s0}` in the main runtime root |
+| 16:50 | M3 `none` (1509243) finished on `gpu-0912-02` after 15 h 33 min: 1,839 of 1,839 episodes, exit 0, no technical error, no record problem | job 1509243 |
+| 16:57–17:05 | `analyze_memory_probe.py` against M1, run from the verifier checkout (read-only). The determinism check passed: no episode differs from M1 before action 32. The `none` row and the format decomposition are under "Results"; with it the eight-mode ladder on H200 is complete | `analysis/m3_none/report.json` |
 
 ## Results
 
@@ -187,7 +189,7 @@ Manifest generation rule and seed 20260915 (the SHA256 of `full.json` is checked
 - After memory entered, the first divergence came after a median of 3 actions; 217 of the 1,804 memory-exposed episodes kept identical actions.
 - Predicted against observed ([survey section 4.7](../research/memory_survey.zh-CN.md)): "`shuffle` seed 1 inside seed 0's CI [−5.82, −2.17]". Observed −5.00, inside (seed 0 on the 4090s: −3.97, flips +114 / −187). The prediction was relative to the 4090 baseline; M1 is equivalent to it, so the comparison holds. `black` and `reverse` are pending.
 
-### The memory ladder on H200: M2 `black` and `reverse`, M3 (jobs 1511483–1511484, 1509244–1509247)
+### The memory ladder on H200: M2 `black` and `reverse`, M3 (jobs 1511483–1511484, 1509243–1509247)
 
 Each mode is paired with M1. ΔSR in points with the 95% bootstrap CI over episodes and over scene clusters; the last column is the same mode on the 4090s against the 4090 baseline (G1):
 
@@ -201,12 +203,13 @@ Each mode is paired with M1. ΔSR in points with the 95% bootstrap CI over episo
 | `foreign` ◇ (M3) | 43.67 | −12.72 [−14.79, −10.60] | [−16.15, −8.39] | 39.48 | 52.31 | +89 / −323 | 67 | 148 | −11.85 [−13.92, −9.84] |
 | `black` (M2) | 38.44 | −17.94 [−20.45, −15.50] | [−23.74, −12.67] | 28.24 | 75.64 | +138 / −468 | 458 | 397 | — |
 | `current` (M3) | 38.44 | −17.94 [−20.34, −15.55] | [−22.67, −14.02] | 29.47 | 71.56 | +114 / −444 | 346 | 418 | −16.75 [−19.20, −14.30] |
-| `none` (M3) | running | | | | | | | | −43.72 [−46.22, −41.11] |
+| `none` (M3) | 12.23 | −44.15 [−46.66, −41.60] | [−48.60, −40.52] | 6.73 | 75.53 | +59 / −871 | 1,378 | 161 | −43.72 [−46.22, −41.11] |
 
-- Exact McNemar p < 10⁻⁴ for every mode except `oracle` (p = 0.27). In all six new runs no episode differs from M1 before action 32.
-- **Cross-hardware replication (M3).** Each H200 ΔSR lies inside the 4090 CI of the same mode, and the order is the same: `uniform` ≈ `oracle` > `shuffle` > `foreign` > `current`. The two ΔSRs use different baselines, which M1 showed to be equivalent.
+- Exact McNemar p < 10⁻⁴ for every mode except `oracle` (p = 0.27); for `none` p = 3.6 × 10⁻¹⁸⁶. In all seven new runs no episode differs from M1 before action 32.
+- **Cross-hardware replication (M3).** Each H200 ΔSR lies inside the 4090 CI of the same mode, and the order is the same: `uniform` ≈ `oracle` > `shuffle` > `foreign` > `current` > `none`. The two ΔSRs use different baselines, which M1 showed to be equivalent.
 - **Predicted against observed** ([survey section 4.7](../research/memory_survey.zh-CN.md)): `black` SR was estimated at 30–40, observed 38.44 (inside). `reverse` was predicted to be more negative than `shuffle`, at −5 to −12 points; observed −7.40, below both `shuffle` seeds (inside).
-- **Reading.** `black` and `current` keep the memory sentence and the eight slots but carry no history; both lose about 18 points. Both also raise the never-stopped count (458 and 346 against 88) and the stops after entering the goal radius (397 and 418 against 134), so their Oracle SR rises while SR falls. Reversing the frames' order costs more than shuffling it (−7.40 against −5.00 and −5.17). Re-selecting the frames with the true route still gains nothing (`oracle`). The `none` row and the format decomposition wait for M3 `none`.
+- **Reading.** `black` and `current` keep the memory sentence and the eight slots but carry no history; both lose about 18 points. Both also raise the never-stopped count (458 and 346 against 88) and the stops after entering the goal radius (397 and 418 against 134), so their Oracle SR rises while SR falls. Reversing the frames' order costs more than shuffling it (−7.40 against −5.00 and −5.17). Re-selecting the frames with the true route still gains nothing (`oracle`).
+- **Format decomposition (M3 `none`).** Removing the memory block costs 44.15 points (SR 12.23%), and 1,378 episodes (74.9%) never stop, against 88 in M1; 263 of them end the 500 steps within the goal radius (forced-stop SR 26.54%; 4090: 249 and 26.1%). `current` and `black` keep the block's format without history and recover 26.21 of the 44.15 points (59%; on the 4090 `current` recovered 27.0 of 43.7, 62%). As on the 4090, most of the deletion loss therefore comes from the missing block, not from the missing views; the views themselves account for the other 17.94 points, the gap between `current` and `uniform`.
 
 ### M4: text arm 1 (ReInsVLN reminder), paired with M1 (job 1509297)
 
