@@ -221,6 +221,16 @@ Scored on M1's recorded trajectories as amended at 22:50: the return to every R 
 
 **Null.** The margin chosen by inner cross-validation ranged from 0 to 0.3 across folds; in 4 of 11 held-out houses the policy never moved, and where it moved often (margin 0 in the three largest houses) it lost more than it gained. Image–text similarity, the navigator's STOP probability and the path geometry together do not tell an overshoot from a stop near the edge of the radius in an unseen house, at this amount of data.
 
+### Extension 3: hidden-state probe on third a (preliminary, 2026-10-30 02:55)
+
+`probe_lookback.py` (job 1516793, 3 min; report `judge35/analysis/probe_lookback_third_a_20261030T025112.json`) on the 613 episodes of `probe_m1_a` (13,601 decision calls), leave one house out; the other episodes keep M1's outcome.
+
+| | ΔSR [95% CI] over 1,839 | Scene CI | Gained / lost | McNemar p | ΔSPL |
+| --- | --- | --- | --- | --- | --- |
+| Probe stopping policy (third a) | +0.00 [−0.27, +0.22] | [−0.26, +0.36] | 3 / 3 | 1.0 | +0.05 |
+
+**The probe reads the goal from the hidden state, but no stopping policy gains.** On held-out houses the probe tells decision poses within 3 m of the goal from the others with AUROC 0.85–0.95 (layer 28 in 10 folds, layer 24 in one; C 0.01). The inner cross-validation still chose the most cautious setting in most folds (P-E with θ 0.9 in 7 folds), and the policy moved 110 of 613 episodes with 3 gained and 3 lost. As a stop verifier (`probe_stop_check.py`, job 1516794), the score at the executed STOP separates correct from wrong stops with AUROC 0.716, against 0.54 for the navigator's own STOP probability: with the threshold set on the training houses to reject 2% of their correct stops, it rejects 49 of 230 wrong stops (21.3%) and 12 of 352 correct ones (3.4%) on held-out houses; at 5%, 80 (34.8%) and 28 (8.0%). What a rejection gains depends on the agent finding the goal afterwards, which the stop-verifier development runs put at about 1 in 9 rejected wrong stops.
+
 ## Evidence, conclusions and limitations
 
 None yet.
