@@ -114,6 +114,7 @@ The user asked for a method that improves the result, not an analysis. The exter
   θ ∈ {0.5, 0.6, 0.7, 0.8, 0.9} and m ∈ {0, 0.1, 0.2, 0.3}. The family and its parameter are chosen together by house-wise inner cross-validation (highest ΔSR; ties to the smaller intervention: larger θ or m, then P-E over P-L over P-EL), so the test outcome is one number.
 - **Test.** Leave one val-unseen house out (11 folds), as in extension 2. The held-out outcomes are combined and paired with M1 over all 1,839 episodes, with the endpoints and the improvement rule of the main protocol.
 - **Caveats.** Designed after the results above. Its cost is one GPU re-run of the baseline, which is also an online determinism check of M1.
+- **Contingency (added 2026-10-30 02:50, before any probe analysis).** If `probe_m1_b` and `probe_m1_c` have not both finished by 06:00, the probe is analysed on the thirds that have finished; the test then pairs only their episodes with M1, and the record states which thirds were used. Third a finished at 02:43: 613 of 613 episodes, every action sequence equal to M1's, 613 hidden-state files.
 
 ## Reproducible setup
 
