@@ -100,6 +100,21 @@ After the null val-unseen result of R, the user chose to allow a small amount of
 - **Training and test.** Training rows: all val-seen episodes that ended with STOP, plus the val-unseen houses not held out. Test: leave one house out over the 11 val-unseen houses; the held-out outcomes of all 11 folds are combined and paired with M1 over all 1,839 episodes, with the endpoints and the improvement rule of the main protocol. Landing poses from habitat-sim as before.
 - **Caveats, stated in advance.** Designed after the R test; the 11 val-unseen houses are both training and test data across folds (never within one fold). The result answers whether a correction learned in other houses helps in a new house.
 
+### Extension 3: a probe on the navigator's hidden states (user request 2026-10-30 00:30; fixed before any probe data)
+
+The user asked for a method that improves the result, not an analysis. The external signals above (views, image–text similarity, the STOP probability) did not tell the agent where the goal was; this extension reads the navigator's own state.
+
+- **Data.** Patch v8 re-runs M1's setting on val-unseen in three thirds (`probe_m1_a`, `_b`, `_c`: every third episode in M1's order, 613 each, all 11 houses; one H200, three navigator processes, 3 CPUs). At every decision call it keeps the hidden state of the forward pass that generated the first action token, at decoder layers 12, 18, 24 and 28 (float16). Determinism check: every episode's actions must equal M1's.
+- **Label.** Whether the decision pose lies within 3 m (geodesic) of the goal.
+- **Probe.** Logistic regression (scikit-learn, L2) on the standardized hidden state of one layer, reduced by PCA to 256 dimensions. The layer and C ∈ {0.01, 0.1, 1} are chosen by house-wise inner cross-validation (log loss).
+- **Policies**, scored on the recorded trajectory (the actions before an intervention equal M1's), with returns executed in habitat-sim:
+  - P-E: stop at the first decision call before the executed STOP whose probe probability exceeds θ.
+  - P-L: at the executed STOP, go to the keyframe within 3 m of path with the highest probe probability if it exceeds the probability at the stop by a margin m; otherwise stay.
+  - P-EL: P-E, and P-L at the executed STOP if P-E did not act.
+  θ ∈ {0.5, 0.6, 0.7, 0.8, 0.9} and m ∈ {0, 0.1, 0.2, 0.3}. The family and its parameter are chosen together by house-wise inner cross-validation (highest ΔSR; ties to the smaller intervention: larger θ or m, then P-E over P-L over P-EL), so the test outcome is one number.
+- **Test.** Leave one val-unseen house out (11 folds), as in extension 2. The held-out outcomes are combined and paired with M1 over all 1,839 episodes, with the endpoints and the improvement rule of the main protocol.
+- **Caveats.** Designed after the results above. Its cost is one GPU re-run of the baseline, which is also an online determinism check of M1.
+
 ## Reproducible setup
 
 - The gate-off baseline `sv2_dev_none` runs in the stop verifier's checkout `VLM-Navigation-verifier` with runtime root `vln-runtime-verifier` (patch v6). Patch v7 of the evaluator adds R, E and L, and the service adds the look-back prompt. It runs in its own checkout `VLM-Navigation-lookback` with runtime root `vln-runtime-lookback` (amended 2026-10-29 15:20, before any SV2 result; engineering only). That root is built like the verifier root: env, weights, data, Habitat config, model records and manifests are shared through symlinks (`sv2_dev.json` links to the verifier root's file), and only the patched StreamVLN checkout is its own. This lets v7 runs queue while the v6 baseline waits, and keeps the verifier checkout at v6 for the stop-verifier record. With all three modes off, v7 must reproduce v6, which the CPU replay harness checks. The comparability check of the analysis compares annotation, Habitat config, model files, GPU type and the navigation parameters, not source files, so v7 runs pair with the v6 baseline and with M1 (patch v4).
