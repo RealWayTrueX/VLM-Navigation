@@ -8,7 +8,7 @@ English | [简体中文](2026-10-29_lookback_stopping.zh-CN.md)
 - Date: from 2026-10-29 (Asia/Dubai)
 - Experiment IDs: `SV2-dev` (development on all of val-seen), `SV2-R`, `SV2-E` and `SV2-L` (full runs); paired with `HPC-M1` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline)
-- Status: **R tested on val-unseen offline: null** (2026-10-29 23:35). R(1.0), chosen in development (+3.73 points on val-seen), gives −0.16 points [−1.25, +0.87] on all 1,839 val-unseen episodes (49 gained, 52 lost). Stronger judges (Qwen3.5-9B and -27B) did not beat R in development. The online checks, L runs and full runs remain queued for a GPU
+- Status: **all look-back variants null on val-unseen** (2026-10-29 23:58). R(1.0), chosen in development (+3.73 points on val-seen), gives −0.16 [−1.25, +0.87] on all 1,839 val-unseen episodes; stronger judges (Qwen3.5-9B, -27B) did not beat R in development; a learned stop correction, tested by leaving one val-unseen house out, gives −0.49 [−1.14, +0.11]. The online checks, L runs and full runs remain queued for a GPU
 - Review status: draft
 - Background: the [stop verifier](2026-10-28_stop_verifier.md) did not change SR on val-unseen. On 2026-10-29 the user asked for a way to raise SR
 - Maintenance: protocol below written before any SV2 development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -128,6 +128,7 @@ After the null val-unseen result of R, the user chose to allow a small amount of
 | 22:49–22:52 | Returns executed in habitat-sim (`simulate_lookback_returns.py`, `80bcd6b`; jobs 1516258 and 1516259), because a return does not consult the navigator. The recorded actions replayed from the start pose reproduce every recorded trajectory exactly (maximum error 0.0 m in 2,504 episodes). Of the 753 R(1.0) returns on val-seen, 748 (99.3%) land within 0.25 m of the target pose (maximum 1.58 m), and success at the landing pose equals success at the target pose in every episode, so R's offline score is unchanged (+3.73 points, 37 gained, 8 lost). Of all 11,908 candidate returns of both indexes, 97.1% land within 0.25 m. The offline judge scoring now uses the simulated landing poses | jobs 1516258 and 1516259; `judge35/views/*/returns_*.json` |
 | 22:52–23:28 | Judge development runs completed (jobs 1516141 and 1516253–1516257; 7B 46 min on one node, 27B 14–32 min on four, 9B 21 min on one). Scores and choice under "Extension: stronger judges on top of R": no judge variant exceeds R's +3.73 (7B: equal to R, because its two orders almost never agree), so R(1.0) remains the system tested | `judge35/answers/sv2_dev_none` |
 | 23:28–23:33 | R(1.0) scored on val-unseen offline (returns executed in habitat-sim): −0.16 points [−1.25, +0.87], 49 gained, 52 lost, McNemar p = 0.84, ΔSPL −5.06. Consistency check: the stop-pose distance gives the recorded success in all 1,751 stopped episodes | `judge35/views/hpc_m1_uniform_full` |
+| 23:35–23:58 | User decision: allow a small amount of training ("Extension 2", specified at 23:40 before any run). SigLIP 2 (revision `e8e4872…`) and scikit-learn 1.7.2 added to `judge35`; embeddings of all candidate views (jobs 1516319 and 1516320, 13 min); leave-one-house-out test (job 1516442, 25 s): −0.49 points [−1.14, +0.11], 13 gained, 22 lost | `judge35/analysis/learned_lookback_20261029T235352.json` |
 
 ## Results
 
@@ -189,6 +190,17 @@ Scored on M1's recorded trajectories as amended at 22:50: the return to every R 
 **Primary result: no improvement.** The CI includes 0 and McNemar p = 0.84, so by the rule fixed in advance the result is null. The development gain (+3.73 points on val-seen) does not carry over to unseen houses.
 
 **Why (analysis written after the test).** The navigator stops less precisely in unseen houses. Of its successful stops, 14.6% are 2–3 m from the goal on val-unseen against 8.0% on val-seen, so going back 1 m leaves the goal radius in 52 of 1,037 successes (5.0%) against 8 of 526 (1.5%). And it overshoots further: R recovers 49 of the 136 failures that had been inside the radius (36%) against 37 of 64 (58%). Development on val-seen, where the navigator was trained, therefore overstated the benefit; the pre-registered split caught this before any claim.
+
+### Extension 2: learned stop correction, leave one val-unseen house out (2026-10-29 23:54)
+
+`learned_lookback.py` (`c6760eb`; job 1516442; report `judge35/analysis/learned_lookback_20261029T235352.json`), SigLIP 2 embeddings of all 14,412 candidate views (jobs 1516319 and 1516320). The held-out outcomes of the 11 folds, paired with M1 over all 1,839 episodes:
+
+| System | SR | ΔSR [95% CI] | Scene CI | Gained / lost | McNemar p | ΔSPL | Episodes moved |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| M1 (baseline) | 56.39 | — | — | — | — | — | — |
+| Learned correction | 55.90 | −0.49 [−1.14, +0.11] | [−1.42, +0.30] | 13 / 22 | 0.18 | −1.85 | 626 |
+
+**Null.** The margin chosen by inner cross-validation ranged from 0 to 0.3 across folds; in 4 of 11 held-out houses the policy never moved, and where it moved often (margin 0 in the three largest houses) it lost more than it gained. Image–text similarity, the navigator's STOP probability and the path geometry together do not tell an overshoot from a stop near the edge of the radius in an unseen house, at this amount of data.
 
 ## Evidence, conclusions and limitations
 
