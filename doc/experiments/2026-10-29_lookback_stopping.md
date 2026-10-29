@@ -173,6 +173,10 @@ Under R every episode that ended with STOP (753) returns, so all of them change.
 
 **Reading (development, offline).** Going back 0.75–1.0 m recovers about half of the 64 failures that had been inside the goal radius (OSR − SR = 8.23 points) and costs 5–8 successes. Going back further turns more successes into failures than it recovers. SPL falls by 1.8–3.2 points, because every stop adds the way back. Early stopping changes few episodes and gains about as many as it loses. Both are development estimates on the episodes that chose the settings; the val-unseen runs test them.
 
+### Test: E(0.1) on all 1,839 val-unseen episodes (offline, 2026-10-30 03:05)
+
+M1's trajectories with the first-action STOP probabilities of `sv_full_v6_recent`, whose actions equal M1's up to the stop in all 1,751 stopped episodes; an early stop truncates the trajectory, so the score is exact. 500 episodes change: SR 56.39 → 56.17, ΔSR −0.22 [−0.92, +0.49] (scene CI [−0.84, +0.53]), 20 gained, 24 lost, McNemar p = 0.65, ΔSPL +0.61. **Null.**
+
 ### Extension: stronger judges on top of R (development, offline, 2026-10-29 23:25)
 
 All 778 val-seen episodes, paired with `sv2_dev_none`; returns executed in habitat-sim; the judge asked only on informative episodes (SR exact; the default stands in for SPL elsewhere). ΔSR in points with the 95% bootstrap CI over episodes:
