@@ -8,7 +8,7 @@ English | [简体中文](2026-10-29_lookback_stopping.zh-CN.md)
 - Date: from 2026-10-29 (Asia/Dubai)
 - Experiment IDs: `SV2-dev` (development on all of val-seen), `SV2-R`, `SV2-E` and `SV2-L` (full runs); paired with `HPC-M1` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline)
-- Status: **development runs started** (2026-10-29 20:50): the gate-off baseline `sv2_dev_none` runs (job 1515699, patch v6; its first attempt aborted on a faulty node, [HPC record](2026-10-27_hpc_madar_streamvln.md) B12, and its second queue entry was replaced, see the run log at 20:33). The two L development runs (jobs 1515704 and 1515705, patch v7 in its own checkout) wait for a GPU. No SV2 development result exists yet
+- Status: **development: R and E scored, online checks queued** (2026-10-29 22:15). Gate-off baseline `sv2_dev_none` complete (job 1515699, patch v6). R and E winners chosen offline (R d = 1.0 m, E θ = 0.1); their online checks (jobs 1516100 and 1516101) and the two L development runs (jobs 1515704 and 1515705, patch v7 in its own checkout) wait for a GPU. No full run yet
 - Review status: draft
 - Background: the [stop verifier](2026-10-28_stop_verifier.md) did not change SR on val-unseen. On 2026-10-29 the user asked for a way to raise SR
 - Maintenance: protocol below written before any SV2 development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -63,6 +63,28 @@ These numbers chose the mechanism, not its settings. The settings are chosen bel
 - **Improvement** is claimed only if the CI lower bound of ΔSR(X* − B) is above 0 and McNemar p < 0.05. Otherwise the result is reported as null.
 - **Bound.** R and L return to poses the agent visited, and E stops earlier on the same path. A failed episode can therefore only become a success if the agent was inside the goal circle at some step: in M1 these are the 134 episodes that stopped outside it, plus the few that hit the step limit after entering. All three systems can also turn successes into failures.
 
+### Settings chosen in development: R and E (2026-10-29 22:12, before any full run)
+
+`analyze_lookback.py --offline --select` on `sv2_dev_none` (report `analysis_checks/sv2_dev_offline_20261029T221016.json` in the look-back root; the script ran a second time at 22:10:46 by mistake, with a byte-identical report):
+
+- **R: d = 1.0 m**, ΔSR +3.73 points, the highest of the six distances (0.75 m: +3.60).
+- **E: θ = 0.1**, ΔSR +0.64 points, the highest of the five thresholds.
+- **Primary so far: R.** X* is fixed once the two L runs are scored; L must exceed +3.73 points to replace R.
+- The online checks of both winners were submitted at 22:13 (`sv2_dev_retreat_d10`, job 1516100; `sv2_dev_early_t01`, job 1516101).
+
+### Extension: a stronger judge on top of R (added 2026-10-29 22:45, after the R and E development results)
+
+At 22:13 the user asked for a clearly larger improvement over the baseline and allowed weak modules to be replaced by stronger ones. This extension was designed after the R and E development scores were known. It is developed on val-seen only, and its val-unseen test below runs once.
+
+- **Why.** On val-seen, 64 failures had been inside the goal radius (8.23 points). R(1.0) recovers 37 of them and loses 8 successes. A judge that always picked a view inside the radius, among staying, the R target and keyframes within 3 m of path, would recover 24 more and lose none (+6.81 points in all; within 2 m: +5.53). Judge-free rules that return to the keyframe with the highest STOP probability within W reach at most +2.57 points. The remaining headroom therefore needs a judge that tells the views apart (`analysis_checks/sv2_headroom_20261029.txt`).
+- **System RJ(W).** At the executed STOP the judge sees the stop view, the view at the R target (1.0 m back) and up to 2 earlier keyframes within W metres of path, each at least 0.75 m further back than the previous candidate. The views are shown in time order with the look-back prompt `lb-prompts-v1`, then in reverse order. If both answers name the same view, the agent goes there (it stays if that is the stop view). Otherwise it returns to the R target, as R does.
+- **System LJ(W)**, for comparison with L: the stop view and up to 3 keyframes within W, spaced by path length (at least 0.5 m before the stop and 0.75 m apart) instead of by V-JEPA similarity. Default: stay.
+- **Judges.** Qwen2.5-VL-7B-Instruct (the stop verifier's judge) and Qwen3.5-27B (February 2026, Apache-2.0, revision `fc05dae…`), in non-thinking mode, greedy, with the 640×480 views unresized. Qwen3.5-9B (revision `c202236…`) is downloaded as a fallback in case 27B is too slow on CPU. Own environment with Transformers 5.22 (`/dpc/kuin0164/fangming/judge35`).
+- **Development (offline).** On `sv2_dev_none`, the candidate views are rendered at the recorded poses on CPU nodes (Mesa llvmpipe). The online frames come from the GPU renderer, so pixels can differ slightly; this is measured on the stop views against the judge thumbnails saved by the stop-verifier runs. The judge answers offline. The outcome is the navmesh distance at the chosen pose, as in R's offline scoring; the online check of R tests that a return lands on its target. Variants: RJ(2), RJ(3), LJ(2) and LJ(3) for each judge.
+- **Choice.** The variant with the highest development ΔSR. It replaces R as the system tested only if it exceeds R(1.0)'s +3.73 points. Ties go to the smaller judge, then to the smaller W.
+- **Test.** The chosen system runs once on all 1,839 val-unseen episodes against M1, with the endpoints and the improvement rule of the main protocol. It runs online if a GPU is available in time (this needs a patch v8 with RJ). Otherwise it is scored offline on M1's recorded trajectories with the same renderer and judge, and reported as offline.
+- **Caveats, stated in advance.** The variants were chosen after the R and E results, and picking the best of 8 on the development episodes inflates its development estimate. The val-unseen test runs once and is not affected by this.
+
 ## Reproducible setup
 
 - The gate-off baseline `sv2_dev_none` runs in the stop verifier's checkout `VLM-Navigation-verifier` with runtime root `vln-runtime-verifier` (patch v6). Patch v7 of the evaluator adds R, E and L, and the service adds the look-back prompt. It runs in its own checkout `VLM-Navigation-lookback` with runtime root `vln-runtime-lookback` (amended 2026-10-29 15:20, before any SV2 result; engineering only). That root is built like the verifier root: env, weights, data, Habitat config, model records and manifests are shared through symlinks (`sv2_dev.json` links to the verifier root's file), and only the patched StreamVLN checkout is its own. This lets v7 runs queue while the v6 baseline waits, and keeps the verifier checkout at v6 for the stop-verifier record. With all three modes off, v7 must reproduce v6, which the CPU replay harness checks. The comparability check of the analysis compares annotation, Habitat config, model files, GPU type and the navigation parameters, not source files, so v7 runs pair with the v6 baseline and with M1 (patch v4).
@@ -82,10 +104,35 @@ These numbers chose the mechanism, not its settings. The settings are chosen bel
 | 15:05–15:30 | Look-back checkout and runtime root built at `f6bc11e` ("Reproducible setup"); patch v7 applied and verified by `bootstrap_legacy.py --check-only`. In the new checkout: 202 unit tests pass in the evaluation environment, 29 stop-verifier tests in the verifier environment, and the CPU replay harness (v6 against v7) passes 19 tests. File preflight passes for `sv2_dev.json` (778 episodes) and the full val-unseen manifest (1,839). The two L development runs submitted, `sv2_dev_judge_w10` and `sv2_dev_judge_w20`, with a 3.5-hour limit (about 2 hours expected). They do not depend on the baseline's outcome; their analysis pairs them with `sv2_dev_none` once it exists. They were meant to be dry-run first, but the dry-run switch did not reach the remote shell, so they were submitted directly; their arguments were then checked against the intended ones (`sacct` SubmitLine) | jobs 1515369 and 1515370 |
 | 17:05 | Engineering check of the offline scoring on a real run: `analyze_lookback.py --offline` on `sv_dev_none` (the 121-episode run of the exploratory look), from the look-back checkout. Exit 0 in 14 s; the navmesh distance at the final pose equals the recorded final distance in every episode (maximum error 0.0 m); 11 candidates, each on 121 episodes. Only these fields were read; the script's printout of the candidates' outcomes was discarded | `analysis_checks/engineering_offline_sv_dev_none.json` (look-back root) |
 | 20:33–20:50 | The gpu partition stayed full: 109 jobs pending, with more than 700 higher-priority array tasks of other users ahead of ours. One H200 on `gpu-0912-02` stayed free, because only 3 CPUs were left on that node, fewer than any pending job asked for. `sv2_dev_none` (job 1515073, never started) was cancelled and resubmitted with unchanged arguments except 3 CPUs instead of 12 and a 4-hour limit. It started at 20:38 on that GPU. With 3 CPUs each navigator process gets one OpenMP thread instead of four. The model runs on the GPU, so no action should change. Check: the 121 episodes shared with `sv_dev_none` (12 CPUs) must have identical actions. Speed over the first 20 episodes (engineering fields only): 0.306 s per step against 0.252 s in `sv_dev_none`; inference time per call unchanged (0.317 against 0.323 s). The two L runs (jobs 1515369 and 1515370, never started) were resubmitted the same way (3 CPUs, 4-hour limit), so they can take such a GPU too. The online checks and the full runs will use the same request | jobs 1515699, 1515704 and 1515705 |
+| 22:07–22:12 | `sv2_dev_none` (job 1515699) completed in 1 h 28 min: exit code 0, 778 of 778 episodes, no technical error, no invalid output, 25 at the step limit. Determinism with 3 CPUs: the 121 episodes it shares with `sv_dev_none` (12 CPUs) have identical action sequences. Offline scores and selection ("Settings chosen in development"); the scoring ran twice by mistake, with byte-identical reports | `outputs/sv2_dev_none`; `analysis_checks/sv2_dev_offline_20261029T221016.json` (look-back root) |
+| 22:13–22:15 | Online checks submitted (3 CPUs, 3.5-hour limit): `sv2_dev_retreat_d10` and `sv2_dev_early_t01`. The two L runs set to `nice 50`, so that the checks, which gate the full runs, start first. Meanwhile another user's job had taken the free GPU on `gpu-0912-02` | jobs 1516100 and 1516101 |
+| 22:16–22:45 | Extension prepared ("Extension: a stronger judge on top of R"): headroom analysis on val-seen (`analysis_checks/sv2_headroom_20261029.{py,txt}`); judge environment `judge35` (Transformers 5.22, torch 2.9.1) with Qwen3.5-27B and Qwen3.5-9B at pinned revisions; scripts `render_lookback_views.py` and `judge_lookback_offline.py` (`87af374`, `9d7bf1b`, `8d12d49`, `dae095a`; 5 unit tests) in a separate code folder `VLM-Navigation-judge`, so that the queued v7 jobs keep their checkout. The interactive L40S partition is reserved for administrators, so the offline judge runs on CPU nodes (AMD EPYC 9655, 192 cores) | — |
+| 22:30–22:40 | Candidate views of `sv2_dev_none` rendered on a CPU node in 65 s: 753 episodes that ended with STOP, 4,352 views. CPU against GPU frames: on 363 stop views, compared with the judge thumbnails that `sv_dev_v6_recent_r1_accept` saved from the GPU renderer, PSNR median 44.6 dB (minimum 38.7) and mean absolute difference 0.82 of 255. Keyframes now come from every decision call in the traces; on `sv2_dev_none` this gives the same steps in all 778 episodes, and it also works for M1 (patch v4), which records no first-action STOP probability. Plain R scored on this index reproduces the offline R result (+37/−8, ΔSPL −3.24) | jobs 1516127 and 1516129; `judge35/views/sv2_dev_none` |
+| 22:33–22:45 | Qwen2.5-VL-7B on CPU, test on 6 episodes: 5–14 s per call after a 64-s warm-up. In both presentation orders it named the last picture, so the two answers disagreed and the default applied. Informative episodes (the shown views differ in success): RJ(2) 54, RJ(3) 165, LJ(2) 62 and LJ(3) 165 of 753. The judge is asked only there, which leaves SR exact. Development run of the 7B judge started (about 20 s per call). M1's candidate views rendered for the val-unseen test; not inspected | jobs 1516130 (test, cancelled when redundant), 1516141 and 1516142 |
 
 ## Results
 
-None yet.
+### Development (SV2-dev: 778 val-seen episodes, 2026-10-29)
+
+Gate-off baseline `sv2_dev_none`: SR 67.61% (526 of 778), SPL 0.618, OSR 75.84%; 25 episodes reached the step limit. Offline scores of R and E, ΔSR in points against it, paired by episode, with the 95% bootstrap CI over episodes and the CI clustered by scene:
+
+| Candidate | Episodes changed | SR | ΔSR [95% CI] | Scene CI | Gained / lost | McNemar p | SPL |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R d = 0.5 m | 753 | 70.05 | +2.44 [+1.29, +3.73] | [+1.13, +3.92] | 22 / 3 | 1.6 × 10⁻⁴ | 0.606 |
+| R d = 0.75 m | 753 | 71.21 | +3.60 [+2.06, +5.14] | [+2.04, +5.35] | 33 / 5 | 4.3 × 10⁻⁶ | 0.600 |
+| **R d = 1.0 m** | 753 | 71.34 | **+3.73 [+2.06, +5.53]** | [+1.88, +5.73] | 37 / 8 | 1.5 × 10⁻⁵ | 0.586 |
+| R d = 1.25 m | 753 | 69.67 | +2.06 [+0.13, +4.11] | [+0.13, +4.13] | 36 / 20 | 0.044 | 0.555 |
+| R d = 1.5 m | 753 | 68.38 | +0.77 [−1.29, +2.96] | [−1.33, +2.93] | 38 / 32 | 0.55 | 0.531 |
+| R d = 2.0 m | 753 | 64.78 | −2.83 [−5.40, −0.13] | [−6.05, +0.14] | 43 / 65 | 0.043 | 0.477 |
+| E θ = 0.05 | 224 | 67.48 | −0.13 [−1.54, +1.16] | [−1.60, +1.29] | 15 / 16 | 1.0 | 0.625 |
+| **E θ = 0.1** | 152 | 68.25 | **+0.64 [−0.51, +1.67]** | [−0.37, +1.66] | 12 / 7 | 0.36 | 0.629 |
+| E θ = 0.15 | 111 | 67.99 | +0.39 [−0.52, +1.41] | [−0.64, +1.39] | 9 / 6 | 0.61 | 0.625 |
+| E θ = 0.2 | 78 | 67.99 | +0.39 [−0.51, +1.29] | [−0.61, +1.35] | 8 / 5 | 0.58 | 0.624 |
+| E θ = 0.3 | 34 | 67.61 | 0.00 [−0.39, +0.39] | [−0.38, +0.37] | 1 / 1 | 1.0 | 0.619 |
+
+Under R every episode that ended with STOP (753) returns, so all of them change.
+
+**Reading (development, offline).** Going back 0.75–1.0 m recovers about half of the 64 failures that had been inside the goal radius (OSR − SR = 8.23 points) and costs 5–8 successes. Going back further turns more successes into failures than it recovers. SPL falls by 1.8–3.2 points, because every stop adds the way back. Early stopping changes few episodes and gains about as many as it loses. Both are development estimates on the episodes that chose the settings; the val-unseen runs test them.
 
 ## Evidence, conclusions and limitations
 
