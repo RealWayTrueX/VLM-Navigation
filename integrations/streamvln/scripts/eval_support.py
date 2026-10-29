@@ -20,6 +20,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 import memory_probe  # noqa: E402
 import prompt_arms  # noqa: E402
 import stop_gate  # noqa: E402
+import lookback  # noqa: E402
 
 SCHEMA_VERSION = 1
 DATASET = 'R2R_VLNCE_v1-3'
@@ -313,6 +314,13 @@ def gate_settings(args):
             'max_rejections': args.gate_max_rejections, 'tau': args.gate_tau, 'unresolved': args.gate_unresolved}
 
 
+def lookback_settings(args):
+    """Look-back run parameters (SV2 record), as the evaluator checks them; None when it is off."""
+    return lookback.settings(getattr(args, 'lookback', lookback.DEFAULT_MODE),
+                             getattr(args, 'lookback_distance', 1.0), getattr(args, 'lookback_threshold', 0.2),
+                             getattr(args, 'lookback_window', 2.0))
+
+
 def prepare_run(args):
     root = Path(args.project_root).resolve()
     run = Path(args.run_dir).resolve()
@@ -320,6 +328,11 @@ def prepare_run(args):
     gate = gate_settings(args)
     if gate and not getattr(args, 'verifier_identity', None):
         raise ValueError('An active stop gate needs --verifier-identity (written by verifier_server.py)')
+    look = lookback_settings(args)
+    if look and gate:
+        raise ValueError('The stop gate and look-back stopping are separate experiments')
+    if look and look['mode'] == 'judge' and not getattr(args, 'verifier_identity', None):
+        raise ValueError("Look-back mode 'judge' needs --verifier-identity (written by verifier_server.py)")
     procs_per_gpu = int(getattr(args, 'procs_per_gpu', 1))
     launcher = getattr(args, 'launcher', 'torchrun')
     if procs_per_gpu < 1 or (launcher == 'torchrun' and procs_per_gpu != 1):
@@ -336,6 +349,7 @@ def prepare_run(args):
         'memory_probe_sha256': sha256_file(Path(__file__).with_name('memory_probe.py')),
         'prompt_arms_sha256': sha256_file(Path(__file__).with_name('prompt_arms.py')),
         'stop_gate_sha256': sha256_file(Path(__file__).with_name('stop_gate.py')),
+        'lookback_sha256': sha256_file(Path(__file__).with_name('lookback.py')),
         'verifier_protocol_sha256': sha256_file(Path(__file__).with_name('verifier_protocol.py')),
         'habitat_source_commits': {
             path.name: subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path, text=True).strip()
@@ -379,6 +393,10 @@ def prepare_run(args):
         # Judge and encoder weights, prompts and service code, as reported by the running service.
         identity['parameters']['stop_gate'] = gate
         identity['stop_verifier'] = json.loads(Path(args.verifier_identity).read_text())
+    if look:
+        identity['parameters']['lookback'] = look
+        if look['mode'] == 'judge':
+            identity['stop_verifier'] = json.loads(Path(args.verifier_identity).read_text())
     run.mkdir(parents=True, exist_ok=True)
     signature = fingerprint(identity)
     metadata_path = run / 'run_metadata.json'
@@ -428,6 +446,10 @@ def main():
     init.add_argument('--gate-max-rejections', type=int, default=2)
     init.add_argument('--gate-tau', type=float, default=0.95)
     init.add_argument('--gate-unresolved', choices=stop_gate.UNRESOLVED_POLICIES, default='reject')
+    init.add_argument('--lookback', choices=lookback.MODES, default=lookback.DEFAULT_MODE)
+    init.add_argument('--lookback-distance', type=float, default=1.0)
+    init.add_argument('--lookback-threshold', type=float, default=0.2)
+    init.add_argument('--lookback-window', type=float, default=2.0)
     init.add_argument('--verifier-identity', help='Identity JSON written by verifier_server.py --identity-out')
     init.add_argument('--save-video', action='store_true')
     init.add_argument('--resume', action='store_true')

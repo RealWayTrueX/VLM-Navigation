@@ -1,5 +1,6 @@
-"""Stop verifier (SV record): prompt parsing, decision rule, gate logic, evidence selection and the
-service over a real Unix socket, all with stub models; no GPU, simulator or model weights."""
+"""Stop verifier (SV record) and look-back stopping (SV2 record): prompt parsing, decision rule, gate and
+look-back logic, evidence selection and the service over a real Unix socket, all with stub models; no GPU,
+simulator or model weights."""
 import gzip
 import importlib.util
 import json
@@ -12,6 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'integrations/streamvln/scripts'))
 import prepare_sv_dev  # noqa: E402
+import lookback  # noqa: E402
 import prepare_sv2_dev  # noqa: E402
 import stop_gate  # noqa: E402
 import sv_checklists  # noqa: E402
@@ -85,6 +87,20 @@ class PromptParsing(unittest.TestCase):
         self.assertEqual(vp.CHECKLIST_PROMPT, vp.CHECKLIST_PROMPTS[vp.PROMPT_VERSION])
 
 
+    def test_lookback_prompt_and_view_parsing(self):
+        text = vp.lookback_prompt(' Stop by the sink. ', 3)
+        self.assertIn('"Stop by the sink."', text)
+        self.assertIn('picture 1 is view A, picture 2 is view B, picture 3 is view C.', text)
+        self.assertEqual(vp.parse_view('```json\n{"view": "b"}\n```', 3), 1)
+        self.assertEqual(vp.parse_view('{"view": "View C"}', 3), 2)
+        self.assertIsNone(vp.parse_view('{"view": "D"}', 3))  # no fourth view was shown
+        self.assertIsNone(vp.parse_view('B', 3))
+        self.assertIsNone(vp.parse_view('{"view": "AB"}', 3))
+        with self.assertRaises(ValueError):
+            vp.lookback_prompt('Go.', 1)
+        self.assertNotEqual(vp.lookback_prompt_sha256(), vp.prompt_sha256())
+
+
 class StubClient:
     def __init__(self, decisions=()):
         self.decisions, self.requests = list(decisions), []
@@ -97,6 +113,9 @@ class StubClient:
             stage = {'states': ['unknown'], 'arrival': 'unknown', 'decision': 'unresolved', 'parsed': True}
             return {'decision': self.decisions.pop(0), 'stage': 2, 'evidence_steps': [4, 8], 'stage1': stage,
                     'stage2': stage, 'seconds': 0.1}
+        if op == 'lookback':
+            return {'chosen_step': self.decisions.pop(0), 'shown_steps': fields['candidates'][:3], 'answers': [],
+                    'seconds': 0.2}
         return {}
 
 
@@ -162,6 +181,93 @@ class DevelopmentEpisodes(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'development episodes only'):
                 sv_checklists.write_checklists(Judge(), root / 'val_unseen.json', root / 'val_seen.json.gz',
                                                ['sv-prompts-v2'], root / 'other.jsonl')
+
+
+@mock.patch.object(verifier_protocol, 'encode_image', lambda rgb: 'image')
+class LookbackLogic(unittest.TestCase):
+    # A straight corridor: 1 m forward, a left turn, 0.75 m forward with one blocked step.
+    actions = [1, 1, 1, 1, 2, 1, 1, 1, 1]
+    positions = [(0.0, 0.0, 0.25 * i) for i in range(5)] + [(0.0, 0.0, 1.0)] + \
+        [(0.25, 0.0, 1.0), (0.5, 0.0, 1.0), (0.5, 0.0, 1.0), (0.75, 0.0, 1.0)]
+
+    def test_path_back_and_retreat_target(self):
+        back = lookback.path_back(self.positions)
+        self.assertAlmostEqual(back[0], 1.75)
+        self.assertEqual(back[-1], 0.0)
+        self.assertEqual(lookback.retreat_target(self.positions, 0.75), 5)  # the turn pose, 0.75 m back
+        self.assertEqual(lookback.retreat_target(self.positions, 0.5), 6)  # the blocked step adds no path
+        self.assertIsNone(lookback.retreat_target(self.positions, 2.0))  # the whole path is shorter
+
+    def test_return_turns_around_and_replays_in_reverse(self):
+        plan = lookback.return_actions(self.actions, self.positions, 3)
+        self.assertEqual(plan[:12], [2] * 12)
+        # from the end back to step 3: forward, (blocked forward skipped), forward, forward, left -> right, forward
+        self.assertEqual(plan[12:], [1, 1, 1, 3, 1])
+        with self.assertRaises(ValueError):
+            lookback.return_actions(self.actions, self.positions, 9)
+
+    def test_disabled_lookback_changes_nothing(self):
+        look = lookback.Lookback()
+        look.begin_episode('key', 'Go.')
+        look.add_keyframe(0, None)
+        self.assertIsNone(look.early_stop(4, {'STOP': 0.0}, 1.0, 1))
+        self.assertEqual(look.review_stop(9, None, self.actions, self.positions, 2.0), ([], None))
+        self.assertIsNone(look.end_episode())
+        self.assertEqual(look.config(), {'mode': 'none'})
+
+    def test_retreat_plans_once_and_respects_the_step_limit(self):
+        look = lookback.Lookback('retreat', distance=0.75)
+        look.begin_episode('key', 'Go.')
+        plan, event = look.review_stop(9, None, self.actions, self.positions, 3.4)
+        self.assertEqual((len(plan), event['target_step'], event['return_actions']), (15, 5, 15))
+        self.assertEqual(look.review_stop(24, None, self.actions + plan, self.positions, 2.0), ([], None))
+        look.landed((0.0, 0.0, 1.1), 2.9)
+        summary = look.end_episode()
+        self.assertAlmostEqual(summary['event']['landing_error_m'], 0.1)
+        self.assertEqual(summary['event']['goal_distance_at_landing_m'], 2.9)
+        short = lookback.Lookback('retreat', distance=0.75, max_steps=20)
+        short.begin_episode('key', 'Go.')
+        plan, event = short.review_stop(9, None, self.actions, self.positions, 3.4)
+        self.assertEqual((plan, event['skipped'], event['return_actions']), ([], 'step_limit', 0))
+
+    def test_early_stop_threshold(self):
+        look = lookback.Lookback('early', threshold=0.2)
+        look.begin_episode('key', 'Go.')
+        self.assertIsNone(look.early_stop(4, {'STOP': -2.0, '↑': -0.2}, 5.0, 1))  # 0.135
+        event = look.early_stop(8, {'STOP': -1.0}, 2.5, 1)  # 0.368
+        self.assertEqual((event['step'], event['policy_action'], event['trigger']), (8, 1, 'early'))
+        self.assertIsNone(look.early_stop(12, {'STOP': 0.0}, 2.5, 0))  # once per episode
+        self.assertEqual(look.review_stop(8, None, self.actions, self.positions, 2.5), ([], None))
+
+    def test_judge_mode_asks_with_keyframes_in_the_window(self):
+        client = StubClient([3])
+        look = lookback.Lookback('judge', client, window=1.0)
+        look.begin_episode('key', 'Stop by the sink.')
+        for step in (0, 4, 8):
+            look.add_keyframe(step, None)
+        plan, event = look.review_stop(9, None, self.actions, self.positions, 3.6)
+        self.assertEqual(client.requests[0], ('begin_episode', {'episode_key': 'key', 'instruction': 'Stop by the sink.',
+                                                                'mode': 'jepa', 'variant': 'lookback'}))
+        asked = dict(client.requests)['lookback']
+        self.assertEqual((asked['candidates'], asked['tau'], asked['max_candidates']), ([8, 4], 0.9, 3))
+        self.assertNotIn('goal_distance', json.dumps(asked))
+        self.assertEqual((event['target_step'], len(plan)), (3, 17))
+        client = StubClient([None])
+        look = lookback.Lookback('judge', client, window=1.0)
+        look.begin_episode('key', 'Go.')
+        look.add_keyframe(4, None)
+        self.assertEqual(look.review_stop(9, None, self.actions, self.positions, 3.6)[0], [])
+        with self.assertRaises(ValueError):
+            lookback.Lookback('judge')
+        with self.assertRaises(ValueError):
+            lookback.Lookback('ahead')
+
+    def test_settings_enter_the_fingerprint(self):
+        self.assertIsNone(lookback.settings('none', distance=5))
+        self.assertEqual(lookback.settings('retreat', distance=1), {'protocol': lookback.PROTOCOL, 'mode': 'retreat',
+                                                                    'distance': 1.0})
+        self.assertEqual(lookback.Lookback('early', threshold=0.1).config(),
+                         {'protocol': lookback.PROTOCOL, 'mode': 'early', 'threshold': 0.1})
 
 
 @mock.patch.object(verifier_protocol, 'encode_image', lambda rgb: 'image')
@@ -318,6 +424,24 @@ class EvidenceAndService(unittest.TestCase):
         # steps 12 and 8 are the two latest and excluded; the red frame (step 0) is most similar
         self.assertEqual(reply['evidence_steps'], [0, 4])
         self.assertEqual((reply['decision'], reply['unresolved_policy_applied']), ('accept', True))
+
+    def test_lookback_chooses_a_view_only_when_both_orders_agree(self):
+        verifier, judge = self.make_verifier(['{"view": "A"}', '{"view": "C"}', '{"view": "A"}', '{"view": "A"}'])
+        begin = self.request(verifier, 'begin_episode', episode_key='e3', instruction='Stop by the sink.',
+                             mode='jepa', variant='lookback')
+        self.assertEqual(begin['conditions'], [])  # no checklist call
+        for step, colour in [(0, (250, 10, 10)), (4, (10, 250, 10)), (8, (10, 240, 20)), (12, (10, 10, 250))]:
+            self.request(verifier, 'add_keyframe', episode_key='e3', step=step, image=self.image(colour))
+        reply = self.request(verifier, 'lookback', episode_key='e3', step=14, image=self.image((240, 20, 20)),
+                             candidates=[12, 8, 4, 0], tau=0.9, max_candidates=2)
+        # step 0 duplicates the current (red) view and step 4 duplicates step 8; two candidates are kept
+        self.assertEqual(reply['shown_steps'], [12, 8])
+        self.assertEqual([answer['order'] for answer in reply['answers']], [[8, 12, 14], [14, 12, 8]])
+        self.assertEqual((reply['answers'][0]['step'], reply['answers'][1]['step'], reply['chosen_step']), (8, 8, 8))
+        self.assertEqual([count for _, count in judge.prompts], [3, 3])
+        again = self.request(verifier, 'lookback', episode_key='e3', step=14, image=self.image((240, 20, 20)),
+                             candidates=[12, 8], tau=0.9, max_candidates=2)
+        self.assertIsNone(again['chosen_step'])  # A, then A in reverse order: different views
 
     def test_service_round_trip_over_a_unix_socket(self):
         with tempfile.TemporaryDirectory(dir='/tmp') as directory:

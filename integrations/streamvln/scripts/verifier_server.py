@@ -6,9 +6,12 @@ processes over a Unix socket (verifier_protocol); see the SV experiment record. 
 episode it keeps the checklist and a bounded first-in-first-out keyframe memory. At a
 proposed stop, stage 1 shows the judge the current view; if conditions remain unknown,
 stage 2 adds two earlier views (the most recent ones, or the ones retrieved by V-JEPA
-similarity) under the same decision rule. All model calls are serialised on one GPU.
-Every request is written to an audit log and the pictures behind each verification are
-saved as small JPEGs.
+similarity) under the same decision rule. For look-back stopping (SV2 record) the
+'lookback' variant skips the checklist, and at the agent's stop the judge picks, in two
+presentation orders, which of the current view and a few earlier keyframes (thinned by
+V-JEPA similarity) best matches where the instruction ends. All model calls are serialised
+on one GPU. Every request is written to an audit log and the pictures behind each
+verification are saved as small JPEGs.
 """
 import argparse
 import hashlib
@@ -27,7 +30,7 @@ import verifier_prompts
 from verifier_protocol import PROTOCOL, decode_image, receive_message, send_message
 
 GATE_MODES = ('recent', 'jepa')
-VARIANTS = ('checklist', 'arrival_only', 'current_only')
+VARIANTS = ('checklist', 'arrival_only', 'current_only', 'lookback')
 SERVER_FILES = ('verifier_server.py', 'verifier_protocol.py', 'verifier_prompts.py', 'jepa_memory.py',
                 'qwen_judge.py')
 
@@ -55,7 +58,7 @@ class Verifier:
 
     def handle(self, request):
         handlers = {'ping': self.ping, 'begin_episode': self.begin_episode, 'add_keyframe': self.add_keyframe,
-                    'verify': self.verify, 'end_episode': self.end_episode}
+                    'verify': self.verify, 'lookback': self.lookback, 'end_episode': self.end_episode}
         op = request.get('op')
         if request.get('protocol') != PROTOCOL:
             return {'error': f"protocol mismatch: {request.get('protocol')} != {PROTOCOL}"}
@@ -77,7 +80,7 @@ class Verifier:
         state = {'instruction': request['instruction'], 'mode': request['mode'], 'variant': variant,
                  'capacity': int(request.get('capacity', 64)), 'steps': [], 'images': [], 'embeddings': []}
         reply_text, parsed = '', True
-        if variant == 'arrival_only':
+        if variant in ('arrival_only', 'lookback'):
             state['conditions'] = []
         else:
             with self.lock:
@@ -144,6 +147,48 @@ class Verifier:
         reply['images'] = self._save_images(
             request['episode_key'], step, current,
             [state['images'][state['steps'].index(s)] for s in reply['evidence_steps']])
+        return reply
+
+    def lookback(self, request):
+        """The earlier keyframe chosen in both presentation orders, or None (SV2 record).
+
+        Candidates arrive latest first. One is dropped if it left the bounded memory or if its
+        V-JEPA cosine similarity to the current view or to a kept keyframe exceeds tau; at most
+        max_candidates are kept. The views are shown in time order (current last) and again in
+        reverse order, with the letters reassigned.
+        """
+        state = self.episodes[request['episode_key']]
+        step = int(request['step'])
+        current = decode_image(request['image'])
+        tau, limit = float(request.get('tau', 0.90)), int(request.get('max_candidates', 3))
+        with self.lock:
+            kept = [self.encoder.embed([current])[0]]
+        shown = []
+        for candidate in request['candidates']:
+            if candidate not in state['steps'] or len(shown) == limit:
+                continue
+            embedding = state['embeddings'][state['steps'].index(candidate)]
+            if max(float(embedding @ other) for other in kept) > tau:
+                continue
+            kept.append(embedding)
+            shown.append(candidate)
+        reply = {'shown_steps': shown, 'chosen_step': None, 'answers': []}
+        if shown:
+            images = {s: state['images'][state['steps'].index(s)] for s in shown}
+            images[step] = current
+            order = sorted(shown) + [step]
+            for presented in (order, order[::-1]):
+                prompt = verifier_prompts.lookback_prompt(state['instruction'], len(presented))
+                with self.lock:
+                    text = self.judge.ask(prompt, [images[s] for s in presented])
+                view = verifier_prompts.parse_view(text, len(presented))
+                reply['answers'].append({'order': presented, 'raw': text,
+                                         'step': None if view is None else presented[view]})
+            picks = [answer['step'] for answer in reply['answers']]
+            if picks[0] is not None and picks[0] == picks[1] and picks[0] != step:
+                reply['chosen_step'] = picks[0]
+        reply['images'] = self._save_images(request['episode_key'], step, current,
+                                            [state['images'][state['steps'].index(s)] for s in shown])
         return reply
 
     def end_episode(self, request):
@@ -226,6 +271,8 @@ def main(argv=None):
     identity = {
         'protocol': PROTOCOL, 'prompt_version': verifier_prompts.PROMPT_VERSION,
         'prompt_sha256': verifier_prompts.prompt_sha256(),
+        'lookback_prompt_version': verifier_prompts.LOOKBACK_PROMPT_VERSION,
+        'lookback_prompt_sha256': verifier_prompts.lookback_prompt_sha256(),
         'judge': {'model': 'Qwen/Qwen2.5-VL-7B-Instruct', 'revision': args.judge_revision,
                   'weights_sha256sums_sha256': sha256_file(judge_sums) if judge_sums.is_file() else None},
         'encoder': {'checkpoint': Path(args.encoder_checkpoint).name,

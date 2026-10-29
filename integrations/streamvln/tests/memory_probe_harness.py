@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CPU replay harness for the memory-probe and stop-gate changes in the patched StreamVLN evaluator.
+"""CPU replay harness for the memory-probe, stop-gate and look-back changes in the patched StreamVLN evaluator.
 
 Builds the evaluator twice from a pristine upstream checkout (the pinned commit
 in upstream.lock.json): once with the previous patch and once with the current
@@ -35,6 +35,7 @@ sys.path.insert(0, str(BUNDLE / 'scripts'))
 import memory_probe  # noqa: E402
 import prompt_arms  # noqa: E402
 import stop_gate  # noqa: E402
+import lookback  # noqa: E402
 from eval_support import valid_completed  # noqa: E402
 
 UPSTREAM = None  # set by main() or the VLN_STREAMVLN_ROOT environment variable
@@ -296,11 +297,13 @@ class FakeModel:
     """Deterministic policy whose actions depend on every input image's content.
 
     From ``stop_step`` on it proposes STOP unless STOP is among ``bad_words_ids``; then it
-    moves as before, or replies without any action if ``invalid_when_masked``.
+    moves as before, or replies without any action if ``invalid_when_masked``. ``stop_logits``
+    ({step: logit}) raises STOP's logit at the first action of that call without changing the reply.
     """
-    def __init__(self, stop_step=72, short_chunk_step=None, invalid_when_masked=False):
+    def __init__(self, stop_step=72, short_chunk_step=None, invalid_when_masked=False, stop_logits=None):
         self.calls, self.stop_step, self.short_chunk_step = [], stop_step, short_chunk_step
         self.invalid_when_masked = invalid_when_masked
+        self.stop_logits = stop_logits or {}
         self.text = ''
 
     def eval(self):
@@ -328,9 +331,11 @@ class FakeModel:
         actions = ['STOP'] if self.text == 'STOP' else list(self.text)
         tokens = HEADER + [ACTION_TOKENS[action][0] for action in actions] + [IM_END]
         logits = []
-        for token in tokens:
+        for position, token in enumerate(tokens):
             row = np.full((1, VOCAB), -5.0, dtype=np.float32)
             row[0, token] = 5.0
+            if position == len(HEADER) and step in self.stop_logits:
+                row[0, ACTION_TOKENS['STOP'][0]] = self.stop_logits[step]
             if token == ACTION_TOKENS['STOP'][0]:
                 for action, value in STOP_ALTERNATIVE_LOGITS.items():
                     row[0, ACTION_TOKENS[action][0]] = value
@@ -380,6 +385,7 @@ def make_evaluator(module, workdir, mode, model, save_video=False, donors=None, 
     ev.memory_donors = donors or {}
     ev.prompts = []
     ev.stop_gate = stop_gate.StopGate()  # off, as eval_action builds it for --stop_gate none
+    ev.lookback = lookback.Lookback()  # off, as for --lookback none
     ev.action_token_ids = dict(ACTION_TOKENS)
 
     def preprocess_qwen(sources, tokenizer, has_image, add_system=False):
@@ -409,11 +415,14 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
     memory_seed = kwargs.pop('memory_seed', 0)
     prompt_arm = kwargs.pop('prompt_arm', None)
     gate = kwargs.pop('gate', None)
+    look = kwargs.pop('look', None)
     ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors, memory_seed=memory_seed)
     if prompt_arm is not None:
         ev.args.prompt_arm = prompt_arm
     if gate is not None:
         ev.stop_gate, ev.decision_logprobs = gate, True  # eval_action turns logits on with the gate
+    if look is not None:
+        ev.lookback, ev.decision_logprobs = look, True  # and with look-back
     env = FakeEnv(quaternion, **kwargs)
     FakeWriter.instances.clear()
     with contextlib.redirect_stdout(io.StringIO()):  # upstream prints prompts and actions
@@ -674,6 +683,81 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertEqual(result['invalid_output_count'], 4)
 
 
+    # ------------------------------------------------------------------ look-back (patch v7+)
+    def needs_lookback(self):
+        if 'lookback' not in self.current.__dict__:
+            self.skipTest('the current patch has no look-back stopping')
+
+    def test_lookback_off_matches_previous_patch(self):
+        self.needs_lookback()
+        _, _, old_model, old, _ = run_episode(self.previous, self.workdir('look_old'), 'uniform', self.quaternion,
+                                              model=FakeModel(stop_step=40))
+        _, _, new_model, new, _ = run_episode(self.current, self.workdir('look_new'), 'uniform', self.quaternion,
+                                              model=FakeModel(stop_step=40))
+        self.assertEqual((old['actions'], old['trajectory']), (new['actions'], new['trajectory']))
+        self.assertEqual([c['images'].tobytes() for c in old_model.calls], [c['images'].tobytes() for c in new_model.calls])
+        self.assertIsNone(new['lookback'])
+
+    def test_retreat_returns_along_the_own_path_then_stops(self):
+        self.needs_lookback()
+        _, _, _, plain, _ = run_episode(self.current, self.workdir('retreat_off'), 'uniform', self.quaternion,
+                                        model=FakeModel(stop_step=40))
+        look = lookback.Lookback('retreat', distance=1.0)
+        workdir = self.workdir('retreat')
+        _, _, model, result, _ = run_episode(self.current, workdir, 'uniform', self.quaternion,
+                                             model=FakeModel(stop_step=40), look=look)
+        self.assertEqual(result['actions'][:40], plain['actions'][:40])
+        positions = [state['position'] for state in plain['trajectory'][:41]]
+        target = lookback.retreat_target(positions, 1.0)
+        plan = lookback.return_actions(plain['actions'][:40], positions, target)
+        self.assertEqual(result['actions'][40:], plan + [0])
+        self.assertEqual([c['step'] for c in model.calls][-1], 40)  # no navigator call during the return
+        event = result['lookback']['event']
+        self.assertEqual((event['step'], event['target_step'], event['return_actions']), (40, target, len(plan)))
+        self.assertLess(event['landing_error_m'], 1e-4)
+        self.assertLess(math.dist(result['trajectory'][-1]['position'], positions[target]), 1e-4)
+        self.assertEqual((result['steps'], result['termination_reason']), (41 + len(plan), 'stop'))
+        rows = [json.loads(line) for line in (workdir / 'trace_uniform.jsonl').read_text().splitlines()]
+        self.assertEqual([row['trigger'] for row in rows if row['status'] == 'lookback'], ['stop'])
+        self.assertTrue(valid_completed(result, 'harness'))
+
+    def test_early_stop_stops_at_the_first_confident_decision(self):
+        self.needs_lookback()
+        model = FakeModel(stop_step=72, stop_logits={28: 2.0, 36: 4.5})  # P(STOP) about 0.05, then about 0.38
+        look = lookback.Lookback('early', threshold=0.2)
+        _, _, _, plain, _ = run_episode(self.current, self.workdir('early_off'), 'uniform', self.quaternion,
+                                        model=FakeModel(stop_step=72))
+        _, _, model, result, _ = run_episode(self.current, self.workdir('early'), 'uniform', self.quaternion,
+                                             model=model, look=look)
+        self.assertEqual(result['actions'], plain['actions'][:36] + [0])
+        event = result['lookback']['event']
+        self.assertEqual((event['step'], event['trigger']), (36, 'early'))
+        self.assertGreater(event['stop_probability'], 0.2)
+        self.assertNotEqual(event['policy_action'], 0)
+
+    def test_judge_lookback_asks_the_service_and_returns_to_its_choice(self):
+        self.needs_lookback()
+        _, _, _, plain, _ = run_episode(self.current, self.workdir('judge_off'), 'uniform', self.quaternion,
+                                        model=FakeModel(stop_step=40))
+        positions = [state['position'] for state in plain['trajectory'][:41]]
+        back = lookback.path_back(positions)
+        expected = [step for step in (36, 32, 28, 24, 20, 16, 12, 8, 4, 0) if back[step] <= 2.0]
+        client = StubVerifier([expected[-1]])
+        look = lookback.Lookback('judge', client, window=2.0)
+        _, _, _, result, _ = run_episode(self.current, self.workdir('judge'), 'uniform', self.quaternion,
+                                         model=FakeModel(stop_step=40), look=look)
+        ops = [op for op, _ in client.requests]
+        self.assertEqual((ops[0], ops[-1], ops.count('lookback')), ('begin_episode', 'end_episode', 1))
+        self.assertEqual(client.requests[0][1]['variant'], 'lookback')
+        self.assertEqual([fields['step'] for op, fields in client.requests if op == 'add_keyframe'],
+                         list(range(0, 41, 4)))
+        asked = dict(client.requests)['lookback']
+        self.assertEqual(asked['candidates'], expected)
+        self.assertFalse(any('distance' in name for _, fields in client.requests for name in fields))
+        self.assertLess(math.dist(result['trajectory'][-1]['position'], positions[expected[-1]]), 1e-4)
+        self.assertEqual(result['actions'][-1], 0)
+
+
 class StubVerifier:
     """Verifier client with scripted decisions; records every request."""
     def __init__(self, decisions):
@@ -687,6 +771,9 @@ class StubVerifier:
             stage = {'states': ['unknown'], 'arrival': 'unknown', 'decision': 'unresolved', 'parsed': True}
             return {'decision': self.decisions.pop(0), 'stage': 2, 'evidence_steps': [], 'stage1': stage,
                     'stage2': stage, 'seconds': 0.0}
+        if op == 'lookback':
+            return {'chosen_step': self.decisions.pop(0), 'shown_steps': fields['candidates'][:3], 'answers': [],
+                    'seconds': 0.0}
         return {}
 
 

@@ -7,7 +7,9 @@ missing or unparsable counts as unknown, never as supported. The decision rule i
 pre-registered one: any contradicted condition or arrival rejects, all conditions and
 arrival supported accepts, and anything else is unresolved (more evidence, or the
 unresolved policy). Prompt versions differ only in the checklist prompt; earlier
-versions stay here so that their checklists can be reproduced. Standard library only.
+versions stay here so that their checklists can be reproduced. The look-back prompt (SV2
+record) has its own version and hash, so the stop verifier's hash is unchanged.
+Standard library only.
 """
 import hashlib
 import json
@@ -17,6 +19,8 @@ PROMPT_VERSION = 'sv-prompts-v6'
 STATES = ('supported', 'contradicted', 'unknown')
 MAX_CONDITIONS = 4
 FALLBACK_CONDITION = 'The robot is at the final place that the instruction describes.'
+LOOKBACK_PROMPT_VERSION = 'lb-prompts-v1'
+VIEW_LETTERS = 'ABCD'
 
 CHECKLIST_PROMPTS = {
     # GPU smoke test only: the judge padded every list to four conditions, with landmarks of the
@@ -177,8 +181,20 @@ ARRIVAL_ONLY_PROMPT = (
     'enough.\nAnswer with JSON only, in the form {{"arrival": "supported"}}.')
 
 
+LOOKBACK_PROMPT = (
+    'A robot followed this navigation instruction inside a building:\n"{instruction}"\n\n'
+    'The {count} pictures are views from places along the robot\'s route: {legend}. '
+    'Which view best matches the place where the instruction tells the robot to stop? '
+    'Answer with JSON only, in the form {{"view": "<letter>"}}.')
+
+
 def prompt_sha256():
     text = '\n'.join([PROMPT_VERSION, CHECKLIST_PROMPT, VERIFY_PROMPT, ARRIVAL_ONLY_PROMPT, FALLBACK_CONDITION])
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def lookback_prompt_sha256():
+    text = '\n'.join([LOOKBACK_PROMPT_VERSION, LOOKBACK_PROMPT, VIEW_LETTERS])
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 
@@ -202,6 +218,25 @@ def verify_prompt(instruction, conditions, evidence_steps_back):
 
 def arrival_only_prompt(instruction, evidence_steps_back):
     return ARRIVAL_ONLY_PROMPT.format(instruction=instruction.strip(), images=image_legend(evidence_steps_back))
+
+
+def lookback_prompt(instruction, count):
+    """Look-back question over `count` views, named by letter in the order they are shown."""
+    if not 2 <= count <= len(VIEW_LETTERS):
+        raise ValueError(f'look-back needs 2 to {len(VIEW_LETTERS)} views, got {count}')
+    legend = ', '.join(f'picture {index} is view {letter}'
+                       for index, letter in enumerate(VIEW_LETTERS[:count], start=1))
+    return LOOKBACK_PROMPT.format(instruction=instruction.strip(), count=count, legend=legend)
+
+
+def parse_view(text, count):
+    """Index of the view named in a look-back reply, or None if no single valid letter is given."""
+    reply = extract_json(text)
+    value = reply.get('view') if reply else None
+    if not isinstance(value, str):
+        return None
+    letter = value.strip().upper().removeprefix('VIEW').strip()
+    return VIEW_LETTERS.index(letter) if len(letter) == 1 and letter in VIEW_LETTERS[:count] else None
 
 
 def extract_json(text):

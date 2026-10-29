@@ -30,6 +30,10 @@ Its images differ from GPU rendering, so it is recorded in the fingerprint as it
 --stop-gate other than none (stop_gate.py, SV record) asks the running stop-verifier service
 (verifier_server.py) about every proposed STOP; its settings and the service's identity enter
 the fingerprint. The split (val_unseen, or val_seen for verifier development) comes from the manifest.
+--lookback retreat|early|judge (lookback.py, SV2 record) changes where the agent stops: it returns
+--lookback-distance metres along its own path, stops once STOP's first-action probability exceeds
+--lookback-threshold, or returns to the keyframe within --lookback-window metres that the service's
+judge picks. It is never combined with --stop-gate; 'judge' needs the service like the gate.
 EOF
 }
 stage=one
@@ -52,6 +56,10 @@ gate_suppress_steps=8
 gate_max_rejections=2
 gate_tau=0.95
 gate_unresolved=reject
+lookback=none
+lookback_distance=1.0
+lookback_threshold=0.2
+lookback_window=2.0
 verifier_socket=""
 verifier_identity=""
 save_video=0
@@ -81,6 +89,10 @@ while (($#)); do
     --gate-max-rejections) gate_max_rejections=$2; shift 2;;
     --gate-tau) gate_tau=$2; shift 2;;
     --gate-unresolved) gate_unresolved=$2; shift 2;;
+    --lookback) lookback=$2; shift 2;;
+    --lookback-distance) lookback_distance=$2; shift 2;;
+    --lookback-threshold) lookback_threshold=$2; shift 2;;
+    --lookback-window) lookback_window=$2; shift 2;;
     --verifier-socket) verifier_socket=$2; shift 2;;
     --verifier-identity) verifier_identity=$2; shift 2;;
     --save-video) save_video=1; shift;;
@@ -108,9 +120,14 @@ IFS=',' read -r -a gpu_list <<< "$gpus"
 [[ "$gate_suppress_steps" =~ ^[0-9]+$ && "$gate_max_rejections" =~ ^[0-9]+$ ]] || { echo '--gate-suppress-steps and --gate-max-rejections must be non-negative integers' >&2; exit 2; }
 [[ "$gate_tau" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || { echo '--gate-tau must be a number in [0, 1]' >&2; exit 2; }
 [[ "$gate_unresolved" =~ ^(reject|accept)$ ]] || { echo '--gate-unresolved must be reject or accept' >&2; exit 2; }
-if [[ $stop_gate != none ]]; then
-  [[ -S "$verifier_socket" ]] || { echo "--stop-gate $stop_gate needs a running verifier service (--verifier-socket)" >&2; exit 2; }
-  [[ -f "$verifier_identity" ]] || { echo "--stop-gate $stop_gate needs the service's --verifier-identity file" >&2; exit 2; }
+[[ "$lookback" =~ ^(none|retreat|early|judge)$ ]] || { echo '--lookback must be none, retreat, early or judge' >&2; exit 2; }
+for value in "$lookback_distance" "$lookback_threshold" "$lookback_window"; do
+  [[ "$value" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo '--lookback-distance, -threshold and -window must be non-negative numbers' >&2; exit 2; }
+done
+[[ $stop_gate == none || $lookback == none ]] || { echo '--stop-gate and --lookback are separate experiments' >&2; exit 2; }
+if [[ $stop_gate != none || $lookback == judge ]]; then
+  [[ -S "$verifier_socket" ]] || { echo "--stop-gate $stop_gate / --lookback $lookback needs a running verifier service (--verifier-socket)" >&2; exit 2; }
+  [[ -f "$verifier_identity" ]] || { echo "--stop-gate $stop_gate / --lookback $lookback needs the service's --verifier-identity file" >&2; exit 2; }
 fi
 if [[ $renderer == llvmpipe ]]; then
   mesa_vendor=${VLN_MESA_EGL_VENDOR_JSON:-/usr/share/glvnd/egl_vendor.d/50_mesa.json}
@@ -217,7 +234,7 @@ fi
 prepare_flags=()
 [[ $resume == 1 ]] && prepare_flags+=(--resume)
 [[ $save_video == 1 ]] && prepare_flags+=(--save-video)
-[[ $stop_gate != none ]] && prepare_flags+=(--verifier-identity "$verifier_identity")
+[[ $stop_gate != none || $lookback == judge ]] && prepare_flags+=(--verifier-identity "$verifier_identity")
 python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" prepare-run \
   --project-root "$VLN_PROJECT_ROOT" --manifest "$manifest" --config "$config" --model "$model" \
   --run-dir "$run_dir" --gpus "$gpus" --sim-gpu-ids "$sim_gpu_ids" --seed "$seed" \
@@ -225,7 +242,9 @@ python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" prepare-run \
   --launcher "$launcher" --procs-per-gpu "$procs_per_gpu" --prompt-arm "$prompt_arm" \
   --renderer "$renderer" --stop-gate "$stop_gate" --gate-variant "$gate_variant" \
   --gate-suppress-steps "$gate_suppress_steps" --gate-max-rejections "$gate_max_rejections" \
-  --gate-tau "$gate_tau" --gate-unresolved "$gate_unresolved" "${prepare_flags[@]}"
+  --gate-tau "$gate_tau" --gate-unresolved "$gate_unresolved" --lookback "$lookback" \
+  --lookback-distance "$lookback_distance" --lookback-threshold "$lookback_threshold" \
+  --lookback-window "$lookback_window" "${prepare_flags[@]}"
 # Do not remove an earlier exitcode until the fingerprint/resume checks pass.
 if [[ -f "$run_dir/exitcode" ]]; then mv "$run_dir/exitcode" "$run_dir/exitcode.previous.$(date +%s)"; fi
 printf '%s\n' "$$" > "$run_dir/supervisor.pid"
@@ -239,7 +258,7 @@ export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 extra=()
 [[ $save_video == 1 ]] && extra+=(--save_video)
-[[ $stop_gate != none ]] && extra+=(--verifier_socket "$verifier_socket")
+[[ $stop_gate != none || $lookback == judge ]] && extra+=(--verifier_socket "$verifier_socket")
 eval_args=(streamvln/streamvln_eval.py --model_path "$model"
   --habitat_config_path "$run_dir/habitat_config.yaml" --eval_split "$split"
   --output_path "$run_dir" --manifest "$run_dir/manifest.json" --seed "$seed"
@@ -247,7 +266,8 @@ eval_args=(streamvln/streamvln_eval.py --model_path "$model"
   --memory_mode "$memory_mode" --memory_seed "$memory_seed" --prompt_arm "$prompt_arm"
   --stop_gate "$stop_gate" --gate_variant "$gate_variant" --gate_suppress_steps "$gate_suppress_steps"
   --gate_max_rejections "$gate_max_rejections" --gate_tau "$gate_tau" --gate_unresolved "$gate_unresolved"
-  "${extra[@]}")
+  --lookback "$lookback" --lookback_distance "$lookback_distance" --lookback_threshold "$lookback_threshold"
+  --lookback_window "$lookback_window" "${extra[@]}")
 threads=$(( $(nproc) / workers ))
 (( threads > 0 )) || threads=1
 if [[ $renderer == llvmpipe ]]; then
