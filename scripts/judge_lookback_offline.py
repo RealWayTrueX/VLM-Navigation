@@ -10,6 +10,7 @@ the same view, the agent goes there; otherwise it takes the variant's default. V
         0.75 m further back than the R target and from each other; default: the R target.
   lj:W  stop and up to 3 keyframes within W of path, at least 0.5 m before the stop and 0.75 m from
         each other; default: stay (as in L).
+  r     no judge: the R target (for --score only, to compare with R on the same index).
 
 Writes one JSON line per episode and variant (resumable, shardable). --score prints the paired result
 of each variant against the gate-off run, from the index's true goal distances. With --informative-only
@@ -157,6 +158,9 @@ def score(args):
         for key, base in sorted(run_rows.items()):
             entry, record = index.get(key), answers.get((key, variant))
             success, spl = base['success'], base['spl']
+            if entry is not None and variant == 'r':
+                record = {'shown': [entry['retreat_target']], 'answers': [],
+                          'chosen': entry['stop'] if entry['retreat_target'] is None else entry['retreat_target']}
             if entry is not None:
                 if record is None:
                     raise SystemExit(f'missing answer for {key} {variant}')
