@@ -138,7 +138,11 @@ llvmpipe runs. `integrations/streamvln/slurm/diagnose.sbatch` measures both rend
 The run fingerprint records GPU model and compute capability, and `analyze_memory_probe.py` refuses to pair
 runs from different hardware by default. Patch v4 also records decision log-probabilities
 (`decision_logprobs`) in every generation trace: it only reads logits and leaves decoding unchanged;
-`VLN_DECISION_LOGPROBS=0` turns it off.
+`VLN_DECISION_LOGPROBS=0` turns it off. Patch v8 can also keep, for probing, the hidden state of the
+forward call that generated each call's first action token: `VLN_HIDDEN_STATE_LAYERS=12,18,24,28` names
+decoder layers (1 = first); forward hooks write one `hidden_rank_<r>/<episode>.npz` per episode with the
+decision steps and one float16 vector per layer. Decoding is unchanged, and the variable is not in the
+fingerprint.
 
 ## Text Arms (ADR 0002)
 

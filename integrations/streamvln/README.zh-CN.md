@@ -133,7 +133,7 @@ llvmpipe 的运行只与 llvmpipe 的运行配对。`integrations/streamvln/slur
 
 运行指纹记录 GPU 型号与算力版本，`analyze_memory_probe.py` 默认拒绝把不同硬件的运行配对。
 补丁 v4 还在每次生成的 trace 中记录决策对数概率（`decision_logprobs`）：只读取 logits，不改变解码，
-`VLN_DECISION_LOGPROBS=0` 可关闭。
+`VLN_DECISION_LOGPROBS=0` 可关闭。补丁 v8 还可以为探针分析保存每次决策调用中生成第一个动作 token 的那次前向计算的隐藏状态：`VLN_HIDDEN_STATE_LAYERS=12,18,24,28` 指定解码层（1 为第一层）；前向钩子为每个回合写一个 `hidden_rank_<r>/<episode>.npz`，包含决策步和每层一个 float16 向量。解码不变，该变量不进入指纹。
 
 ## 文本臂（ADR 0002）
 

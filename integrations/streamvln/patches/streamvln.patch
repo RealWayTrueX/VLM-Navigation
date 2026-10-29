@@ -1,5 +1,5 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..ee72b1d 100644
+index d0e8499..8c9cbfd 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
 @@ -8,6 +8,21 @@ import copy
@@ -41,7 +41,7 @@ index d0e8499..ee72b1d 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +200,582 @@ class VLNEvaluator:
+@@ -184,200 +200,636 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -119,6 +119,41 @@ index d0e8499..ee72b1d 100644
 +                'first_action_position': position,
 +                'action_at_first_action': None if position is None else
 +                    {action: float(steps[position][ids[0]]) for action, ids in self.action_token_ids.items()}}
++
++    def _register_hidden_hooks(self):
++        """Keep the last position of every forward call at the chosen decoder layers of the language model."""
++        count = self.model.config.num_hidden_layers
++        stacks = [module for name, module in self.model.named_modules()
++                  if isinstance(module, torch.nn.ModuleList) and len(module) == count and 'vision' not in name]
++        if len(stacks) != 1:
++            raise RuntimeError(f'hidden-state probe: expected one decoder stack of {count} layers, found {len(stacks)}')
++        self.hidden_calls = {layer: [] for layer in self.hidden_layers}
++        for layer in self.hidden_layers:
++            def hook(module, inputs, output, layer=layer):
++                hidden = output[0] if isinstance(output, tuple) else output
++                self.hidden_calls[layer].append(hidden[0, -1].detach().to(torch.float16).cpu())
++            stacks[0][layer - 1].register_forward_hook(hook)
++
++    def _keep_hidden(self, step_id, logprobs):
++        """Store the hidden states of the forward call that generated the first action token."""
++        position = (logprobs or {}).get('first_action_position')
++        calls = len(self.hidden_calls[self.hidden_layers[0]])
++        generated = len((logprobs or {}).get('generated_token_ids') or [])
++        if position is None or calls != generated:
++            self.hidden_episode['skipped'].append(step_id)  # no action token, or other forward calls seen
++            return
++        self.hidden_episode['steps'].append(step_id)
++        for layer in self.hidden_layers:
++            self.hidden_episode[layer].append(self.hidden_calls[layer][position].numpy())
++
++    def _save_hidden(self, key):
++        name = re.sub(r'[^A-Za-z0-9_.-]+', '_', key)[-150:]
++        arrays = {'steps': np.array(self.hidden_episode['steps'], dtype=np.int32),
++                  'skipped': np.array(self.hidden_episode['skipped'], dtype=np.int32)}
++        for layer in self.hidden_layers:
++            values = self.hidden_episode[layer]
++            arrays[f'layer{layer}'] = np.stack(values) if values else np.zeros((0, 0), dtype=np.float16)
++        np.savez(self.hidden_dir / f'{name}.npz', episode_key=np.array(key), **arrays)
 +
 +    def _first_action_position(self, generated):
 +        """Index of the first generated action token, or None if the reply has none."""
@@ -268,6 +303,15 @@ index d0e8499..ee72b1d 100644
 +        # The stop gate reads the movement probabilities at a proposed stop; decoding is unchanged.
 +        self.decision_logprobs = (os.environ.get('VLN_DECISION_LOGPROBS', '1') != '0' or self.stop_gate.active
 +                                  or self.lookback.active)
++        # Probe data (SV2 record, extension 3): the hidden state that decides each call's first action, at
++        # the decoder layers named in VLN_HIDDEN_STATE_LAYERS. Forward hooks only; decoding is unchanged.
++        self.hidden_layers = [int(v) for v in os.environ.get('VLN_HIDDEN_STATE_LAYERS', '').split(',') if v.strip()]
++        self.hidden_dir = Path(self.output_path) / f'hidden_rank_{idx}' if self.hidden_layers else None
++        if self.hidden_layers:
++            if not self.decision_logprobs:
++                raise ValueError('hidden-state probe needs the decision log-probabilities (first action position)')
++            self.hidden_dir.mkdir(parents=True, exist_ok=True)
++            self._register_hidden_hooks()
 +        self.rank_keys = self.manifest_keys[idx::self.env_num]
 +        self.done_keys = completed_keys(self.output_path, self.signature, self.manifest_keys)
 +        self.record_path = Path(self.output_path) / f'rank_{idx}.jsonl'
@@ -315,6 +359,7 @@ index d0e8499..ee72b1d 100644
 +            'hostname': socket.gethostname(), 'slurm_job_id': os.environ.get('SLURM_JOB_ID'),
 +            'gpu_name': torch.cuda.get_device_name(self.device), 'torch_num_threads': torch.get_num_threads(),
 +            'decision_logprobs': self.decision_logprobs, 'action_token_ids': self.action_token_ids,
++            'hidden_state_layers': self.hidden_layers,
 +            'stop_gate': self.stop_gate.config(), 'lookback': self.lookback.config(),
 +            'simulator_actual_renderer': 'must be checked in Habitat EGL startup log; configured ID alone is not proof',
 +            'environment_initialization_seconds': time.perf_counter() - started,
@@ -338,6 +383,8 @@ index d0e8499..ee72b1d 100644
 +                    steps=0, actions=[], trajectory=[], save_video=self.save_video,
 +                    rerun=key in self.args.previous_attempts)
 +                append_jsonl(self.record_path, dict(self.active_episode, status='started'))
++                if self.hidden_layers:
++                    self.hidden_episode = {'steps': [], 'skipped': [], **{layer: [] for layer in self.hidden_layers}}
 +                episode_started = time.perf_counter()
 +                try:
 +                    random.seed(seed)
@@ -359,6 +406,8 @@ index d0e8499..ee72b1d 100644
 +                    if not valid_completed(result, self.signature):
 +                        raise ValueError('Episode ended but required metrics/trace are incomplete or non-finite')
 +                    append_jsonl(self.record_path, result)
++                    if self.hidden_layers:
++                        self._save_hidden(key)
 +                except Exception as exc:
 +                    append_jsonl(self.record_path, dict(self.active_episode,
 +                        status='technical_error', error_type=error_type(exc),
@@ -547,6 +596,9 @@ index d0e8499..ee72b1d 100644
 +                self.lookback.add_keyframe(step_id, rgb)
 +                stop_masked = self.stop_gate.stop_masked(step_id)
 +                gate_generation = {'bad_words_ids': [self.action_token_ids['STOP']]} if stop_masked else {}
++                if self.hidden_layers:
++                    for kept in self.hidden_calls.values():
++                        kept.clear()
 +                torch.cuda.synchronize(self.device)
 +                inference_started = time.perf_counter()
 +                with torch.inference_mode():
@@ -571,6 +623,8 @@ index d0e8499..ee72b1d 100644
 +                offset = step_id % self.num_future_steps if self.stop_gate.active else 0
 +                chunk_limit = self.num_future_steps - offset if offset else None
 +                logprobs = self._decision_logprobs(outputs)
++                if self.hidden_layers:
++                    self._keep_hidden(step_id, logprobs)
 +                append_jsonl(self.trace_path, dict(self._record_identity(),
 +                    status='generation', step=step_id, raw_text=llm_outputs,
 +                    parsed_actions=list(action_seq), invalid_output=invalid_output,
@@ -811,7 +865,7 @@ index d0e8499..ee72b1d 100644
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +899,29 @@ def eval():
+@@ -501,6 +953,29 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -841,7 +895,7 @@ index d0e8499..ee72b1d 100644
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +934,40 @@ def eval():
+@@ -513,8 +988,40 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -882,7 +936,7 @@ index d0e8499..ee72b1d 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +991,7 @@ def eval():
+@@ -538,7 +1045,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -891,7 +945,7 @@ index d0e8499..ee72b1d 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +1003,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +1057,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )
