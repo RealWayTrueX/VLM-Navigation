@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""CPU replay harness for the memory-probe, stop-gate and look-back changes in the patched StreamVLN evaluator.
+"""CPU replay harness for the memory-probe, stop-gate, look-back and collision-recovery changes in the patched
+StreamVLN evaluator.
 
 Builds the evaluator twice from a pristine upstream checkout (the pinned commit
 in upstream.lock.json): once with the previous patch and once with the current
@@ -36,6 +37,7 @@ import memory_probe  # noqa: E402
 import prompt_arms  # noqa: E402
 import stop_gate  # noqa: E402
 import lookback  # noqa: E402
+import collision_recovery  # noqa: E402
 from eval_support import valid_completed  # noqa: E402
 
 UPSTREAM = None  # set by main() or the VLN_STREAMVLN_ROOT environment variable
@@ -251,9 +253,11 @@ class FakeSim:
 
 
 class FakeEnv:
-    def __init__(self, quaternion, max_steps=500, **kwargs):
+    """wall_z: a wall along x; a forward move that would end beyond it leaves the agent in place (no sliding)."""
+    def __init__(self, quaternion, max_steps=500, wall_z=None, **kwargs):
         self.sim = FakeSim(quaternion, **kwargs)
         self.max_steps, self.steps, self.episode_over = max_steps, 0, False
+        self.wall_z = wall_z
 
     def observations(self):
         s = self.sim
@@ -263,8 +267,9 @@ class FakeEnv:
     def step(self, action):
         s = self.sim
         if action == 1:
-            s.x += -0.25 * math.sin(s.yaw)
-            s.z += -0.25 * math.cos(s.yaw)
+            x, z = s.x - 0.25 * math.sin(s.yaw), s.z - 0.25 * math.cos(s.yaw)
+            if self.wall_z is None or z >= self.wall_z - 1e-9:
+                s.x, s.z = x, z
         elif action == 2:
             s.yaw += math.radians(15)
         elif action == 3:
@@ -299,10 +304,13 @@ class FakeModel:
     From ``stop_step`` on it proposes STOP unless STOP is among ``bad_words_ids``; then it
     moves as before, or replies without any action if ``invalid_when_masked``. ``stop_logits``
     ({step: logit}) raises STOP's logit at the first action of that call without changing the reply.
+    ``forward_only`` replies with four forward moves at every call before ``stop_step``.
     """
-    def __init__(self, stop_step=72, short_chunk_step=None, invalid_when_masked=False, stop_logits=None):
+    def __init__(self, stop_step=72, short_chunk_step=None, invalid_when_masked=False, stop_logits=None,
+                 forward_only=False):
         self.calls, self.stop_step, self.short_chunk_step = [], stop_step, short_chunk_step
         self.invalid_when_masked = invalid_when_masked
+        self.forward_only = forward_only
         self.stop_logits = stop_logits or {}
         self.text = ''
 
@@ -322,6 +330,8 @@ class FakeModel:
             self.text = 'STOP'
         elif step >= self.stop_step and self.invalid_when_masked:
             self.text = ''
+        elif self.forward_only:
+            self.text = '↑↑↑↑'
         else:
             digest = hashlib.sha256(images.tobytes()).digest()
             count = 3 if self.short_chunk_step is not None and step >= self.short_chunk_step else 4
@@ -416,6 +426,7 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
     prompt_arm = kwargs.pop('prompt_arm', None)
     gate = kwargs.pop('gate', None)
     look = kwargs.pop('look', None)
+    recovery = kwargs.pop('recovery', None)
     ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors, memory_seed=memory_seed)
     if prompt_arm is not None:
         ev.args.prompt_arm = prompt_arm
@@ -423,6 +434,8 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
         ev.stop_gate, ev.decision_logprobs = gate, True  # eval_action turns logits on with the gate
     if look is not None:
         ev.lookback, ev.decision_logprobs = look, True  # and with look-back
+    if recovery is not None:
+        ev.recovery, ev.decision_logprobs = recovery, True  # and with collision recovery
     env = FakeEnv(quaternion, **kwargs)
     FakeWriter.instances.clear()
     with contextlib.redirect_stdout(io.StringIO()):  # upstream prints prompts and actions
@@ -756,6 +769,39 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertFalse(any('distance' in name for _, fields in client.requests for name in fields))
         self.assertLess(math.dist(result['trajectory'][-1]['position'], positions[expected[-1]]), 1e-4)
         self.assertEqual(result['actions'][-1], 0)
+
+
+    def needs_recovery(self):
+        if 'collision_recovery' not in self.current.__dict__:
+            self.skipTest('the current patch has no collision recovery')
+
+    def test_recovery_off_matches_previous_patch_against_a_wall(self):
+        self.needs_recovery()
+        _, _, old_model, old, _ = run_episode(self.previous, self.workdir('wall_old'), 'uniform', self.quaternion,
+                                              model=FakeModel(stop_step=40, forward_only=True), wall_z=-1.0)
+        _, _, new_model, new, _ = run_episode(self.current, self.workdir('wall_new'), 'uniform', self.quaternion,
+                                              model=FakeModel(stop_step=40, forward_only=True), wall_z=-1.0)
+        self.assertEqual((old['actions'], old['trajectory']), (new['actions'], new['trajectory']))
+        self.assertAlmostEqual(old['trajectory'][-1]['position'][2], -1.0, places=5)  # stuck at the wall
+        self.assertEqual(len(old_model.calls), len(new_model.calls))
+        self.assertIsNone(new['recovery'])
+
+    def test_escape_turns_along_a_wall_and_keeps_calls_on_the_grid(self):
+        self.needs_recovery()
+        workdir = self.workdir('escape')
+        _, _, model, result, _ = run_episode(self.current, workdir, 'uniform', self.quaternion,
+                                             model=FakeModel(stop_step=40, forward_only=True), wall_z=-1.0,
+                                             recovery=collision_recovery.CollisionRecovery('escape', 4))
+        escape = [2, 2, 1, 1]  # the reply's left and right turns tie: left
+        self.assertEqual(result['actions'][:24], [1] * 8 + escape * 3 + [1] * 4)
+        events = result['recovery']['events']
+        self.assertEqual([(e['step'], e['side'], e['replaced']) for e in events],
+                         [(8, 'left', [1] * 4), (12, 'left', [1] * 4), (16, 'left', [1] * 4)])
+        self.assertTrue(all(call['step'] % 4 == 0 for call in model.calls))
+        self.assertLess(result['trajectory'][-1]['position'][0], -1.0)  # moved along the wall after 90 degrees
+        rows = [json.loads(line) for line in (workdir / 'trace_uniform.jsonl').read_text().splitlines()]
+        self.assertEqual([row['step'] for row in rows if row['status'] == 'recovery'], [8, 12, 16])
+        self.assertTrue(valid_completed(result, 'harness'))
 
 
 class StubVerifier:

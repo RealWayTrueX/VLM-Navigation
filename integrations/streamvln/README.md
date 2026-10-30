@@ -142,7 +142,12 @@ runs from different hardware by default. Patch v4 also records decision log-prob
 forward call that generated each call's first action token: `VLN_HIDDEN_STATE_LAYERS=12,18,24,28` names
 decoder layers (1 = first); forward hooks write one `hidden_rank_<r>/<episode>.npz` per episode with the
 decision steps and one float16 vector per layer. Decoding is unchanged, and the variable is not in the
-fingerprint.
+fingerprint. Patch v9 adds the stop gate's mode `probe` (a linear probe on that hidden state judges each
+proposed stop; the probe file comes from `VLN_PROBE_GATE` and its hash enters the fingerprint). Patch v10
+adds `--recovery escape` (`collision_recovery.py`): once `--recovery-blocked` forward moves in a row have
+left the agent in place, the next action chunk that again moves forward is replaced by two turns and two
+forward moves, on the side the navigator prefers; the setting enters the fingerprint and combines with the
+stop gate.
 
 ## Text Arms (ADR 0002)
 

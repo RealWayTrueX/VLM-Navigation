@@ -15,14 +15,12 @@ Usage: subset_manifest.py --manifest FILE [--rejected-by FILE] [--stuck-in RUN [
 import argparse
 import collections
 import json
-import math
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'integrations/streamvln/scripts'))
 from eval_support import episode_key  # noqa: E402
-
-BLOCKED_M = 1e-3  # a forward move shorter than this did not move the agent
+import collision_recovery  # noqa: E402
 
 
 def rejected(path):
@@ -30,14 +28,13 @@ def rejected(path):
 
 
 def longest_blocked_run(actions, trajectory):
-    """Most forward moves in a row (turns in between allowed) that left the position unchanged."""
-    run = longest = 0
+    """Most forward moves in a row (turns in between allowed) that left the agent in place, by the rule of
+    the collision recovery (collision_recovery.py)."""
+    recovery = collision_recovery.CollisionRecovery('escape')
+    longest = 0
     for i, action in enumerate(actions):
-        if action != 1:
-            continue
-        blocked = math.dist(trajectory[i]['position'], trajectory[i + 1]['position']) < BLOCKED_M
-        run = run + 1 if blocked else 0
-        longest = max(longest, run)
+        recovery.moved(action, trajectory[i]['position'], trajectory[i + 1]['position'])
+        longest = max(longest, recovery.run)
     return longest
 
 

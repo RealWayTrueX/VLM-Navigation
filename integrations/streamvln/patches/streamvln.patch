@@ -1,8 +1,8 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..7eadc01 100644
+index d0e8499..c539dcd 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
-@@ -8,6 +8,22 @@ import copy
+@@ -8,6 +8,23 @@ import copy
  import json
  import random
  import argparse
@@ -22,10 +22,11 @@ index d0e8499..7eadc01 100644
 +import prompt_arms
 +import stop_gate
 +import lookback
++import collision_recovery
  import itertools
  import quaternion
  import transformers
-@@ -52,7 +68,7 @@ class VLNEvaluator:
+@@ -52,7 +69,7 @@ class VLNEvaluator:
          args: argparse.Namespace = None,
      ):
          self.args = args
@@ -34,7 +35,7 @@ index d0e8499..7eadc01 100644
          self.split = split
          self.env_num = env_num
          self.save_video = args.save_video
-@@ -66,6 +82,7 @@ class VLNEvaluator:
+@@ -66,6 +83,7 @@ class VLNEvaluator:
          with habitat.config.read_write(self.config):
              # self.config.habitat.task.measurements.success.success_distance=3.0
              self.config.habitat.dataset.split = self.split
@@ -42,7 +43,7 @@ index d0e8499..7eadc01 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +201,649 @@ class VLNEvaluator:
+@@ -184,200 +202,669 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -298,6 +299,13 @@ index d0e8499..7eadc01 100644
 +            raise ValueError(f'look-back {self.lookback.config()} differs from run metadata ({recorded_lookback})')
 +        if self.lookback.active and self.stop_gate.active:
 +            raise ValueError('The stop gate and look-back stopping are separate experiments')
++        # Collision recovery (SV2 extension 5): an escape after forward moves that leave the agent in place.
++        self.recovery = collision_recovery.CollisionRecovery(self.args.recovery, self.args.recovery_blocked)
++        recorded_recovery = metadata.get('identity', {}).get('parameters', {}).get(
++            'recovery', {'mode': collision_recovery.DEFAULT_MODE})
++        if recorded_recovery.get('mode') != self.args.recovery or (
++                self.recovery.active and recorded_recovery != self.recovery.config()):
++            raise ValueError(f'collision recovery {self.recovery.config()} differs from run metadata ({recorded_recovery})')
 +        manifest, self.manifest_keys = load_manifest(self.args.manifest)
 +        self.key_space = (manifest['dataset'], manifest['split'])  # episode keys name their split
 +        self.rank = idx
@@ -306,7 +314,7 @@ index d0e8499..7eadc01 100644
 +                                 for action in self.actions2idx}
 +        # The stop gate reads the movement probabilities at a proposed stop; decoding is unchanged.
 +        self.decision_logprobs = (os.environ.get('VLN_DECISION_LOGPROBS', '1') != '0' or self.stop_gate.active
-+                                  or self.lookback.active)
++                                  or self.lookback.active or self.recovery.active)
 +        # Probe data (SV2 record, extension 3): the hidden state that decides each call's first action, at
 +        # the decoder layers named in VLN_HIDDEN_STATE_LAYERS. Forward hooks only; decoding is unchanged.
 +        self.hidden_layers = [int(v) for v in os.environ.get('VLN_HIDDEN_STATE_LAYERS', '').split(',') if v.strip()]
@@ -367,6 +375,7 @@ index d0e8499..7eadc01 100644
 +            'decision_logprobs': self.decision_logprobs, 'action_token_ids': self.action_token_ids,
 +            'hidden_state_layers': self.hidden_layers,
 +            'stop_gate': self.stop_gate.config(), 'lookback': self.lookback.config(),
++            'recovery': self.recovery.config(),
 +            'simulator_actual_renderer': 'must be checked in Habitat EGL startup log; configured ID alone is not proof',
 +            'environment_initialization_seconds': time.perf_counter() - started,
 +            'assigned_episodes': len(self.rank_keys),
@@ -449,6 +458,9 @@ index d0e8499..7eadc01 100644
 +        self.stop_gate.begin_episode(self.active_episode['episode_key'], episode_instruction)
 +        self.forced_stop = False  # a probe-gate stop while STOP is masked bypasses the gate's review
 +        self.lookback.begin_episode(self.active_episode['episode_key'], episode_instruction)
++        # Evaluators built without eval_action (the CPU replay harness) have recovery off.
++        recovery = getattr(self, 'recovery', None) or collision_recovery.CollisionRecovery()
++        recovery.begin_episode()
 +        stop_alternatives = None  # movement log-probabilities at the latest generated STOP
 +
 +        memory_mode = self.args.memory_mode
@@ -646,6 +658,13 @@ index d0e8499..7eadc01 100644
 +                if len(action_seq) == 0: ## preserve the official invalid-output STOP policy
 +                    invalid_output_count += 1
 +                    action_seq = [0]
++                # Collision recovery (SV2 extension 5): after K blocked forward moves the chunk becomes an
++                # escape, cut at the next 4-step grid step so that decision calls stay on the grid.
++                escape, escape_event = recovery.review(step_id, action_seq,
++                                                       (logprobs or {}).get('action_at_first_action'))
++                if escape_event:
++                    action_seq = escape[:self.num_future_steps - step_id % self.num_future_steps]
++                    append_jsonl(self.trace_path, dict(self._record_identity(), status='recovery', **escape_event))
 +                # Look-back 'early' (SV2 record): stop here once STOP's first-action probability exceeds theta.
 +                early = self.lookback.early_stop(step_id, (logprobs or {}).get('action_at_first_action'),
 +                                                 info['distance_to_goal'], action_seq[0])
@@ -685,6 +704,7 @@ index d0e8499..7eadc01 100644
 +            observations = env.step(action)
 +            executed_actions.append(int(action))
 +            trajectory.append(self._agent_state(env))
++            recovery.moved(int(action), trajectory[-2]['position'], trajectory[-1]['position'])
 +            step_id += 1
 +            self.active_episode['steps'] = step_id
 +            append_jsonl(self.trace_path, dict(self._record_identity(), status='action',
@@ -875,11 +895,12 @@ index d0e8499..7eadc01 100644
 +                    invalid_output_count=invalid_output_count, memory_probe=memory_record,
 +                    prompt_arm={'arm': prompt_arm, 'injected_calls': arm_calls},
 +                    stop_gate=self.stop_gate.end_episode(), lookback=self.lookback.end_episode(),
++                    recovery=recovery.end_episode(),
 +                    video_path=str(video_path) if video_path else None)
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +967,29 @@ def eval():
+@@ -501,6 +988,32 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -906,10 +927,13 @@ index d0e8499..7eadc01 100644
 +    parser.add_argument('--lookback_distance', type=float, default=1.0, help='local addition')
 +    parser.add_argument('--lookback_threshold', type=float, default=0.2, help='local addition')
 +    parser.add_argument('--lookback_window', type=float, default=2.0, help='local addition')
++    parser.add_argument('--recovery', choices=collision_recovery.MODES, default=collision_recovery.DEFAULT_MODE,
++                        help='Collision recovery (SV2 record); none is upstream; local addition')
++    parser.add_argument('--recovery_blocked', type=int, default=4, help='local addition')
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +1002,40 @@ def eval():
+@@ -513,8 +1026,40 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -950,7 +974,7 @@ index d0e8499..7eadc01 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +1059,7 @@ def eval():
+@@ -538,7 +1083,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -959,7 +983,7 @@ index d0e8499..7eadc01 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +1071,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +1095,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )
