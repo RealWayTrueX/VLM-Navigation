@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""CPU replay harness for the memory-probe, stop-gate, look-back and collision-recovery changes in the patched
-StreamVLN evaluator.
+"""CPU replay harness for the memory-probe, stop-gate, look-back, collision-recovery and warm-up changes in the
+patched StreamVLN evaluator.
 
 Builds the evaluator twice from a pristine upstream checkout (the pinned commit
 in upstream.lock.json): once with the previous patch and once with the current
@@ -38,6 +38,7 @@ import prompt_arms  # noqa: E402
 import stop_gate  # noqa: E402
 import lookback  # noqa: E402
 import collision_recovery  # noqa: E402
+import warmup  # noqa: E402
 from eval_support import valid_completed  # noqa: E402
 
 UPSTREAM = None  # set by main() or the VLN_STREAMVLN_ROOT environment variable
@@ -427,6 +428,7 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
     gate = kwargs.pop('gate', None)
     look = kwargs.pop('look', None)
     recovery = kwargs.pop('recovery', None)
+    warm = kwargs.pop('warm', None)
     ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors, memory_seed=memory_seed)
     if prompt_arm is not None:
         ev.args.prompt_arm = prompt_arm
@@ -436,6 +438,8 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
         ev.lookback, ev.decision_logprobs = look, True  # and with look-back
     if recovery is not None:
         ev.recovery, ev.decision_logprobs = recovery, True  # and with collision recovery
+    if warm is not None:
+        ev.warmup = warm
     env = FakeEnv(quaternion, **kwargs)
     FakeWriter.instances.clear()
     with contextlib.redirect_stdout(io.StringIO()):  # upstream prints prompts and actions
@@ -801,6 +805,37 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertLess(result['trajectory'][-1]['position'][0], -1.0)  # moved along the wall after 90 degrees
         rows = [json.loads(line) for line in (workdir / 'trace_uniform.jsonl').read_text().splitlines()]
         self.assertEqual([row['step'] for row in rows if row['status'] == 'recovery'], [8, 12, 16])
+        self.assertTrue(valid_completed(result, 'harness'))
+
+
+    def needs_warmup(self):
+        if 'warmup' not in self.current.__dict__:
+            self.skipTest('the current patch has no warm-up')
+
+    def test_warmup_off_matches_previous_patch(self):
+        self.needs_warmup()
+        _, _, old_model, old, _ = run_episode(self.previous, self.workdir('warm_old'), 'uniform', self.quaternion)
+        _, _, new_model, new, _ = run_episode(self.current, self.workdir('warm_new'), 'uniform', self.quaternion)
+        self.assertEqual((old['actions'], old['trajectory']), (new['actions'], new['trajectory']))
+        self.assertEqual([c['images'].tobytes() for c in old_model.calls], [c['images'].tobytes() for c in new_model.calls])
+        self.assertIsNone(new['warmup'])
+
+    def test_spin_runs_before_the_first_call_and_fills_the_first_memory(self):
+        self.needs_warmup()
+        ev, _, model, result, _ = run_episode(self.current, self.workdir('spin'), 'uniform', self.quaternion,
+                                              warm=warmup.Warmup('spin'))
+        self.assertEqual(result['actions'][:32], list(warmup.SPIN))
+        self.assertEqual(model.calls[0]['step'], 32)  # the navigator is first asked after the warm-up
+        first = result['memory_probe']['sessions'][0]
+        self.assertEqual((first['step'], first['frame_steps']), (32, list(range(0, 32, 4))))
+        call = model.calls[0]
+        self.assertEqual(call['num_views'], 9)
+        for slot, step in enumerate(first['frame_steps']):  # the warm-up's own views
+            np.testing.assert_array_equal(call['images'][0, slot], ev.image_processor.outputs[step])
+        start, back = result['trajectory'][0], result['trajectory'][32]
+        self.assertEqual(start['position'], back['position'])  # turning adds no path
+        np.testing.assert_allclose(np.abs(start['rotation_wxyz']), np.abs(back['rotation_wxyz']), atol=1e-6)
+        self.assertEqual(result['warmup'], warmup.settings('spin'))
         self.assertTrue(valid_completed(result, 'harness'))
 
 

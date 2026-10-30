@@ -12,6 +12,7 @@ Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1|0
        [--stop-gate none|recent|jepa|probe --verifier-socket PATH --verifier-identity FILE
         [--gate-variant checklist] [--gate-suppress-steps 8] [--gate-max-rejections 2]
         [--gate-tau 0.95] [--gate-unresolved reject|accept]] [--recovery none|escape [--recovery-blocked 4]]
+       [--warmup none|spin]
 Default is persistent nohup/setsid. --gpus chooses CUDA_VISIBLE_DEVICES;
 --memory-mode other than uniform is a G1 diagnostic intervention (memory_probe.py)
 and never replaces the baseline; uniform reproduces the upstream memory rule.
@@ -37,6 +38,8 @@ judge picks. It is never combined with --stop-gate; 'judge' needs the service li
 --recovery escape (collision_recovery.py, SV2 record) replaces the navigator's action chunk by two
 turns and two forward moves once --recovery-blocked forward moves in a row left the agent in place;
 it combines with the stop gate and enters the fingerprint.
+--warmup spin (warmup.py, SV2 record) turns the agent once around in place before the navigator's first
+decision (32 turns ending at the start heading), so that its first session's memory shows the start room.
 EOF
 }
 stage=one
@@ -65,6 +68,7 @@ lookback_threshold=0.2
 lookback_window=2.0
 recovery=none
 recovery_blocked=4
+warmup=none
 verifier_socket=""
 verifier_identity=""
 save_video=0
@@ -100,6 +104,7 @@ while (($#)); do
     --lookback-window) lookback_window=$2; shift 2;;
     --recovery) recovery=$2; shift 2;;
     --recovery-blocked) recovery_blocked=$2; shift 2;;
+    --warmup) warmup=$2; shift 2;;
     --verifier-socket) verifier_socket=$2; shift 2;;
     --verifier-identity) verifier_identity=$2; shift 2;;
     --save-video) save_video=1; shift;;
@@ -135,6 +140,7 @@ done
 [[ $stop_gate == none || $lookback == none ]] || { echo '--stop-gate and --lookback are separate experiments' >&2; exit 2; }
 [[ "$recovery" =~ ^(none|escape)$ ]] || { echo '--recovery must be none or escape' >&2; exit 2; }
 [[ "$recovery_blocked" =~ ^[1-9][0-9]*$ ]] || { echo '--recovery-blocked must be a positive integer' >&2; exit 2; }
+[[ "$warmup" =~ ^(none|spin)$ ]] || { echo '--warmup must be none or spin' >&2; exit 2; }
 if [[ $stop_gate != none || $lookback == judge ]]; then
   [[ -S "$verifier_socket" ]] || { echo "--stop-gate $stop_gate / --lookback $lookback needs a running verifier service (--verifier-socket)" >&2; exit 2; }
   [[ -f "$verifier_identity" ]] || { echo "--stop-gate $stop_gate / --lookback $lookback needs the service's --verifier-identity file" >&2; exit 2; }
@@ -255,7 +261,7 @@ python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" prepare-run \
   --gate-tau "$gate_tau" --gate-unresolved "$gate_unresolved" --lookback "$lookback" \
   --lookback-distance "$lookback_distance" --lookback-threshold "$lookback_threshold" \
   --lookback-window "$lookback_window" --recovery "$recovery" --recovery-blocked "$recovery_blocked" \
-  "${prepare_flags[@]}"
+  --warmup "$warmup" "${prepare_flags[@]}"
 # Do not remove an earlier exitcode until the fingerprint/resume checks pass.
 if [[ -f "$run_dir/exitcode" ]]; then mv "$run_dir/exitcode" "$run_dir/exitcode.previous.$(date +%s)"; fi
 printf '%s\n' "$$" > "$run_dir/supervisor.pid"
@@ -278,7 +284,8 @@ eval_args=(streamvln/streamvln_eval.py --model_path "$model"
   --stop_gate "$stop_gate" --gate_variant "$gate_variant" --gate_suppress_steps "$gate_suppress_steps"
   --gate_max_rejections "$gate_max_rejections" --gate_tau "$gate_tau" --gate_unresolved "$gate_unresolved"
   --lookback "$lookback" --lookback_distance "$lookback_distance" --lookback_threshold "$lookback_threshold"
-  --lookback_window "$lookback_window" --recovery "$recovery" --recovery_blocked "$recovery_blocked" "${extra[@]}")
+  --lookback_window "$lookback_window" --recovery "$recovery" --recovery_blocked "$recovery_blocked"
+  --warmup "$warmup" "${extra[@]}")
 threads=$(( $(nproc) / workers ))
 (( threads > 0 )) || threads=1
 if [[ $renderer == llvmpipe ]]; then

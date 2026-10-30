@@ -22,6 +22,7 @@ import prompt_arms  # noqa: E402
 import stop_gate  # noqa: E402
 import lookback  # noqa: E402
 import collision_recovery  # noqa: E402
+import warmup  # noqa: E402
 
 SCHEMA_VERSION = 1
 DATASET = 'R2R_VLNCE_v1-3'
@@ -333,6 +334,11 @@ def recovery_settings(args):
                                        getattr(args, 'recovery_blocked', 4))
 
 
+def warmup_settings(args):
+    """Warm-up run parameters (SV2 record, extension 6); None when there is no warm-up."""
+    return warmup.settings(getattr(args, 'warmup', warmup.DEFAULT_MODE))
+
+
 def prepare_run(args):
     root = Path(args.project_root).resolve()
     run = Path(args.run_dir).resolve()
@@ -342,6 +348,7 @@ def prepare_run(args):
         raise ValueError('An active stop gate needs --verifier-identity (written by verifier_server.py)')
     look = lookback_settings(args)
     recovery = recovery_settings(args)
+    warm = warmup_settings(args)
     if look and gate:
         raise ValueError('The stop gate and look-back stopping are separate experiments')
     if look and look['mode'] == 'judge' and not getattr(args, 'verifier_identity', None):
@@ -364,6 +371,7 @@ def prepare_run(args):
         'stop_gate_sha256': sha256_file(Path(__file__).with_name('stop_gate.py')),
         'lookback_sha256': sha256_file(Path(__file__).with_name('lookback.py')),
         'collision_recovery_sha256': sha256_file(Path(__file__).with_name('collision_recovery.py')),
+        'warmup_sha256': sha256_file(Path(__file__).with_name('warmup.py')),
         'verifier_protocol_sha256': sha256_file(Path(__file__).with_name('verifier_protocol.py')),
         'habitat_source_commits': {
             path.name: subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=path, text=True).strip()
@@ -409,6 +417,8 @@ def prepare_run(args):
         identity['stop_verifier'] = json.loads(Path(args.verifier_identity).read_text())
     if recovery:
         identity['parameters']['recovery'] = recovery
+    if warm:
+        identity['parameters']['warmup'] = warm
     if look:
         identity['parameters']['lookback'] = look
         if look['mode'] == 'judge':
@@ -468,6 +478,7 @@ def main():
     init.add_argument('--lookback-window', type=float, default=2.0)
     init.add_argument('--recovery', choices=collision_recovery.MODES, default=collision_recovery.DEFAULT_MODE)
     init.add_argument('--recovery-blocked', type=int, default=4)
+    init.add_argument('--warmup', choices=warmup.MODES, default=warmup.DEFAULT_MODE)
     init.add_argument('--verifier-identity', help='Identity JSON written by verifier_server.py --identity-out')
     init.add_argument('--save-video', action='store_true')
     init.add_argument('--resume', action='store_true')

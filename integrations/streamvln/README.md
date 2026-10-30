@@ -147,7 +147,9 @@ proposed stop; the probe file comes from `VLN_PROBE_GATE` and its hash enters th
 adds `--recovery escape` (`collision_recovery.py`): once `--recovery-blocked` forward moves in a row have
 left the agent in place, the next action chunk that again moves forward is replaced by two turns and two
 forward moves, on the side the navigator prefers; the setting enters the fingerprint and combines with the
-stop gate.
+stop gate. Patch v11 adds `--warmup spin` (`warmup.py`): the agent turns once around in place before the
+navigator's first decision (32 turns ending at the start heading), so that the memory of its first session
+shows the start room from six headings.
 
 ## Text Arms (ADR 0002)
 

@@ -133,7 +133,7 @@ llvmpipe 的运行只与 llvmpipe 的运行配对。`integrations/streamvln/slur
 
 运行指纹记录 GPU 型号与算力版本，`analyze_memory_probe.py` 默认拒绝把不同硬件的运行配对。
 补丁 v4 还在每次生成的 trace 中记录决策对数概率（`decision_logprobs`）：只读取 logits，不改变解码，
-`VLN_DECISION_LOGPROBS=0` 可关闭。补丁 v8 还可以为探针分析保存每次决策调用中生成第一个动作 token 的那次前向计算的隐藏状态：`VLN_HIDDEN_STATE_LAYERS=12,18,24,28` 指定解码层（1 为第一层）；前向钩子为每个回合写一个 `hidden_rank_<r>/<episode>.npz`，包含决策步和每层一个 float16 向量。解码不变，该变量不进入指纹。补丁 v9 为停止门控加入模式 `probe`（用作用于该隐藏状态的线性探针评判每次提议的停止；探针文件来自 `VLN_PROBE_GATE`，其哈希进入指纹）。补丁 v10 加入 `--recovery escape`（`collision_recovery.py`）：当连续 `--recovery-blocked` 次前进动作都没有让智能体移动时，下一个又包含前进的动作块被替换为向导航模型偏好一侧的两次转向加两次前进；该设置进入指纹，可与停止门控同时使用。
+`VLN_DECISION_LOGPROBS=0` 可关闭。补丁 v8 还可以为探针分析保存每次决策调用中生成第一个动作 token 的那次前向计算的隐藏状态：`VLN_HIDDEN_STATE_LAYERS=12,18,24,28` 指定解码层（1 为第一层）；前向钩子为每个回合写一个 `hidden_rank_<r>/<episode>.npz`，包含决策步和每层一个 float16 向量。解码不变，该变量不进入指纹。补丁 v9 为停止门控加入模式 `probe`（用作用于该隐藏状态的线性探针评判每次提议的停止；探针文件来自 `VLN_PROBE_GATE`，其哈希进入指纹）。补丁 v10 加入 `--recovery escape`（`collision_recovery.py`）：当连续 `--recovery-blocked` 次前进动作都没有让智能体移动时，下一个又包含前进的动作块被替换为向导航模型偏好一侧的两次转向加两次前进；该设置进入指纹，可与停止门控同时使用。补丁 v11 加入 `--warmup spin`（`warmup.py`）：在导航模型第一次决策前，智能体原地转一整圈（32 次转向，结束于初始朝向），使其第一个会话的记忆从六个朝向展示起始房间。
 
 ## 文本臂（ADR 0002）
 
