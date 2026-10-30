@@ -201,6 +201,16 @@ All 778 val-seen episodes, paired with `sv2_dev_none`; returns executed in habit
 
 **Reading and choice (written before any val-unseen look-back score).** The newer judges agree far more often than the 7B one, which almost always names the last picture, and most of their agreed views are inside the radius. That is not enough to beat the fixed retreat. Where the R target is inside and the stop outside, they often agree on the stop view and so undo R's gains (27B RJ(2): 31 gained instead of 37); the keyframes further back that they pick are often outside. Views 1–2 m apart look alike, and whether the agent is within 3 m of the goal cannot be read off them. No judge variant reaches R's +3.73, so by the rule **R(1.0) remains the system tested**.
 
+### Online check of R(1.0) on val-seen (2026-10-30, job 1516100)
+
+`sv2_dev_retreat_d10` (patch v7, 3 CPUs, 1 h 34 min; 778 of 778 episodes, exit 0), analysed with `analyze_lookback.py --run` against `sv2_dev_none` (report `analysis_checks/sv2_dev_online_check_r_20261030T104447.json`, look-back root). All three conditions hold:
+
+- actions before the first intervention equal `sv2_dev_none`'s in every episode (0 mismatches);
+- 753 returns, 99.3% land within 0.25 m of the target pose (maximum 1.58 m), the same as the simulated returns;
+- online ΔSR +3.73 points [+2.06, +5.53] (37 gained, 8 lost, McNemar p = 1.5 × 10⁻⁵), 0.00 points from the offline estimate.
+
+The online run reproduces the offline score exactly, which also confirms the offline method used for the val-unseen tests (deterministic prefix, returns executed in the simulator).
+
 ### Test: R(1.0) on all 1,839 val-unseen episodes (offline, 2026-10-29 23:30)
 
 Scored on M1's recorded trajectories as amended at 22:50: the return to every R target executed in habitat-sim (1,715 of 1,751 returns, 97.9%, land within 0.25 m of the target pose; maximum 3.12 m; success at the landing pose equals success at the target pose in every episode), success from the navmesh distance at the landing pose. Consistency: in all 1,751 episodes that ended with STOP, the distance at the recorded stop pose gives the recorded success.
