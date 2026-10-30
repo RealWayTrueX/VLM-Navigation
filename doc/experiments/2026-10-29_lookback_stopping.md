@@ -8,7 +8,7 @@ English | [简体中文](2026-10-29_lookback_stopping.zh-CN.md)
 - Date: from 2026-10-29 (Asia/Dubai)
 - Experiment IDs: `SV2-dev` (development on all of val-seen), `SV2-R`, `SV2-E` and `SV2-L` (full runs); paired with `HPC-M1` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline)
-- Status: **all look-back variants null on val-unseen** (2026-10-29 23:58). R(1.0), chosen in development (+3.73 points on val-seen), gives −0.16 [−1.25, +0.87] on all 1,839 val-unseen episodes; stronger judges (Qwen3.5-9B, -27B) did not beat R in development; a learned stop correction, tested by leaving one val-unseen house out, gives −0.49 [−1.14, +0.11]. The online checks, L runs and full runs remain queued for a GPU
+- Status: **complete for val-unseen: every look-back variant null** (2026-10-30 10:55). On val-unseen (offline, with returns executed in the simulator): R(1.0) −0.16, E(0.1) −0.22, learned correction −0.49, hidden-state probe −0.16 points, all CIs including 0. On val-seen the 1 m retreat gains +3.73 points online (online check passed). Three SV2 jobs (E online check, L runs) remain held
 - Review status: draft
 - Background: the [stop verifier](2026-10-28_stop_verifier.md) did not change SR on val-unseen. On 2026-10-29 the user asked for a way to raise SR
 - Maintenance: protocol below written before any SV2 development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -244,6 +244,17 @@ Scored on M1's recorded trajectories as amended at 22:50: the return to every R 
 | Probe stopping policy (third a) | +0.00 [−0.27, +0.22] | [−0.26, +0.36] | 3 / 3 | 1.0 | +0.05 |
 
 **The probe reads the goal from the hidden state, but no stopping policy gains.** On held-out houses the probe tells decision poses within 3 m of the goal from the others with AUROC 0.85–0.95 (layer 28 in 10 folds, layer 24 in one; C 0.01). The inner cross-validation still chose the most cautious setting in most folds (P-E with θ 0.9 in 7 folds), and the policy moved 110 of 613 episodes with 3 gained and 3 lost. As a stop verifier (`probe_stop_check.py`, job 1516794), the score at the executed STOP separates correct from wrong stops with AUROC 0.716, against 0.54 for the navigator's own STOP probability: with the threshold set on the training houses to reject 2% of their correct stops, it rejects 49 of 230 wrong stops (21.3%) and 12 of 352 correct ones (3.4%) on held-out houses; at 5%, 80 (34.8%) and 28 (8.0%). What a rejection gains depends on the agent finding the goal afterwards, which the stop-verifier development runs put at about 1 in 9 rejected wrong stops.
+
+### Extension 3: hidden-state probe on all of val-unseen (final, 2026-10-30 10:50)
+
+Thirds b and c finished at 04:53 and 04:46 (jobs 1516773 and 1516774; 613 of 613 episodes each, exit 0). Over all three thirds, every one of the 1,839 action sequences equals M1's, and every episode has its hidden states (40,475 decision calls). `probe_lookback.py` on all thirds (job 1517148, 4 min; report `judge35/analysis/probe_lookback_all_thirds_20261030T104531.json`), leave one house out:
+
+| | SR | ΔSR [95% CI] | Scene CI | Gained / lost | McNemar p | ΔSPL |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 (baseline) | 56.39 | — | — | — | — | — |
+| Probe stopping policy | 56.23 | −0.16 [−0.71, +0.33] | [−0.99, +0.58] | 10 / 13 | 0.68 | −0.43 |
+
+**Final: null.** The probe (layer 28, C 0.01 in every fold) separates decision poses within 3 m of the goal on held-out houses with AUROC 0.83–0.95, yet the inner cross-validation chose look-back with a margin of 0.2–0.3 in 8 folds and the most cautious early stop in 3, and the policy moved 235 episodes with 10 gained and 13 lost. The navigator's hidden state knows when it is near the goal, but near the edge of the goal radius not well enough to place the stop better than the navigator does.
 
 ## Evidence, conclusions and limitations
 
