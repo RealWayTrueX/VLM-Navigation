@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Online probe-gate and collision-recovery runs against the baseline (SV2 record, extensions 4 and 5).
+"""Online probe-gate, collision-recovery and mirror-ensemble runs against the baseline (SV2 record, extensions 4,
+5 and 7).
 
 Pairs the episodes of one or more runs (each a part of the split, for example a third or the episodes an
 intervention can change) with the baseline run over all of the baseline's episodes, or over the episodes
 of the --within manifests; an episode not in a run keeps the baseline's outcome. Checks that the actions
-before the first intervention (a rejected stop or an escape) equal the baseline's, and counts what the
-gate did (rejections of wrong and of correct stops by the true distance recorded for analysis only, the
-outcome after a rejection, stops made by the probe while STOP was masked) and what the collision
-recovery did (episodes with an escape, their gains and losses, baseline step-limit episodes that now end
-with a stop).
+before the first intervention (a rejected stop, an escape or an executed mirrored reply) equal the
+baseline's, and counts what the gate did (rejections of wrong and of correct stops by the true distance
+recorded for analysis only, the outcome after a rejection, stops made by the probe while STOP was masked),
+what the collision recovery did (episodes with an escape, their gains and losses, baseline step-limit
+episodes that now end with a stop) and what the mirror ensemble did (decision calls, calls whose two
+first actions differ, executed mirrored replies).
 
 Usage: analyze_probe_gate.py --baseline-run DIR --run DIR [--run DIR ...] [--within MANIFEST ...] --output FILE
 """
@@ -43,9 +45,10 @@ def manifest_keys(path):
 
 
 def first_intervention(row):
-    """Step of the first rejected stop or escape, or None."""
+    """Step of the first rejected stop, escape or executed mirrored reply, or None."""
     steps = [e['step'] for e in ((row.get('stop_gate') or {}).get('events') or []) if e.get('decision') == 'reject']
     steps += [e['step'] for e in ((row.get('recovery') or {}).get('events') or [])]
+    steps += [e['step'] for e in ((row.get('ensemble') or {}).get('events') or []) if e.get('decision') == 'mirrored']
     return min(steps, default=None)
 
 
@@ -69,6 +72,7 @@ def main(argv=None):
     counts = dict(rejections=0, rejected_wrong=0, rejected_correct=0, rejected_wrong_then_success=0,
                   rejected_correct_then_failure=0, probe_stops=0, probe_stops_inside=0)
     recovery = dict(episodes=0, escapes=0, gained=0, lost=0, baseline_step_limit=0, baseline_step_limit_now_stopped=0)
+    ensemble = dict(calls=0, differing_first_actions=0, mirrored_chosen=0, episodes_with_mirrored=0)
     for key, b in sorted(base.items()):
         row = rows.get(key)
         success, spl = float(b['metrics']['success']), float(b['metrics']['spl'])
@@ -98,6 +102,10 @@ def main(argv=None):
                 if b.get('termination_reason') == STEP_LIMIT:
                     recovery['baseline_step_limit'] += 1
                     recovery['baseline_step_limit_now_stopped'] += row.get('termination_reason') != STEP_LIMIT
+            mirror = row.get('ensemble') or {}
+            for name in ('calls', 'differing_first_actions', 'mirrored_chosen'):
+                ensemble[name] += mirror.get(name, 0)
+            ensemble['episodes_with_mirrored'] += mirror.get('mirrored_chosen', 0) > 0
         pairs.append({'episode_key': key, 'scene': json.loads(key)[2], 'success_baseline': float(b['metrics']['success']),
                       'success_probe': success, 'spl_baseline': float(b['metrics']['spl']), 'spl_probe': spl})
     rng = random.Random(20261028)
@@ -112,13 +120,15 @@ def main(argv=None):
               'sr_baseline': sum(p['success_baseline'] for p in pairs) / len(pairs),
               'sr_probe': sum(p['success_probe'] for p in pairs) / len(pairs), 'delta_sr': d,
               'delta_sr_scene_clusters': c, 'delta_spl': s, 'gained': gained, 'lost': lost,
-              'mcnemar_exact_p': mcnemar_exact(gained, lost), 'gate': counts, 'recovery': recovery}
+              'mcnemar_exact_p': mcnemar_exact(gained, lost), 'gate': counts, 'recovery': recovery,
+              'ensemble': ensemble}
     args.output.write_text(json.dumps(report, indent=1) + '\n')
     print(f"episodes {len(pairs)} (in runs {report['episodes_in_runs']}), prefix mismatches {mismatches}; "
           f"SR {100 * report['sr_baseline']:.2f} -> {100 * report['sr_probe']:.2f}, "
           f"dSR {100 * d['delta']:+.2f} [{100 * d['ci95'][0]:+.2f}, {100 * d['ci95'][1]:+.2f}] "
           f"scene CI [{100 * c['ci95'][0]:+.2f}, {100 * c['ci95'][1]:+.2f}] +{gained}/-{lost} "
-          f"p={report['mcnemar_exact_p']:.2g} dSPL {100 * s['delta']:+.2f}; gate {counts}; recovery {recovery}")
+          f"p={report['mcnemar_exact_p']:.2g} dSPL {100 * s['delta']:+.2f}; gate {counts}; recovery {recovery}; "
+          f"ensemble {ensemble}")
     return 0
 
 

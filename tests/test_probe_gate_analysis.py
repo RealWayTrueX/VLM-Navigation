@@ -1,4 +1,5 @@
-"""Pairing of probe-gate and collision-recovery runs with the baseline (SV2 record, extensions 4 and 5)."""
+"""Pairing of probe-gate, collision-recovery and mirror-ensemble runs with the baseline (SV2 record, extensions 4,
+5 and 7)."""
 import contextlib
 import io
 import json
@@ -17,9 +18,10 @@ def key(episode):
     return json.dumps(['R2R_VLNCE_v1-3', 'val_unseen', SCENE, episode, None], separators=(',', ':'))
 
 
-def row(episode, actions, success, termination='stop', gate=None, recovery=None):
+def row(episode, actions, success, termination='stop', gate=None, recovery=None, ensemble=None):
     return {'status': 'completed', 'episode_key': key(episode), 'actions': actions, 'termination_reason': termination,
-            'metrics': {'success': float(success), 'spl': 0.5 * success}, 'stop_gate': gate, 'recovery': recovery}
+            'metrics': {'success': float(success), 'spl': 0.5 * success}, 'stop_gate': gate, 'recovery': recovery,
+            'ensemble': ensemble}
 
 
 def write_run(folder, rows):
@@ -64,6 +66,16 @@ class ProbeGateAnalysis(unittest.TestCase):
     def test_actions_before_the_first_intervention_must_match(self):
         (self.root / 'run' / 'rank_0.jsonl').write_text(json.dumps(row('1', [2, 1, 0], 1)) + '\n')
         self.assertEqual(self.analyze()['prefix_mismatches'], 1)
+
+    def test_an_executed_mirrored_reply_is_an_intervention(self):
+        mirrored = {'mode': 'mirror', 'calls': 3, 'differing_replies': 2, 'differing_first_actions': 2,
+                    'mirrored_chosen': 1, 'events': [{'step': 0, 'decision': 'usual'}, {'step': 4, 'decision': 'mirrored'}]}
+        (self.root / 'run' / 'rank_0.jsonl').write_text(json.dumps(row('1', [1, 1, 1, 1, 2, 0], 0, ensemble=mirrored)) + '\n')
+        report = self.analyze()
+        self.assertEqual((report['prefix_mismatches'], report['lost']), (1, 1))  # differs from the baseline at step 2
+        self.assertEqual(report['ensemble'], {'calls': 3, 'differing_first_actions': 2, 'mirrored_chosen': 1,
+                                              'episodes_with_mirrored': 1})
+        self.assertEqual(analyze_probe_gate.first_intervention(row('1', [1], 0, ensemble=mirrored)), 4)
 
     def test_within_restricts_the_episodes(self):
         manifest = self.root / 'third.json'

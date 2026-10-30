@@ -1,8 +1,8 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..e2da1f5 100644
+index d0e8499..11fd9bf 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
-@@ -8,6 +8,24 @@ import copy
+@@ -8,6 +8,25 @@ import copy
  import json
  import random
  import argparse
@@ -24,10 +24,11 @@ index d0e8499..e2da1f5 100644
 +import lookback
 +import collision_recovery
 +import warmup
++import mirror_ensemble
  import itertools
  import quaternion
  import transformers
-@@ -52,7 +70,7 @@ class VLNEvaluator:
+@@ -52,7 +71,7 @@ class VLNEvaluator:
          args: argparse.Namespace = None,
      ):
          self.args = args
@@ -36,7 +37,7 @@ index d0e8499..e2da1f5 100644
          self.split = split
          self.env_num = env_num
          self.save_video = args.save_video
-@@ -66,6 +84,7 @@ class VLNEvaluator:
+@@ -66,6 +85,7 @@ class VLNEvaluator:
          with habitat.config.read_write(self.config):
              # self.config.habitat.task.measurements.success.success_distance=3.0
              self.config.habitat.dataset.split = self.split
@@ -44,7 +45,7 @@ index d0e8499..e2da1f5 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +203,677 @@ class VLNEvaluator:
+@@ -184,200 +204,776 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -167,8 +168,10 @@ index d0e8499..e2da1f5 100644
 +        action_tokens = {ids[0] for ids in self.action_token_ids.values()}
 +        return next((index for index, token in enumerate(generated) if token in action_tokens), None)
 +
-+    def _stop_alternatives(self, outputs):
-+        """Movement log-probabilities where the reply generated STOP; None if it generated no STOP token."""
++    def _stop_alternatives(self, outputs, mirrored=False):
++        """Movement log-probabilities where the reply generated STOP; None if it generated no STOP token.
++
++        A mirrored-world reply's TURN LEFT and TURN RIGHT are exchanged back."""
 +        logits = getattr(outputs, 'logits', None)
 +        if not logits:
 +            return None
@@ -177,8 +180,39 @@ index d0e8499..e2da1f5 100644
 +        if stop_token not in generated:
 +            return None  # the invalid-output rule's STOP, or STOP spelled by other tokens
 +        step = torch.log_softmax(logits[generated.index(stop_token)][0].float(), dim=-1)
-+        return {self.actions2idx[action][0]: float(step[ids[0]])
++        mapping = mirror_ensemble.MIRROR_ACTION if mirrored else {}
++        return {mapping.get(self.actions2idx[action][0], self.actions2idx[action][0]): float(step[ids[0]])
 +                for action, ids in self.action_token_ids.items() if action != 'STOP'}
++
++    def _swap_model_slot(self, idx, state):
++        """Install another conversation's per-env input cache in the model; returns the one it replaces."""
++        replaced = (self.model.curr_t[idx], self.model.cache[idx])
++        self.model.curr_t[idx], self.model.cache[idx] = state
++        return replaced
++
++    def _mirror_reply_ids(self, ids):
++        """A reply's token ids with TURN LEFT and TURN RIGHT exchanged."""
++        left, right = self.action_token_ids['←'][0], self.action_token_ids['→'][0]
++        swap = {left: right, right: left}
++        return torch.tensor([[swap.get(token, token) for token in ids[0].tolist()]], dtype=ids.dtype, device=ids.device)
++
++    @staticmethod
++    def _drop_reply(past_key_values, reply, inputs):
++        """The generation cache without the reply it generated, so that another reply can take its place.
++
++        The cache holds the call's input positions and every generated token but the last; ``inputs`` is the
++        model's own record of the conversation's input embeddings, which must end where the reply begins."""
++        if hasattr(past_key_values, 'get_seq_length'):
++            length = past_key_values.get_seq_length() - reply.shape[1] + 1
++        else:
++            length = past_key_values[0][0].shape[-2] - reply.shape[1] + 1
++        if inputs is not None and inputs.shape[1] != length:
++            raise ValueError(f'mirror_ensemble_cache_mismatch: {length} cached positions before the reply, '
++                             f'{inputs.shape[1]} input positions')
++        if hasattr(past_key_values, 'crop'):
++            past_key_values.crop(length)
++            return past_key_values
++        return tuple(tuple(tensor[..., :length, :] for tensor in layer) for layer in past_key_values)
 +
 +    def _memory_indices(self, mode, session_start, trajectory, episode):
 +        """Which own frames fill the memory slots (geometry slots for foreign/black)."""
@@ -313,6 +347,13 @@ index d0e8499..e2da1f5 100644
 +        if recorded_warmup.get('mode') != self.args.warmup or (
 +                self.warmup.active and recorded_warmup != self.warmup.config()):
 +            raise ValueError(f'warm-up {self.warmup.config()} differs from run metadata ({recorded_warmup})')
++        # Mirror ensemble (SV2 extension 7): every decision call is asked again in a mirrored world.
++        self.ensemble = mirror_ensemble.MirrorEnsemble(self.args.ensemble)
++        recorded_ensemble = metadata.get('identity', {}).get('parameters', {}).get(
++            'ensemble', {'mode': mirror_ensemble.DEFAULT_MODE})
++        if recorded_ensemble.get('mode') != self.args.ensemble or (
++                self.ensemble.active and recorded_ensemble != self.ensemble.config()):
++            raise ValueError(f'mirror ensemble {self.ensemble.config()} differs from run metadata ({recorded_ensemble})')
 +        manifest, self.manifest_keys = load_manifest(self.args.manifest)
 +        self.key_space = (manifest['dataset'], manifest['split'])  # episode keys name their split
 +        self.rank = idx
@@ -321,7 +362,7 @@ index d0e8499..e2da1f5 100644
 +                                 for action in self.actions2idx}
 +        # The stop gate reads the movement probabilities at a proposed stop; decoding is unchanged.
 +        self.decision_logprobs = (os.environ.get('VLN_DECISION_LOGPROBS', '1') != '0' or self.stop_gate.active
-+                                  or self.lookback.active or self.recovery.active)
++                                  or self.lookback.active or self.recovery.active or self.ensemble.active)
 +        # Probe data (SV2 record, extension 3): the hidden state that decides each call's first action, at
 +        # the decoder layers named in VLN_HIDDEN_STATE_LAYERS. Forward hooks only; decoding is unchanged.
 +        self.hidden_layers = [int(v) for v in os.environ.get('VLN_HIDDEN_STATE_LAYERS', '').split(',') if v.strip()]
@@ -382,7 +423,7 @@ index d0e8499..e2da1f5 100644
 +            'decision_logprobs': self.decision_logprobs, 'action_token_ids': self.action_token_ids,
 +            'hidden_state_layers': self.hidden_layers,
 +            'stop_gate': self.stop_gate.config(), 'lookback': self.lookback.config(),
-+            'recovery': self.recovery.config(), 'warmup': self.warmup.config(),
++            'recovery': self.recovery.config(), 'warmup': self.warmup.config(), 'ensemble': self.ensemble.config(),
 +            'simulator_actual_renderer': 'must be checked in Habitat EGL startup log; configured ID alone is not proof',
 +            'environment_initialization_seconds': time.perf_counter() - started,
 +            'assigned_episodes': len(self.rank_keys),
@@ -469,6 +510,11 @@ index d0e8499..e2da1f5 100644
 +        recovery = getattr(self, 'recovery', None) or collision_recovery.CollisionRecovery()
 +        recovery.begin_episode()
 +        warm = getattr(self, 'warmup', None) or warmup.Warmup()
++        ensemble = getattr(self, 'ensemble', None) or mirror_ensemble.MirrorEnsemble()
++        ensemble.begin_episode()
++        mirrored_instruction = mirror_ensemble.mirror_instruction(episode_instruction)
++        # The mirrored world's own conversation: the model's per-env input cache, last reply and generation cache.
++        mirror = {'slot': (0, {}), 'output_ids': None, 'past_key_values': None}
 +        stop_alternatives = None  # movement log-probabilities at the latest generated STOP
 +
 +        memory_mode = self.args.memory_mode
@@ -565,6 +611,10 @@ index d0e8499..e2da1f5 100644
 +                    sources = [{"from": "human", "value": arm_text or ""}, {"from": "gpt", "value": ""}]
 +                    add_system = False
 +
++                if ensemble.active:
++                    mirror_sources = copy.deepcopy(sources)
++                    mirror_sources[0]['value'] = mirror_sources[0]['value'].replace(episode_instruction,
++                                                                                    mirrored_instruction)
 +                input_ids, conversations = self.preprocess_qwen([sources], self.tokenizer, True, add_system=add_system)
 +                if output_ids is not None:
 +                    input_ids = torch.cat([output_ids,input_ids.to(output_ids.device)], dim=1)
@@ -660,10 +710,59 @@ index d0e8499..e2da1f5 100644
 +                    input_frames=len(images), memory_mode=memory_mode, memory_session=memory_session,
 +                    decision_logprobs=logprobs, prompt_arm_text=arm_text,
 +                    stop_masked=stop_masked, chunk_limit=chunk_limit))
++                # Mirror ensemble (SV2 extension 7): the same call in the mirrored world, every image flipped
++                # left to right (the pinned encoder reads only the images) and the instruction mirrored. One
++                # reply is executed, and both conversations continue from it.
++                executed_mirrored = False
++                if ensemble.active:
++                    mirror_ids, _ = self.preprocess_qwen([mirror_sources], self.tokenizer, True, add_system=add_system)
++                    if mirror['output_ids'] is not None:
++                        mirror_ids = torch.cat([mirror['output_ids'], mirror_ids.to(mirror['output_ids'].device)], dim=1)
++                    mirror_input = dict(input_dict, images=torch.flip(input_dict['images'], dims=[-1]),
++                                        inputs=mirror_ids.to(self.device))
++                    saved_slot = self._swap_model_slot(idx, mirror['slot'])
++                    torch.cuda.synchronize(self.device)
++                    mirror_started = time.perf_counter()
++                    try:
++                        with torch.inference_mode():
++                            mirror_outputs = self.model.generate(
++                                **mirror_input, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True,
++                                return_dict_in_generate=True, past_key_values=mirror['past_key_values'],
++                                output_logits=True, **gate_generation)
++                        torch.cuda.synchronize(self.device)
++                    finally:
++                        mirror['slot'] = self._swap_model_slot(idx, saved_slot)
++                    mirror_seconds = time.perf_counter() - mirror_started
++                    inference_seconds += mirror_seconds
++                    mirror_text = self.tokenizer.batch_decode(mirror_outputs.sequences, skip_special_tokens=False)[0].strip()
++                    mirrored_actions = [mirror_ensemble.MIRROR_ACTION[a] for a in self.parse_actions(mirror_text)]
++                    mirror_logprobs = self._decision_logprobs(mirror_outputs)
++                    mirror_first = mirror_ensemble.mirror_logprobs((mirror_logprobs or {}).get('action_at_first_action'))
++                    action_seq, ensemble_event = ensemble.review(
++                        step_id, action_seq, mirrored_actions, (logprobs or {}).get('action_at_first_action'), mirror_first)
++                    executed_mirrored = bool(ensemble_event) and ensemble_event['decision'] == 'mirrored'
++                    mirror_reply = self._mirror_reply_ids(mirror_outputs.sequences)  # mapped back to the real world
++                    if executed_mirrored:
++                        past_key_values = self._drop_reply(past_key_values, output_ids,
++                                                           self.model.cache[idx].get('inputs_embeds'))
++                        output_ids = mirror_reply
++                        mirror['output_ids'], mirror['past_key_values'] = mirror_outputs.sequences, mirror_outputs.past_key_values
++                        logprobs = dict(logprobs or {}, action_at_first_action=mirror_first)
++                    elif mirror_reply[0].tolist() != output_ids[0].tolist():
++                        mirror['past_key_values'] = self._drop_reply(mirror_outputs.past_key_values, mirror_outputs.sequences,
++                                                                     mirror['slot'][1].get('inputs_embeds'))
++                        mirror['output_ids'] = self._mirror_reply_ids(output_ids)
++                    else:
++                        mirror['output_ids'], mirror['past_key_values'] = mirror_outputs.sequences, mirror_outputs.past_key_values
++                    append_jsonl(self.trace_path, dict(self._record_identity(),
++                        status='ensemble', step=step_id, raw_text=mirror_text, parsed_actions=mirrored_actions,
++                        decision_logprobs=mirror_logprobs, executed='mirrored' if executed_mirrored else 'usual',
++                        event=ensemble_event, inference_seconds=mirror_seconds))
 +                if chunk_limit:
 +                    action_seq = action_seq[:chunk_limit]
 +                if self.stop_gate.active:
-+                    stop_alternatives = self._stop_alternatives(outputs)
++                    stop_alternatives = self._stop_alternatives(mirror_outputs if executed_mirrored else outputs,
++                                                                mirrored=executed_mirrored)
 +                if len(action_seq) == 0: ## preserve the official invalid-output STOP policy
 +                    invalid_output_count += 1
 +                    action_seq = [0]
@@ -874,6 +973,7 @@ index d0e8499..e2da1f5 100644
 -                    f.write(json.dumps(result) + "\n")
 +                past_key_values = None
 +                time_ids = []
++                mirror = {'slot': (0, {}), 'output_ids': None, 'past_key_values': None}
  
 -        env.close()
 -        return torch.tensor(sucs).to(self.device), torch.tensor(spls).to(self.device), torch.tensor(oss).to(self.device), torch.tensor(ones).to(self.device), torch.tensor(len(sucs)).to(self.device)     
@@ -904,12 +1004,12 @@ index d0e8499..e2da1f5 100644
 +                    invalid_output_count=invalid_output_count, memory_probe=memory_record,
 +                    prompt_arm={'arm': prompt_arm, 'injected_calls': arm_calls},
 +                    stop_gate=self.stop_gate.end_episode(), lookback=self.lookback.end_episode(),
-+                    recovery=recovery.end_episode(), warmup=warm.config(),
++                    recovery=recovery.end_episode(), warmup=warm.config(), ensemble=ensemble.end_episode(),
 +                    video_path=str(video_path) if video_path else None)
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +997,34 @@ def eval():
+@@ -501,6 +1097,36 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -941,10 +1041,12 @@ index d0e8499..e2da1f5 100644
 +    parser.add_argument('--recovery_blocked', type=int, default=4, help='local addition')
 +    parser.add_argument('--warmup', choices=warmup.MODES, default=warmup.DEFAULT_MODE,
 +                        help='Turn in place before the first decision (SV2 record); none is upstream; local addition')
++    parser.add_argument('--ensemble', choices=mirror_ensemble.MODES, default=mirror_ensemble.DEFAULT_MODE,
++                        help='Ask every decision again in a mirrored world (SV2 record); none is upstream; local addition')
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +1037,40 @@ def eval():
+@@ -513,8 +1139,40 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -985,7 +1087,7 @@ index d0e8499..e2da1f5 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +1094,7 @@ def eval():
+@@ -538,7 +1196,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -994,7 +1096,7 @@ index d0e8499..e2da1f5 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +1106,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +1208,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

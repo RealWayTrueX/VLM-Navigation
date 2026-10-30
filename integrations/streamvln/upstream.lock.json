@@ -13,7 +13,8 @@
       "patches/previous/streamvln.v7.patch",
       "patches/previous/streamvln.v8.patch",
       "patches/previous/streamvln.v9.patch",
-      "patches/previous/streamvln.v10.patch"
+      "patches/previous/streamvln.v10.patch",
+      "patches/previous/streamvln.v11.patch"
     ]
   },
   "habitat-lab": {

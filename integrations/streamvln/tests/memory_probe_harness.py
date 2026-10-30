@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""CPU replay harness for the memory-probe, stop-gate, look-back, collision-recovery and warm-up changes in the
-patched StreamVLN evaluator.
+"""CPU replay harness for the memory-probe, stop-gate, look-back, collision-recovery, warm-up and mirror-ensemble
+changes in the patched StreamVLN evaluator.
 
 Builds the evaluator twice from a pristine upstream checkout (the pinned commit
 in upstream.lock.json): once with the previous patch and once with the current
@@ -39,6 +39,7 @@ import stop_gate  # noqa: E402
 import lookback  # noqa: E402
 import collision_recovery  # noqa: E402
 import warmup  # noqa: E402
+import mirror_ensemble  # noqa: E402
 from eval_support import valid_completed  # noqa: E402
 
 UPSTREAM = None  # set by main() or the VLN_STREAMVLN_ROOT environment variable
@@ -97,7 +98,8 @@ def stub_modules():
                     cat=lambda xs, dim=0: np.concatenate([np.asarray(x) for x in xs], axis=dim).view(FakeTensor),
                     from_numpy=_tensor, tensor=lambda data, **kw: _tensor(np.array(data)),
                     device=lambda *args: ('device',) + args, inference_mode=contextlib.nullcontext,
-                    manual_seed=lambda seed: None, log_softmax=_log_softmax, topk=_topk)
+                    manual_seed=lambda seed: None, log_softmax=_log_softmax, topk=_topk,
+                    flip=lambda x, dims: np.flip(np.asarray(x), axis=tuple(dims)).copy().view(FakeTensor))
     torch.cuda = types.SimpleNamespace(synchronize=lambda *a: None, max_memory_allocated=lambda *a: 0,
                                        max_memory_reserved=lambda *a: 0, reset_peak_memory_stats=lambda *a: None,
                                        manual_seed_all=lambda seed: None, is_available=lambda: True)
@@ -293,10 +295,23 @@ STOP_ALTERNATIVE_LOGITS = {'↑': 1.0, '←': 2.0, '→': 0.5}  # at a generated
 
 
 class FakeOutputs:
-    def __init__(self, sequences, logits=None):
-        self.sequences, self.past_key_values = sequences, object()
+    def __init__(self, sequences, logits=None, past_key_values=None):
+        self.sequences = sequences
+        self.past_key_values = object() if past_key_values is None else past_key_values
         if logits is not None:
             self.logits = logits
+
+
+class FakeCache:
+    """A generation cache: the conversation positions the model has processed, in order."""
+    def __init__(self, positions):
+        self.positions = list(positions)
+
+    def get_seq_length(self):
+        return len(self.positions)
+
+    def crop(self, length):
+        del self.positions[length:]
 
 
 class FakeModel:
@@ -305,28 +320,45 @@ class FakeModel:
     From ``stop_step`` on it proposes STOP unless STOP is among ``bad_words_ids``; then it
     moves as before, or replies without any action if ``invalid_when_masked``. ``stop_logits``
     ({step: logit}) raises STOP's logit at the first action of that call without changing the reply.
-    ``forward_only`` replies with four forward moves at every call before ``stop_step``.
+    ``forward_only`` replies with four forward moves at every call before ``stop_step``. ``confidence``
+    gives, cycling over calls, the logit of each generated token (the other tokens get -5).
+
+    Like StreamVLN, the model keeps each env's conversation (``curr_t``, ``cache``): one position per input
+    token id and one per image. A generation cache passed back must hold a prefix of that conversation.
     """
     def __init__(self, stop_step=72, short_chunk_step=None, invalid_when_masked=False, stop_logits=None,
-                 forward_only=False):
+                 forward_only=False, confidence=(5.0,)):
         self.calls, self.stop_step, self.short_chunk_step = [], stop_step, short_chunk_step
         self.invalid_when_masked = invalid_when_masked
         self.forward_only = forward_only
         self.stop_logits = stop_logits or {}
+        self.confidence = confidence
         self.text = ''
+        self.curr_t, self.cache = [0], [{}]
 
     def eval(self):
         return self
 
     def reset_for_env(self, idx):
-        pass
+        self.curr_t[idx], self.cache[idx] = 0, {}
 
     def generate(self, images, inputs, time_ids, **kwargs):
         images = np.asarray(images)
         step = time_ids[0][-1]
         banned = [ids[0] for ids in kwargs.get('bad_words_ids') or []]
+        env = kwargs.get('env_id', 0)
+        new = [int(token) for token in np.asarray(inputs).reshape(-1)] + [-1] * images.shape[1]
+        before = [int(p) for p in self.cache[env]['inputs_embeds'][0]] if self.curr_t[env] else []
+        conversation = before + new
+        self.cache[env]['inputs_embeds'] = _tensor(np.array([conversation], dtype=np.int64))
+        self.curr_t[env] += 1
+        past = kwargs.get('past_key_values')
+        cached = past.positions if isinstance(past, FakeCache) else []
+        if conversation[:len(cached)] != cached:
+            raise AssertionError(f'the generation cache at step {step} is not a prefix of the conversation')
         self.calls.append({'step': step, 'images': images.copy(), 'num_views': images.shape[1],
-                           'bad_words_ids': kwargs.get('bad_words_ids')})
+                           'bad_words_ids': kwargs.get('bad_words_ids'), 'inputs': np.asarray(inputs).copy(),
+                           'cached': len(cached), 'conversation': len(conversation)})
         if step >= self.stop_step and ACTION_TOKENS['STOP'][0] not in banned:
             self.text = 'STOP'
         elif step >= self.stop_step and self.invalid_when_masked:
@@ -341,17 +373,20 @@ class FakeModel:
             return FakeOutputs(_tensor(np.asarray(inputs)))
         actions = ['STOP'] if self.text == 'STOP' else list(self.text)
         tokens = HEADER + [ACTION_TOKENS[action][0] for action in actions] + [IM_END]
+        margin = self.confidence[(len(self.calls) - 1) % len(self.confidence)]
         logits = []
         for position, token in enumerate(tokens):
             row = np.full((1, VOCAB), -5.0, dtype=np.float32)
-            row[0, token] = 5.0
+            row[0, token] = margin
             if position == len(HEADER) and step in self.stop_logits:
                 row[0, ACTION_TOKENS['STOP'][0]] = self.stop_logits[step]
             if token == ACTION_TOKENS['STOP'][0]:
                 for action, value in STOP_ALTERNATIVE_LOGITS.items():
                     row[0, ACTION_TOKENS[action][0]] = value
             logits.append(_tensor(row))
-        return FakeOutputs(_tensor(np.asarray([tokens], dtype=np.int64)), logits=tuple(logits))
+        # The cache holds every input position and every generated token but the last.
+        return FakeOutputs(_tensor(np.asarray([tokens], dtype=np.int64)), logits=tuple(logits),
+                           past_key_values=FakeCache(conversation + tokens[:-1]))
 
 
 class FakeTokenizer:
@@ -415,7 +450,11 @@ EPISODE = types.SimpleNamespace(
     instruction=types.SimpleNamespace(instruction_text='walk forward', instruction_id='9'),
     reference_path=[[0.0, 0.0, 0.0], [0.0, 0.0, -2.0], [1.0, 0.0, -4.0], [2.0, 0.0, -6.0]],
     goals=[types.SimpleNamespace(position=[2.0, 0.0, -6.0])], scene_id='mp3d/s/s.glb', episode_id='1')
+TURNING_EPISODE = types.SimpleNamespace(
+    instruction=types.SimpleNamespace(instruction_text='Turn left at the sofa and stop right there.', instruction_id='9'),
+    reference_path=EPISODE.reference_path, goals=EPISODE.goals, scene_id='mp3d/s/s.glb', episode_id='1')
 DONOR_PATH = [[5.0, 0.0, 5.0], [7.0, 0.0, 5.0], [9.0, 0.0, 7.0]]
+SYMBOLS = {0: 'STOP', 1: '↑', 2: '←', 3: '→'}
 
 
 def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
@@ -429,6 +468,8 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
     look = kwargs.pop('look', None)
     recovery = kwargs.pop('recovery', None)
     warm = kwargs.pop('warm', None)
+    ensemble = kwargs.pop('ensemble', None)
+    episode = kwargs.pop('episode', EPISODE)
     ev = make_evaluator(module, workdir, mode, model, save_video=save_video, donors=donors, memory_seed=memory_seed)
     if prompt_arm is not None:
         ev.args.prompt_arm = prompt_arm
@@ -440,10 +481,12 @@ def run_episode(module, workdir, mode, quaternion, model=None, **kwargs):
         ev.recovery, ev.decision_logprobs = recovery, True  # and with collision recovery
     if warm is not None:
         ev.warmup = warm
+    if ensemble is not None:
+        ev.ensemble, ev.decision_logprobs = ensemble, True  # eval_action turns logits on with the ensemble
     env = FakeEnv(quaternion, **kwargs)
     FakeWriter.instances.clear()
     with contextlib.redirect_stdout(io.StringIO()):  # upstream prints prompts and actions
-        result = ev._eval_episode(env, EPISODE, 0, env.observations(), np.eye(4))
+        result = ev._eval_episode(env, episode, 0, env.observations(), np.eye(4))
     writer = FakeWriter.instances[-1] if FakeWriter.instances else None
     return ev, env, model, result, writer
 
@@ -836,6 +879,65 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertEqual(start['position'], back['position'])  # turning adds no path
         np.testing.assert_allclose(np.abs(start['rotation_wxyz']), np.abs(back['rotation_wxyz']), atol=1e-6)
         self.assertEqual(result['warmup'], warmup.settings('spin'))
+        self.assertTrue(valid_completed(result, 'harness'))
+
+
+    def needs_ensemble(self):
+        if 'mirror_ensemble' not in self.current.__dict__:
+            self.skipTest('the current patch has no mirror ensemble')
+
+    def test_ensemble_off_matches_previous_patch(self):
+        self.needs_ensemble()
+        _, _, old_model, old, _ = run_episode(self.previous, self.workdir('ens_old'), 'uniform', self.quaternion)
+        _, _, new_model, new, _ = run_episode(self.current, self.workdir('ens_new'), 'uniform', self.quaternion)
+        self.assertEqual((old['actions'], old['trajectory']), (new['actions'], new['trajectory']))
+        self.assertEqual([c['images'].tobytes() for c in old_model.calls], [c['images'].tobytes() for c in new_model.calls])
+        self.assertIsNone(new['ensemble'])
+
+    def test_mirror_asks_again_with_flipped_images_and_the_mirrored_instruction(self):
+        self.needs_ensemble()
+        ev, _, model, result, _ = run_episode(self.current, self.workdir('mirror'), 'uniform', self.quaternion,
+                                              ensemble=mirror_ensemble.MirrorEnsemble('mirror'), episode=TURNING_EPISODE)
+        usual, mirrored = model.calls[0::2], model.calls[1::2]
+        self.assertEqual([c['step'] for c in usual], [c['step'] for c in mirrored])
+        self.assertTrue(all(call['step'] % 4 == 0 for call in model.calls))
+        for a, b in zip(usual, mirrored):
+            self.assertEqual(a['num_views'], b['num_views'])
+            np.testing.assert_array_equal(b['images'], np.flip(a['images'], axis=-1))
+        self.assertIn('Turn left at the sofa and stop right there.', ev.prompts[0])
+        self.assertIn('Turn right at the sofa and stop right there.', ev.prompts[1])
+        self.assertEqual(result['ensemble']['calls'], len(usual))
+        self.assertEqual(result['ensemble']['mirrored_chosen'], 0)  # equal confidence: ties keep the usual reply
+        self.assertGreater(result['ensemble']['differing_first_actions'], 0)
+        self.assertTrue(valid_completed(result, 'harness'))
+
+    def test_the_more_confident_reply_is_executed_and_both_conversations_continue_from_it(self):
+        self.needs_ensemble()
+        workdir = self.workdir('mirror_wins')
+        _, _, model, result, _ = run_episode(self.current, workdir, 'uniform', self.quaternion,
+                                             model=FakeModel(confidence=(2.0, 5.0)),
+                                             ensemble=mirror_ensemble.MirrorEnsemble('mirror'))
+        rows = [json.loads(line) for line in (workdir / 'trace_uniform.jsonl').read_text().splitlines()]
+        usual = {row['step']: row['parsed_actions'] for row in rows if row['status'] == 'generation'}
+        decisions = [row for row in rows if row['status'] == 'ensemble']
+        self.assertEqual(sorted(usual), [row['step'] for row in decisions])
+        chosen = 0
+        for index, row in enumerate(decisions):
+            step = row['step']
+            differ = usual[step][:1] != row['parsed_actions'][:1]
+            self.assertEqual(row['executed'], 'mirrored' if differ else 'usual')  # the mirrored call is more confident
+            chosen += differ
+            executed = row['parsed_actions'] if differ else usual[step]
+            self.assertEqual(result['actions'][step:step + len(executed)], executed)
+            if index + 1 < len(decisions) and (step + 4) % 32:  # the next calls continue this session
+                reply = HEADER + [ACTION_TOKENS[SYMBOLS[a]][0] for a in executed] + [IM_END]
+                mirrored_reply = HEADER + [ACTION_TOKENS[SYMBOLS[mirror_ensemble.MIRROR_ACTION[a]]][0]
+                                           for a in executed] + [IM_END]
+                next_usual, next_mirrored = model.calls[2 * index + 2], model.calls[2 * index + 3]
+                self.assertEqual(next_usual['inputs'][0][:len(reply)].tolist(), reply)
+                self.assertEqual(next_mirrored['inputs'][0][:len(mirrored_reply)].tolist(), mirrored_reply)
+        self.assertGreater(chosen, 0)
+        self.assertEqual(result['ensemble']['mirrored_chosen'], chosen)
         self.assertTrue(valid_completed(result, 'harness'))
 
 
