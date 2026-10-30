@@ -1,8 +1,8 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..50d215f 100644
+index d0e8499..7eadc01 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
-@@ -8,6 +8,21 @@ import copy
+@@ -8,6 +8,22 @@ import copy
  import json
  import random
  import argparse
@@ -17,6 +17,7 @@ index d0e8499..50d215f 100644
 +
 +from eval_support import (append_jsonl, atomic_json, completed_keys, episode_key,
 +                          stable_seed, load_manifest, valid_completed, error_type, utc_now, fingerprint, scene_grouped_keys)
++from eval_support import gate_settings as recorded_gate_settings
 +import memory_probe
 +import prompt_arms
 +import stop_gate
@@ -24,7 +25,7 @@ index d0e8499..50d215f 100644
  import itertools
  import quaternion
  import transformers
-@@ -52,7 +67,7 @@ class VLNEvaluator:
+@@ -52,7 +68,7 @@ class VLNEvaluator:
          args: argparse.Namespace = None,
      ):
          self.args = args
@@ -33,7 +34,7 @@ index d0e8499..50d215f 100644
          self.split = split
          self.env_num = env_num
          self.save_video = args.save_video
-@@ -66,6 +81,7 @@ class VLNEvaluator:
+@@ -66,6 +82,7 @@ class VLNEvaluator:
          with habitat.config.read_write(self.config):
              # self.config.habitat.task.measurements.success.success_distance=3.0
              self.config.habitat.dataset.split = self.split
@@ -41,7 +42,7 @@ index d0e8499..50d215f 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +200,636 @@ class VLNEvaluator:
+@@ -184,200 +201,649 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -141,10 +142,14 @@ index d0e8499..50d215f 100644
 +        generated = len((logprobs or {}).get('generated_token_ids') or [])
 +        if position is None or calls != generated:
 +            self.hidden_episode['skipped'].append(step_id)  # no action token, or other forward calls seen
++            self.stop_gate.observe(step_id, None)
 +            return
 +        self.hidden_episode['steps'].append(step_id)
 +        for layer in self.hidden_layers:
 +            self.hidden_episode[layer].append(self.hidden_calls[layer][position].numpy())
++        if self.stop_gate.probe:
++            layer = self.stop_gate.probe['layer']
++            self.stop_gate.observe(step_id, self.hidden_calls[layer][position].numpy().astype(np.float32))
 +
 +    def _save_hidden(self, key):
 +        name = re.sub(r'[^A-Za-z0-9_.-]+', '_', key)[-150:]
@@ -266,22 +271,21 @@ index d0e8499..50d215f 100644
 +        recorded_arm = metadata.get('identity', {}).get('parameters', {}).get('prompt_arm', prompt_arms.DEFAULT_ARM)
 +        if recorded_arm != self.args.prompt_arm:
 +            raise ValueError(f'prompt_arm {self.args.prompt_arm} differs from run metadata ({recorded_arm})')
-+        gate_settings = {'mode': self.args.stop_gate, 'variant': self.args.gate_variant,
-+                         'suppress_steps': self.args.gate_suppress_steps,
-+                         'max_rejections': self.args.gate_max_rejections, 'tau': self.args.gate_tau,
-+                         'unresolved': self.args.gate_unresolved}
++        gate_settings = recorded_gate_settings(self.args) or {'mode': stop_gate.DEFAULT_MODE}
 +        recorded_gate = metadata.get('identity', {}).get('parameters', {}).get(
 +            'stop_gate', {'mode': stop_gate.DEFAULT_MODE})
 +        if recorded_gate.get('mode') != self.args.stop_gate or (
 +                self.args.stop_gate != stop_gate.DEFAULT_MODE and recorded_gate != gate_settings):
 +            raise ValueError(f'stop gate {gate_settings} differs from run metadata ({recorded_gate})')
 +        client = None
-+        if self.args.stop_gate != stop_gate.DEFAULT_MODE or self.args.lookback == 'judge':
++        if self.args.stop_gate in ('recent', 'jepa') or self.args.lookback == 'judge':
 +            from verifier_protocol import VerifierClient
 +            client = VerifierClient(self.args.verifier_socket)
++        # Mode 'probe' (SV2 extension 4): a linear probe on the hidden state judges each proposed stop.
 +        self.stop_gate = stop_gate.StopGate(
 +            self.args.stop_gate, client, self.args.gate_suppress_steps, self.args.gate_max_rejections,
-+            self.args.gate_tau, self.args.gate_unresolved, self.args.gate_variant)
++            self.args.gate_tau, self.args.gate_unresolved, self.args.gate_variant,
++            probe_path=os.environ.get('VLN_PROBE_GATE'), probe_high=float(os.environ.get('VLN_PROBE_GATE_HIGH', '0.9')))
 +        # Look-back stopping (SV2 record): a separate experiment, never combined with the stop gate.
 +        self.lookback = lookback.Lookback(
 +            self.args.lookback, client if self.args.lookback == 'judge' else None, self.args.lookback_distance,
@@ -307,6 +311,8 @@ index d0e8499..50d215f 100644
 +        # the decoder layers named in VLN_HIDDEN_STATE_LAYERS. Forward hooks only; decoding is unchanged.
 +        self.hidden_layers = [int(v) for v in os.environ.get('VLN_HIDDEN_STATE_LAYERS', '').split(',') if v.strip()]
 +        self.hidden_dir = Path(self.output_path) / f'hidden_rank_{idx}' if self.hidden_layers else None
++        if self.stop_gate.probe and self.stop_gate.probe['layer'] not in self.hidden_layers:
++            raise ValueError('the probe gate needs its layer in VLN_HIDDEN_STATE_LAYERS')
 +        if self.hidden_layers:
 +            if not self.decision_logprobs:
 +                raise ValueError('hidden-state probe needs the decision log-probabilities (first action position)')
@@ -441,6 +447,7 @@ index d0e8499..50d215f 100644
 +        self.active_episode.update(trajectory=trajectory, actions=executed_actions)
 +        # Stop gate (SV record): checklist at episode start; no-op when disabled.
 +        self.stop_gate.begin_episode(self.active_episode['episode_key'], episode_instruction)
++        self.forced_stop = False  # a probe-gate stop while STOP is masked bypasses the gate's review
 +        self.lookback.begin_episode(self.active_episode['episode_key'], episode_instruction)
 +        stop_alternatives = None  # movement log-probabilities at the latest generated STOP
 +
@@ -645,8 +652,15 @@ index d0e8499..50d215f 100644
 +                if early:
 +                    action_seq = [0]
 +                    append_jsonl(self.trace_path, dict(self._record_identity(), status='lookback', **early))
++                # Probe gate (SV2 extension 4): after a rejection, stop where the probe score is high.
++                probe_event = self.stop_gate.probe_stop(step_id) if self.stop_gate.active else None
++                if probe_event:
++                    action_seq = [0]
++                    self.forced_stop = True
++                    probe_event['goal_distance_m'] = float(info['distance_to_goal'])  # analysis only
++                    append_jsonl(self.trace_path, dict(self._record_identity(), status='stop_gate', **probe_event))
 +            action = action_seq.pop(0)
-+            if action == 0 and self.stop_gate.active:
++            if action == 0 and self.stop_gate.active and not self.forced_stop:
 +                # The true distance is recorded for analysis only; the verifier never sees it.
 +                action, gate_event = self.stop_gate.review_stop(step_id, rgb, stop_alternatives,
 +                                                                info['distance_to_goal'])
@@ -865,7 +879,7 @@ index d0e8499..50d215f 100644
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +953,29 @@ def eval():
+@@ -501,6 +967,29 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -895,7 +909,7 @@ index d0e8499..50d215f 100644
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +988,40 @@ def eval():
+@@ -513,8 +1002,40 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -936,7 +950,7 @@ index d0e8499..50d215f 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +1045,7 @@ def eval():
+@@ -538,7 +1059,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -945,7 +959,7 @@ index d0e8499..50d215f 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +1057,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +1071,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

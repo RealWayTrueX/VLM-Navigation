@@ -9,7 +9,7 @@ Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1|0
        [--seed 20260915] [--memory-mode MODE] [--memory-seed 0]
        [--launcher torchrun|procs] [--procs-per-gpu 1] [--prompt-arm none]
        [--renderer gpu|llvmpipe] [--save-video] [--resume] [--foreground] [--preflight-only]
-       [--stop-gate none|recent|jepa --verifier-socket PATH --verifier-identity FILE
+       [--stop-gate none|recent|jepa|probe --verifier-socket PATH --verifier-identity FILE
         [--gate-variant checklist] [--gate-suppress-steps 8] [--gate-max-rejections 2]
         [--gate-tau 0.95] [--gate-unresolved reject|accept]]
 Default is persistent nohup/setsid. --gpus chooses CUDA_VISIBLE_DEVICES;
@@ -115,7 +115,8 @@ IFS=',' read -r -a gpu_list <<< "$gpus"
 [[ "$memory_seed" =~ ^[0-9]+$ ]] || { echo '--memory-seed must be a non-negative integer' >&2; exit 2; }
 [[ "$prompt_arm" =~ ^[A-Za-z0-9_]+$ ]] || { echo 'Invalid --prompt-arm' >&2; exit 2; }
 [[ "$renderer" =~ ^(gpu|llvmpipe)$ ]] || { echo '--renderer must be gpu or llvmpipe' >&2; exit 2; }
-[[ "$stop_gate" =~ ^(none|recent|jepa)$ ]] || { echo '--stop-gate must be none, recent or jepa' >&2; exit 2; }
+[[ "$stop_gate" =~ ^(none|recent|jepa|probe)$ ]] || { echo '--stop-gate must be none, recent, jepa or probe' >&2; exit 2; }
+[[ $stop_gate != probe || -f "${VLN_PROBE_GATE:-}" ]] || { echo '--stop-gate probe needs the probe file in VLN_PROBE_GATE' >&2; exit 2; }
 [[ "$gate_variant" =~ ^(checklist|arrival_only|current_only)$ ]] || { echo 'Invalid --gate-variant' >&2; exit 2; }
 [[ "$gate_suppress_steps" =~ ^[0-9]+$ && "$gate_max_rejections" =~ ^[0-9]+$ ]] || { echo '--gate-suppress-steps and --gate-max-rejections must be non-negative integers' >&2; exit 2; }
 [[ "$gate_tau" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || { echo '--gate-tau must be a number in [0, 1]' >&2; exit 2; }

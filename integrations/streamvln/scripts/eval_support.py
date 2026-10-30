@@ -310,8 +310,13 @@ def gate_settings(args):
     mode = getattr(args, 'stop_gate', stop_gate.DEFAULT_MODE)
     if mode == stop_gate.DEFAULT_MODE:
         return None
-    return {'mode': mode, 'variant': args.gate_variant, 'suppress_steps': args.gate_suppress_steps,
-            'max_rejections': args.gate_max_rejections, 'tau': args.gate_tau, 'unresolved': args.gate_unresolved}
+    settings = {'mode': mode, 'variant': args.gate_variant, 'suppress_steps': args.gate_suppress_steps,
+                'max_rejections': args.gate_max_rejections, 'tau': args.gate_tau, 'unresolved': args.gate_unresolved}
+    if mode == 'probe':  # the probe file and the high threshold come from the environment (SV2 extension 4)
+        probe = stop_gate.load_probe(os.environ['VLN_PROBE_GATE'])
+        settings.update(probe_sha256=probe['sha256'], probe_layer=probe['layer'],
+                        probe_high=float(os.environ.get('VLN_PROBE_GATE_HIGH', '0.9')))
+    return settings
 
 
 def lookback_settings(args):
