@@ -156,6 +156,7 @@ M1's route errors (580 wrong stops that never came within 3 m of the goal, 31.5 
 - **Test, sequential.** Every episode changes, so the full split runs, third a first (`spin_m1_a`, 613 episodes, M1's layout). If ΔSR on third a is below −1 point, the extension stops there as a loss; otherwise thirds b and c run, and the test is all 1,839 episodes paired with M1, with the endpoints and the improvement rule of the main protocol. Check: the first 32 actions of every episode are the warm-up.
 - **Caveats.** Designed after examining M1's failures on val-unseen. Memory content strongly affects this navigator (in the G1 memory probe, replacing the memory frames with black frames lowered SR to 38%), and a pure rotation is unlike the travel it saw in training, so a loss is possible.
 - **Expectation, stated in advance.** Uncertain in sign: a gain of about 1–3 points if the panoramic memory repairs part of the wrong starts, a loss if the unusual memory disturbs later decisions.
+- **Amended 2026-10-31 00:40, before any run of this extension started.** The scheduler places our jobs about a day ahead, so thirds b and c are submitted now (`spin_m1_b`, `spin_m1_c`) instead of after third a. Their outcomes are read only if third a passes the rule above; otherwise they are cancelled, or discarded unread if they already ran.
 
 ### Extension 7: a mirror ensemble at every decision (user request to combine methods and raise SR; fixed 2026-10-31 00:30, before any of its runs)
 
@@ -170,6 +171,7 @@ The memory ladder of the HPC record shows how much the frozen navigator's outcom
 - **Caveats.** The navigator was not trained on mirrored scenes. The mirrored call alone may be weaker than the usual one, and an ensemble with a weaker member can lose. Swapping words cannot mirror every instruction ("the rightmost door" stays). The design was chosen after examining M1's failures, without tuning.
 - **Expectation, stated in advance.** A gain of about 1–3 points if the errors of the two worlds are partly independent. A loss is possible if the mirrored call is clearly weaker.
 - **Next.** The final system combines the components of extensions 4–7 that raise SR and runs on all 1,839 episodes.
+- **Amended 2026-10-31 00:40, before any run of this extension started.** As for extension 6, thirds b and c are submitted together with third a (`ens_m1_b`, `ens_m1_c`). Their outcomes are read only if third a passes the rule above; otherwise they are cancelled, or discarded unread if they already ran.
 
 ## Reproducible setup
 
