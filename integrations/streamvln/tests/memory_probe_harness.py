@@ -940,6 +940,19 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertEqual(result['ensemble']['mirrored_chosen'], chosen)
         self.assertTrue(valid_completed(result, 'harness'))
 
+    def test_a_reply_is_cut_from_either_cache_format(self):
+        self.needs_ensemble()
+        drop = self.current.VLNEvaluator._drop_reply
+        reply = np.zeros((1, 5), np.int64)  # 9 cached positions: 5 inputs and 4 of the 5 generated tokens
+        legacy = tuple((np.zeros((1, 2, 9, 4)), np.ones((1, 2, 9, 4))) for _ in range(3))  # what generate returns first
+        cut = drop(legacy, reply, np.zeros((1, 5, 8)))
+        self.assertEqual([tensor.shape[-2] for layer in cut for tensor in layer], [5] * 6)
+        cache = FakeCache(range(9))
+        self.assertIs(drop(cache, reply, None), cache)
+        self.assertEqual(cache.get_seq_length(), 5)
+        with self.assertRaises(ValueError):  # the model's own record disagrees with the cache
+            drop(FakeCache(range(9)), reply, np.zeros((1, 6, 8)))
+
 
 class StubVerifier:
     """Verifier client with scripted decisions; records every request."""
