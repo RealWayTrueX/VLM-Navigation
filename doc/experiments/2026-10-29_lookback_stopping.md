@@ -138,6 +138,15 @@ Thirds a and b of extension 4 showed that the gate's gain is limited by what fol
 - **Caveats.** Designed after examining M1's failures on val-unseen (its step-limit episodes) and after thirds a and b of extension 4. No outcome of any recovery run was seen, and K, the escape and the side rule were fixed without tuning.
 - **Expectation, stated in advance.** Of the 139 episodes with a trigger, 115 failed in M1. If an escape frees the agent and the navigator then reaches the goal in 15–30% of them, at a cost of 10–20% of the 24 successes, recovery adds about 0.7–1.8 points to the gate's. A null result is possible if the navigator turns back into the obstacle after each escape.
 
+### Extension 5b: up to three rejections (user request to keep improving; fixed 2026-10-30 22:30, before any run of extensions 5 or 5b)
+
+In thirds a and b of extension 4, the second stop after a rejection was again wrong in most episodes, and the probe scored most of those wrong second stops below τ (19 of 35 in third a) but only 1 of 13 correct ones. The gate's limit of one rejection per episode therefore leaves recoverable episodes on the table.
+
+- **System tested.** Extension 5 with at most three rejections per episode (`--gate-max-rejections 3`); everything else unchanged.
+- **Episodes run.** Only episodes with a first rejection can differ from extension 5, so the 174 predicted rejections run (`rec3_m1_a`, `_b`, `_c`: 48, 65 and 61 episodes, manifests `rej_a/b/c.json`, the same episodes as the extension 4 subsets); the other episodes take extension 5's outcome (its stuck episodes) or M1's.
+- **Test.** As extension 5, against M1 over all 1,839 episodes; secondary: against extension 5.
+- **Expectation, stated in advance.** About 0.2–0.6 points over extension 5; a null result is possible.
+
 ## Reproducible setup
 
 - The gate-off baseline `sv2_dev_none` runs in the stop verifier's checkout `VLM-Navigation-verifier` with runtime root `vln-runtime-verifier` (patch v6). Patch v7 of the evaluator adds R, E and L, and the service adds the look-back prompt. It runs in its own checkout `VLM-Navigation-lookback` with runtime root `vln-runtime-lookback` (amended 2026-10-29 15:20, before any SV2 result; engineering only). That root is built like the verifier root: env, weights, data, Habitat config, model records and manifests are shared through symlinks (`sv2_dev.json` links to the verifier root's file), and only the patched StreamVLN checkout is its own. This lets v7 runs queue while the v6 baseline waits, and keeps the verifier checkout at v6 for the stop-verifier record. With all three modes off, v7 must reproduce v6, which the CPU replay harness checks. The comparability check of the analysis compares annotation, Habitat config, model files, GPU type and the navigation parameters, not source files, so v7 runs pair with the v6 baseline and with M1 (patch v4).
