@@ -1,0 +1,70 @@
+"""Manifest subsets for re-running only the episodes an intervention can change (SV2 record)."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import subset_manifest  # noqa: E402
+
+SCENE = 'mp3d/aaa/aaa.glb'
+
+
+def key(episode):
+    return json.dumps(['R2R_VLNCE_v1-3', 'val_unseen', SCENE, episode, None], separators=(',', ':'))
+
+
+def states(*xs):
+    return [{'position': [x, 0.0, 0.0]} for x in xs]
+
+
+class SubsetManifest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        root = Path(self.dir.name)
+        self.manifest = root / 'm.json'
+        self.manifest.write_text(json.dumps({
+            'dataset': 'R2R_VLNCE_v1-3', 'split': 'val_unseen', 'seed': 1, 'selection': 'all',
+            'expected_episodes': 4, 'scene_counts': {SCENE: 4},
+            'episodes': [{'scene_id': SCENE, 'episode_id': str(i)} for i in range(1, 5)]}))
+        self.scores = root / 'scores.json'
+        self.scores.write_text(json.dumps({'rows': [
+            {'episode_key': key('1'), 'probe': 0.1, 'tau': 0.2},
+            {'episode_key': key('2'), 'probe': 0.3, 'tau': 0.2}]}))
+        self.run = root / 'run'
+        self.run.mkdir()
+        rows = [  # episode 3: four forward moves without moving, with a turn between; episode 4: three
+            {'status': 'completed', 'episode_key': key('3'), 'actions': [1, 1, 2, 1, 1, 0], 'trajectory': states(0, 0, 0, 0, 0, 0, 0)},
+            {'status': 'completed', 'episode_key': key('4'), 'actions': [1, 1, 1, 1, 0], 'trajectory': states(0, 0.25, 0.25, 0.25, 0.25, 0.25)}]
+        (self.run / 'rank_0.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in rows))
+        self.out = root / 'out.json'
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def subset(self, *extra):
+        self.assertEqual(subset_manifest.main(['--manifest', str(self.manifest), '--output', str(self.out), *extra]), 0)
+        return json.loads(self.out.read_text())
+
+    def test_keeps_rejected_stops_only(self):
+        m = self.subset('--rejected-by', str(self.scores))
+        self.assertEqual([e['episode_id'] for e in m['episodes']], ['1'])
+        self.assertEqual((m['expected_episodes'], m['scene_counts']), (1, {SCENE: 1}))
+
+    def test_union_with_stuck_episodes(self):
+        m = self.subset('--rejected-by', str(self.scores), '--stuck-in', str(self.run))
+        self.assertEqual([e['episode_id'] for e in m['episodes']], ['1', '3'])
+        self.assertIn('blocked forward moves', m['selection'])
+
+    def test_threshold_of_the_stuck_trigger(self):
+        self.assertEqual([e['episode_id'] for e in self.subset('--stuck-in', str(self.run), '--stuck-k', '3')['episodes']], ['3', '4'])
+
+    def test_refuses_to_overwrite(self):
+        self.out.write_text('{}')
+        with self.assertRaises(SystemExit):
+            subset_manifest.main(['--manifest', str(self.manifest), '--output', str(self.out), '--rejected-by', str(self.scores)])
+
+
+if __name__ == '__main__':
+    unittest.main()
