@@ -37,7 +37,7 @@ def stop_scores(episodes, w, b, layer):
             continue
         i = max(j for j, s in enumerate(e['steps']) if s <= e['stop'])
         z = float(e['h'][layer][i] @ w + b)
-        out.append((1.0 / (1.0 + np.exp(-z)), e['success_baseline'] > 0))
+        out.append((float(1.0 / (1.0 + np.exp(-z))), bool(e['success_baseline'] > 0)))
     return out
 
 
@@ -74,11 +74,12 @@ def main(argv=None):
         ws.append(w)
         bs.append(b)
         taus.append(tau)
-        report.append({'house': house, 'tau': tau, 'fold_check_max_error': error, 'held_out_stop_auroc': auc,
-                       'held_out_rejected_wrong': sum(s < tau and not ok for s, ok in held_scores),
-                       'held_out_wrong': sum(not ok for _, ok in held_scores),
-                       'held_out_rejected_correct': sum(s < tau and ok for s, ok in held_scores),
-                       'held_out_correct': sum(ok for _, ok in held_scores)})
+        report.append({'house': house, 'tau': tau, 'fold_check_max_error': error,
+                       'held_out_stop_auroc': None if auc is None else float(auc),
+                       'held_out_rejected_wrong': int(sum(bool(s < tau) and not ok for s, ok in held_scores)),
+                       'held_out_wrong': int(sum(not ok for _, ok in held_scores)),
+                       'held_out_rejected_correct': int(sum(bool(s < tau) and ok for s, ok in held_scores)),
+                       'held_out_correct': int(sum(bool(ok) for _, ok in held_scores))})
         print(json.dumps(report[-1]), flush=True)
     np.savez(args.output, houses=np.array(houses), w=np.stack(ws), b=np.array(bs), tau=np.array(taus),
              layer=np.array(args.layer), C=np.array(args.C), false_reject=np.array(args.false_reject))
