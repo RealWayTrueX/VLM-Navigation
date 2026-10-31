@@ -235,6 +235,7 @@ The final system is M1 with the components of extensions 4–7 that raise SR on 
 | 07:07–07:20 (10-31) | `spin_m1_a` completed (job 1520688, 1 h 20 min, 613 of 613 episodes, exit 0, no technical errors). Its futility rule stopped extension 6 (−20.23 points on third a); `spin_m1_b` and `_c` (jobs 1520878 and 1520879) cancelled after 14 and 10 minutes, partial outputs moved unread to `outputs/discarded/`. Results under "Extension 6" | jobs 1520688, 1520878, 1520879 |
 | 07:20–08:35 (10-31) | `ens_m1_a` completed (job 1521013, 2 h 8 min, 613 of 613 episodes, exit 0, no technical errors, no cache mismatch). The resume job 1521023 started at 08:31 and ended 1.5 minutes later with nothing to run. Third-a analysis (`ens_third_a_20261031T083308.json`): the futility rule passes, the check fails in 151 episodes | jobs 1521013, 1521023 |
 | 08:35–09:05 (10-31) | Cause of the failed check found in the traces and confirmed from the episode seeds (amendment of 09:05 to extension 7); `ens_m1_b/c` cancelled before they started. Patch v14 (`32b697d`), v14 checkout and runtime root (same pattern; the patched evaluator equals the reviewed copy) and nine part manifests; 258 unit tests and 30 replay tests pass, and the new replay test fails on v13. File preflight passes for the nine parts; `ens14_m1_a1`–`c3` submitted at 09:02 (1 h 10 min limit, b and c at nice 25), `ens14_m1_a1` started at 09:02 on `gpu-0911-02` | jobs 1521024, 1521025, 1521091–1521099 |
+| 09:05–10:00 (10-31) | `ens14_m1_a2` and `_a3` started at 09:08 on `gpu-0911-03`; after a few minutes `ens14_m1_a1` had 24 episodes, no technical errors, no prefix mismatch, and every usual call on M1's phrase draw. The three parts completed at 09:42, 09:54 and 09:54 (all episodes, exit 0, no technical errors). Third-a analysis under "Extension 7" in the results: the check passes and so does the futility rule. Final run submitted at 09:59 (`fin14_m1_a1`–`c3`); the b and c parts of this extension set to nice 0, the final run's to nice 10. The file preflight of a final part stops only at its missing verifier service, which the batch job starts | jobs 1521091–1521099, 1521116–1521124 |
 
 ## Results
 
@@ -393,6 +394,20 @@ The recovery escaped in 142 episodes (1,009 escapes); against M1, 43 of them gai
 **Stopped by the futility rule as a loss** (ΔSR below −1 point on third a). `spin_m1_b` and `_c` (jobs 1520878 and 1520879), already running, were cancelled after 14 and 10 minutes, and their partial outputs were moved unread to `outputs/discarded/`. The warm-up is not part of the final system.
 
 **Why (analysis after the result, exploratory).** The warm-up misleads the route rather than the stop. The oracle success rate falls from 64.27% to 42.41%, while the agent stops about as often (575 against 582 episodes) and travels about as far (a median of 56 against 59 own steps). Instructions that start with a turn lose more (−24.8 points in 161 episodes, against −18.6 in 452), consistent with the navigator reading its memory as its own history and acting as if it had already turned; the loss is large either way. As the caveat stated, the navigator depends strongly on what its memory shows, and a pure rotation is unlike the travel it saw in training.
+
+### Extension 7: a mirror ensemble at every decision (online, third a, 2026-10-31 10:00)
+
+`ens14_m1_a1`–`a3` (patch v14, jobs 1521091–1521093; 40, 47 and 45 minutes; 204, 205 and 204 episodes, all completed, exit 0, no technical errors). The check passes: in every episode the actions before the first executed mirrored reply equal M1's (0 of 613 differ), and every usual call used M1's phrase draw (12,907 of 12,907 calls). Of the 12,907 decision calls, 1,891 got two replies that start with different actions, and 817 mirrored replies were executed, in 411 episodes. Paired with M1 within third a (report `judge35/analysis/ens14_third_a_20261031T095828.json`):
+
+| System | SR, third a | ΔSR [95% CI] | Scene CI | Gained / lost | McNemar p | ΔSPL |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 (baseline) | 57.42 | — | — | — | — | — |
+| M1 with the mirror ensemble (v14) | 59.22 | +1.79 [−0.98, +4.89] | [−0.15, +3.83] | 50 / 39 | 0.29 | +1.48 |
+| v13, failed check (reported, not used) | 57.91 | +0.49 [−2.77, +3.75] | [−2.44, +3.52] | 55 / 52 | 0.85 | +0.79 |
+
+**Passes the futility rule** (ΔSR above −1 point on third a), so thirds b and c run (`ens14_m1_b1`–`c3`, jobs 1521094–1521099), and the test is over all 1,839 episodes. Only the 411 episodes with an executed mirrored reply can now differ from M1; 89 of them changed outcome, against 107 discordant episodes in the v13 run, whose usual world also differed from M1.
+
+**Final run submitted** at 09:59, as the final-system amendment of 09:05 prescribes: `fin14_m1_a1`–`c3` (jobs 1521116–1521124; probe gate N 16, R 1, high 0.9, probe file `c2c099b8…`; collision recovery K 4; mirror ensemble; 1 h 20 min limit, at nice 10 so that thirds b and c of this extension run first). It is read only if the full test of the ensemble gives ΔSR above 0; otherwise it is cancelled, or discarded unread.
 
 ## Evidence, conclusions and limitations
 
