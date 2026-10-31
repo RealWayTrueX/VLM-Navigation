@@ -2,9 +2,10 @@
 """LoRA training of the DL record (DL-T) with upstream StreamVLN's train(), in jobs with a time budget.
 
 All arguments after the wrapper's own go to upstream's train() unchanged (HfArgumentParser). The wrapper
-changes two things before calling it: LoRA targets the language model's projections only (upstream's
-find_all_linear_names would also match the vision tower's), and a callback ends training once the job's
-time budget is used, after saving a checkpoint. Upstream resumes from the newest checkpoint in output_dir.
+changes three things before calling it: LoRA targets the language model's projections only (upstream's
+find_all_linear_names would also match the vision tower's), the seed is set before the LoRA layers are
+initialized, and a callback ends training once the job's time budget is used, after saving a checkpoint.
+Upstream resumes from the newest checkpoint in output_dir.
 When the last optimizer step is done, the wrapper writes output_dir/COMPLETE with the step count; until then
 the adapter that upstream saves in output_dir at the end of a job is a partial one.
 """
@@ -55,6 +56,8 @@ def main():
     upstream.find_all_linear_names = lambda model: LM_TARGETS
     # Upstream's maybe_zero_3 imports DeepSpeed before it checks for ZeRO-3 parameters; without ZeRO it only copies.
     upstream.maybe_zero_3 = lambda param, ignore_status=False, name=None: param.detach().cpu().clone()
+    # Upstream adds the LoRA layers before its trainer sets the seed, so their initialization varied between runs.
+    transformers.set_seed(int(rest[rest.index('--seed') + 1]) if '--seed' in rest else 42)
     upstream.train(attn_implementation='flash_attention_2')
     state = trainers[0].state
     report = {'global_step': state.global_step, 'max_steps': state.max_steps,
