@@ -345,15 +345,18 @@ class FakeModel:
     ({step: logit}) raises STOP's logit at the first action of that call without changing the reply.
     ``forward_only`` replies with four forward moves at every call before ``stop_step``. ``confidence``
     gives, cycling over calls, the logit of each generated token (the other tokens get -5).
+    ``stop_only_mirrored`` proposes STOP only at every second call: the mirrored world's, when the ensemble
+    asks twice.
 
     Like StreamVLN, the model keeps each env's conversation (``curr_t``, ``cache``): one position per input
     token id and one per image. A generation cache passed back must hold a prefix of that conversation.
     """
     def __init__(self, stop_step=72, short_chunk_step=None, invalid_when_masked=False, stop_logits=None,
-                 forward_only=False, confidence=(5.0,)):
+                 forward_only=False, confidence=(5.0,), stop_only_mirrored=False):
         self.calls, self.stop_step, self.short_chunk_step = [], stop_step, short_chunk_step
         self.invalid_when_masked = invalid_when_masked
         self.forward_only = forward_only
+        self.stop_only_mirrored = stop_only_mirrored
         self.stop_logits = stop_logits or {}
         self.confidence = confidence
         self.text = ''
@@ -382,9 +385,10 @@ class FakeModel:
         self.calls.append({'step': step, 'images': images.copy(), 'num_views': images.shape[1],
                            'bad_words_ids': kwargs.get('bad_words_ids'), 'inputs': np.asarray(inputs).copy(),
                            'cached': len(cached), 'conversation': len(conversation)})
-        if step >= self.stop_step and ACTION_TOKENS['STOP'][0] not in banned:
+        stops = not self.stop_only_mirrored or len(self.calls) % 2 == 0
+        if step >= self.stop_step and stops and ACTION_TOKENS['STOP'][0] not in banned:
             self.text = 'STOP'
-        elif step >= self.stop_step and self.invalid_when_masked:
+        elif step >= self.stop_step and stops and self.invalid_when_masked:
             self.text = ''
         elif self.forward_only:
             self.text = '↑↑↑↑'
@@ -977,6 +981,45 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertEqual(cache.get_seq_length(), 5)
         with self.assertRaises(ValueError):  # the model's own record disagrees with the cache
             drop(FakeCache(range(9)), reply, np.zeros((1, 6, 8)))
+
+    # ------------------------------------------------------------------ all components (final system)
+    def all_components(self, workdir, model, **kwargs):
+        for needs in (self.needs_gate, self.needs_recovery, self.needs_warmup, self.needs_ensemble):
+            needs()
+        gate = stop_gate.StopGate('recent', StubVerifier(['reject', 'accept']), suppress_steps=8, max_rejections=3)
+        return run_episode(self.current, self.workdir(workdir), 'uniform', self.quaternion, model=model,
+                           warm=warmup.Warmup('spin'), ensemble=mirror_ensemble.MirrorEnsemble('mirror'), gate=gate,
+                           recovery=collision_recovery.CollisionRecovery('escape', 4), **kwargs)
+
+    def assert_paired_calls(self, model, result):
+        usual, mirrored = model.calls[0::2], model.calls[1::2]
+        self.assertEqual([c['step'] for c in usual], [c['step'] for c in mirrored])
+        self.assertEqual(usual[0]['step'], 32)  # after the warm-up
+        self.assertEqual(result['actions'][:32], list(warmup.SPIN))
+        masked = [c['step'] for c in model.calls if c['bad_words_ids']]
+        self.assertTrue(masked)
+        self.assertEqual(masked[0::2], masked[1::2])  # a masked STOP is masked in both worlds
+        self.assertEqual({k: result['stop_gate'][k] for k in ('rejected', 'accepted')}, {'rejected': 1, 'accepted': 1})
+        self.assertTrue(valid_completed(result, 'harness'))
+
+    def test_all_components_run_together_at_a_wall(self):
+        _, _, model, result, _ = self.all_components('all_wall', FakeModel(stop_step=56, forward_only=True),
+                                                     wall_z=-1.0)
+        self.assert_paired_calls(model, result)
+        self.assertGreater(len(result['recovery']['events']), 0)
+        self.assertEqual(result['recovery']['events'][0]['step'], 40)  # four moves to the wall, four blocked
+
+    def test_all_components_run_together_when_the_mirrored_world_stops(self):
+        # With these margins the mirrored world's STOP has the higher mean probability (0.501 against at most 0.473).
+        _, _, model, result, _ = self.all_components(
+            'all_mirror', FakeModel(stop_step=56, confidence=(0.0, 8.0), stop_only_mirrored=True))
+        self.assert_paired_calls(model, result)
+        first = result['stop_gate']['events'][0]
+        self.assertEqual(first['step'], 56)
+        # The mirrored world's best move at its STOP is TURN LEFT, which is TURN RIGHT in the real world.
+        self.assertEqual(first['fallback_action'], 3)
+        self.assertEqual(result['actions'][56], 3)
+        self.assertGreater(result['ensemble']['mirrored_chosen'], 0)
 
 
 class StubVerifier:
