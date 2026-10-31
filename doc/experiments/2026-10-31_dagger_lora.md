@@ -11,7 +11,7 @@ English | [简体中文](2026-10-31_dagger_lora.zh-CN.md)
 - Review status: draft
 - Background: the final system of the [look-back record](2026-10-29_lookback_stopping.md) (probe gate, collision recovery, mirror ensemble) raised SR on val-unseen from 56.39 to 59.87. On 2026-10-31 the user approved light training of the navigator to go further
 - Maintenance: protocol below written before any DL run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; nothing run yet
+- Status: protocol fixed; DL-E done, DL-D running
 
 ## Question and protocol fixed in advance
 
@@ -52,6 +52,7 @@ About 2 GPU-hours for DL-E, about 21 for DL-D (some 500 episodes per H200-hour, 
 | Time (2026-10-31) | Step | Record |
 | --- | --- | --- |
 | 12:41–13:08 | Wrappers (`04b56a8`) with 10 unit tests. Checkout `VLM-Navigation-lora` and runtime root `vln-runtime-lora` (env, weights, data, Habitat config and HF cache shared; `src/StreamVLN` a clean clone at `e48f6ff` with no change). Training venv on top of the navigator's environment with `peft` 0.13.2. Selection: 10,365 of the 10,819 train episodes in 53 houses; the other 8 houses (454 episodes) left out, as fixed. Pipeline smoke test on 5 train episodes (job 1521360): expert trajectories and their resuming work (15 s); the DAgger collector runs (about 4 s per episode after loading) and resumes, and kept none of the 5: the expert took over in all of them and their paths stayed efficient (PL 0.97–1.0). Training stopped on packages that upstream's vendored `trl` imports and the merge on the import path. Fixes: import path as upstream's launch (`f95f75a`); training starts from a link named as the released checkpoint, because upstream's `train()` chooses the tokenizer by 'qwen' in the path (`707f34d`); the training venv adds upstream's pins `datasets` 2.16.1 (with `fsspec` 2023.10.0, as in upstream's environment) and `tyro` 0.9.24. The navigator's environment is unchanged. DL-E submitted at 13:01: 16 parts in two jobs of 8 processes (1 h limit) | jobs 1521360, 1521363–1521366 |
+| 13:08–14:33 | DL-E complete (8 and 12.5 min): 10,365 trajectories, none skipped (at most 164 actions, median 57), 24,537 training segments. Training smoke test with the save fix: 4 optimizer steps; the adapter has 392 LoRA tensors (28 layers × 7 projections × 2) and 161.5 M trainable parameters, exactly the LoRA parameters (the file of other trainable weights is empty); the merge took 35 s and wrote a complete model directory. DL-D submitted at 13:16: 24 parts in 8 jobs of 3 processes (1 h 10 min limit). The first three jobs (parts 1–9, 13:16–14:27) ended on the limit with 3,667 of their 3,887 episodes done (parts 2 and 8 complete), about 3.4 s per episode per GPU, so DL-D takes about 10 GPU-hours rather than 5. 930 of the 3,667 were kept (25%; 0 of 5 in the smoke test). The expert took over in all but 126 (3.4%); the kept trajectories have a median of 69 actions (at most 183). The 7 unfinished parts resume in three short jobs; the other five jobs (parts 10–24) are queued | jobs 1521364–1521365, 1521373–1521381, 1521488–1521490 |
 
 ## Results
 
