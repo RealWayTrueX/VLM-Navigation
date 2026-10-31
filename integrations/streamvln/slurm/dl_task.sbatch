@@ -3,7 +3,8 @@
 #   expert K I [I ...]  expert trajectories, parts I of K, one process per part
 #   dagger K I [I ...]  DAgger trajectories with the released checkpoint, parts I of K, one process per part
 #   train MINUTES KE KD LoRA training with the protocol's settings on the KE expert and KD DAgger parts (DAgger parts
-#                       repeated by mix_folders.py); stops and saves after MINUTES, resumes in the next job
+#                       repeated by mix_folders.py); stops and saves after MINUTES, resumes in the next job. Once
+#                       the adapter is COMPLETE, a train job skips training and merges it into models/streamvln_v1_3_dl
 # Paths: VLN_DL_ROOT (data, outputs and the training environment of the record) comes from .local/paths.env;
 # VLN_STREAMVLN_ROOT must be the clean upstream checkout of the record's runtime root.
 #SBATCH --partition=gpu
@@ -55,22 +56,32 @@ case $task in
     # upstream's train() picks the tokenizer by the checkpoint path, which must contain 'qwen' (as the released name does)
     base=$VLN_DL_ROOT/models/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3
     [[ $(readlink -f "$base") == "$(readlink -f "$VLN_MODEL_DIR")" ]] || { echo "$base must link to $VLN_MODEL_DIR" >&2; exit 2; }
-    folders=$("$py" "$code/mix_folders.py" --expert "$VLN_DL_ROOT/expert" --dagger "$VLN_DL_ROOT/dagger" \
-      --expert-parts "$expert_parts" --dagger-parts "$dagger_parts" --summary "$VLN_DL_ROOT/mix.json")
-    # The protocol's settings (DL record, "Training (DL-T)"); extra arguments only for pipeline tests.
-    "$py" "$code/train_lora.py" --upstream "$up" --budget-minutes "$minutes" \
-      --model_name_or_path "$base" --version qwen_1_5 --video_folder "$folders" \
-      --group_by_task False --num_history 8 --num_future_steps 4 --num_frames 32 --data_augmentation True \
-      --mm_tunable_parts mm_lora_layer --lora_enable True --lora_r 64 --lora_alpha 128 --lora_dropout 0.05 \
-      --vision_tower "${VLN_VISION_TOWER:?Set VLN_VISION_TOWER}" --mm_projector_type mlp2x_gelu \
-      --mm_vision_select_layer -2 --mm_use_im_start_end False --mm_use_im_patch_token False \
-      --image_aspect_ratio anyres_max_9 --image_grid_pinpoints '(1x1),...,(6x6)' --bf16 True --tf32 True \
-      --output_dir "$VLN_DL_ROOT/adapter" --num_train_epochs 1 --per_device_train_batch_size 2 \
-      --gradient_accumulation_steps 8 --learning_rate 1e-4 --weight_decay 0. --warmup_ratio 0.03 \
-      --lr_scheduler_type cosine --logging_steps 10 --save_strategy steps --save_steps 200 \
-      --save_total_limit 2 --model_max_length 32768 --gradient_checkpointing True \
-      --dataloader_num_workers 8 --lazy_preprocess True --torch_compile False --dataloader_drop_last True \
-      --report_to none --seed 42 "$@" < /dev/null
+    adapter=$VLN_DL_ROOT/adapter
+    merged=$VLN_DL_ROOT/models/streamvln_v1_3_dl
+    if [[ -f $adapter/COMPLETE ]]; then
+      echo "training complete: $(cat "$adapter/COMPLETE")"
+    else
+      folders=$("$py" "$code/mix_folders.py" --expert "$VLN_DL_ROOT/expert" --dagger "$VLN_DL_ROOT/dagger" \
+        --expert-parts "$expert_parts" --dagger-parts "$dagger_parts" --summary "$VLN_DL_ROOT/mix.json")
+      # The protocol's settings (DL record, "Training (DL-T)"); extra arguments only for pipeline tests.
+      "$py" "$code/train_lora.py" --upstream "$up" --budget-minutes "$minutes" \
+        --model_name_or_path "$base" --version qwen_1_5 --video_folder "$folders" \
+        --group_by_task False --num_history 8 --num_future_steps 4 --num_frames 32 --data_augmentation True \
+        --mm_tunable_parts mm_lora_layer --lora_enable True --lora_r 64 --lora_alpha 128 --lora_dropout 0.05 \
+        --vision_tower "${VLN_VISION_TOWER:?Set VLN_VISION_TOWER}" --mm_projector_type mlp2x_gelu \
+        --mm_vision_select_layer -2 --mm_use_im_start_end False --mm_use_im_patch_token False \
+        --image_aspect_ratio anyres_max_9 --image_grid_pinpoints '(1x1),...,(6x6)' --bf16 True --tf32 True \
+        --output_dir "$adapter" --num_train_epochs 1 --per_device_train_batch_size 2 \
+        --gradient_accumulation_steps 8 --learning_rate 1e-4 --weight_decay 0. --warmup_ratio 0.03 \
+        --lr_scheduler_type cosine --logging_steps 10 --save_strategy steps --save_steps 200 \
+        --save_total_limit 2 --model_max_length 32768 --gradient_checkpointing True \
+        --dataloader_num_workers 8 --lazy_preprocess True --torch_compile False --dataloader_drop_last True \
+        --report_to none --seed 42 "$@" < /dev/null
+    fi
+    # merged once, after the last step; a folder left without merge.json stops the merge (it refuses to overwrite)
+    if [[ -f $adapter/COMPLETE && ! -f $merged/merge.json ]]; then
+      "$py" "$code/merge_lora.py" --upstream "$up" --base "$VLN_MODEL_DIR" --adapter "$adapter" --output "$merged" < /dev/null
+    fi
     ;;
   *) echo "unknown task $task" >&2; exit 2;;
 esac

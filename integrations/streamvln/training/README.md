@@ -16,10 +16,12 @@ model and stop training on a time budget, so that every job fits in about an hou
 | LoRA training (DL-T) | `train_lora.py --budget-minutes M` | `adapter/` (checkpoints; `COMPLETE` after the last step) |
 | Merge | `merge_lora.py` | a model folder for the evaluator, with `merge.json` |
 
-Jobs: `scripts/submit_dl.sh --name NAME -- expert K I [I ...]`, `-- dagger K I [I ...]` or `-- train MINUTES`
-(`integrations/streamvln/slurm/dl_task.sbatch`). `.local/paths.env` sets `VLN_DL_ROOT` (data, outputs and the
+Jobs: `scripts/submit_dl.sh --name NAME -- expert K I [I ...]`, `-- dagger K I [I ...]` or `-- train MINUTES KE KD`
+(KE expert and KD DAgger parts; `integrations/streamvln/slurm/dl_task.sbatch`). `.local/paths.env` sets `VLN_DL_ROOT` (data, outputs and the
 training environment, a virtual environment on top of the navigator's with `peft` 0.13.2) and
 `VLN_VISION_TOWER`; the runtime root's `src/StreamVLN` must be the clean upstream checkout, and
 `$VLN_DL_ROOT/models/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3` must link to the released
 checkpoint (upstream's `train()` chooses the tokenizer by a 'qwen' in the checkpoint's path). A part or a
-training job that ends early is simply submitted again.
+training job that ends early is simply submitted again. Each training job logs the step and the norm of the LoRA B
+weights it starts from (zero only before the first step), so a resumed job shows that it loaded its checkpoint.
+Once `COMPLETE` exists, a train job skips training and merges the adapter into `models/streamvln_v1_3_dl`.

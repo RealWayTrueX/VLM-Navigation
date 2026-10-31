@@ -32,6 +32,11 @@ def main():
     import streamvln.streamvln_train as upstream
 
     class TimeBudget(transformers.TrainerCallback):
+        def on_train_begin(self, targs, state, control, model=None, **kwargs):
+            # LoRA B starts at zero, so a resumed job shows its checkpoint's adapter by a norm above zero
+            norm = sum(float(p.detach().float().norm()) ** 2 for n, p in model.named_parameters() if 'lora_B' in n)
+            print(json.dumps({'start_step': state.global_step, 'lora_B_norm': round(norm ** 0.5, 6)}), flush=True)
+
         def on_step_end(self, targs, state, control, **kwargs):
             if budget_exceeded(START, time.time(), args.budget_minutes * 60):
                 control.should_save = True
