@@ -31,7 +31,8 @@ def main(argv=None):
         parser.error(f'{complete} is missing: the adapter has not finished its epoch')
     if args.output.exists():
         parser.error(f'refusing to overwrite {args.output}')
-    sys.path[:0] = [str(args.upstream)]
+    # as upstream's launch (python streamvln/<script>.py from the checkout): its model code imports utils.* from streamvln/
+    sys.path[:0] = [str(args.upstream / 'streamvln'), str(args.upstream)]
     import torch
     import transformers
     from peft import PeftModel

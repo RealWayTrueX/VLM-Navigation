@@ -25,7 +25,8 @@ def main():
     parser.add_argument('--upstream', required=True, type=Path, help='clean StreamVLN checkout')
     parser.add_argument('--budget-minutes', required=True, type=float, help='stop and save after this many minutes')
     args, rest = parser.parse_known_args()
-    sys.path[:0] = [str(args.upstream)]
+    # as upstream's launch (python streamvln/<script>.py from the checkout): its model code imports utils.* from streamvln/
+    sys.path[:0] = [str(args.upstream / 'streamvln'), str(args.upstream)]
     sys.argv = [sys.argv[0]] + rest
     import transformers
     import streamvln.streamvln_train as upstream
