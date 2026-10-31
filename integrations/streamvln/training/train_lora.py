@@ -48,6 +48,8 @@ def main():
 
     upstream.LLaVATrainer.__init__ = init
     upstream.find_all_linear_names = lambda model: LM_TARGETS
+    # Upstream's maybe_zero_3 imports DeepSpeed before it checks for ZeRO-3 parameters; without ZeRO it only copies.
+    upstream.maybe_zero_3 = lambda param, ignore_status=False, name=None: param.detach().cpu().clone()
     upstream.train(attn_implementation='flash_attention_2')
     state = trainers[0].state
     report = {'global_step': state.global_step, 'max_steps': state.max_steps,

@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / 'integrations/streamvln/training'))
 import collect_dagger  # noqa: E402
 import dl_common  # noqa: E402
 import generate_expert  # noqa: E402
+import mix_folders  # noqa: E402
 import select_train_episodes  # noqa: E402
 
 
@@ -130,6 +131,39 @@ class Resuming(unittest.TestCase):
             self.assertEqual(collect_dagger.expert_lengths(root, root / 'gt.json'), 2)
             self.assertEqual(json.loads((root / 'gt.json').read_text()),
                              [{'id': 1, 'actions': [-1, 1]}, {'id': 2, 'actions': [-1]}])
+
+
+class Mixing(unittest.TestCase):
+    def test_segments_as_the_dataset_counts_them(self):
+        self.assertEqual([mix_folders.segments(n) for n in (3, 4, 31, 32, 33, 64, 65)], [0, 1, 1, 1, 2, 2, 3])
+
+    def test_repeat_balances_up_to_eight(self):
+        self.assertEqual([mix_folders.repeat(e, d) for e, d in ((20000, 1500), (1000, 900), (1000, 3000), (500, 0))],
+                         [8, 1, 1, 0])
+
+    def test_dagger_folders_are_listed_repeatedly_after_all_parts_finish(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            def part(source, name, lengths):
+                (root / source / name).mkdir(parents=True)
+                rows = [{'id': i, 'video': f'v{i}', 'instructions': [], 'actions': [-1] * n} for i, n in enumerate(lengths)]
+                (root / source / name / 'annotations.json').write_text(json.dumps(rows))
+            part('expert', 'part_001_of_002', [40, 40, 40])
+            part('expert', 'part_002_of_002', [70])
+            part('dagger', 'part_001_of_001', [40])
+            args = ['--expert', str(root / 'expert'), '--dagger', str(root / 'dagger'), '--expert-parts', '2',
+                    '--dagger-parts', '1', '--summary', str(root / 'mix.json')]
+            import contextlib, io
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                mix_folders.main(args)
+            listing = out.getvalue().strip().split(',')
+            self.assertEqual([Path(f).parent.name for f in listing], ['dagger'] * 5 + ['expert'] * 2)
+            summary = json.loads((root / 'mix.json').read_text())
+            self.assertEqual((summary['expert_segments'], summary['dagger_segments'], summary['dagger_repeat']), (9, 2, 5))
+            (root / 'dagger' / 'part_002_of_002').mkdir()
+            with self.assertRaises(SystemExit):
+                mix_folders.main(args[:7] + ['2'] + args[8:])
 
 
 if __name__ == '__main__':

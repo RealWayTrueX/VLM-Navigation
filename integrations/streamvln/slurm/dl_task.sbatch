@@ -2,7 +2,8 @@
 # Jobs of the DAgger round (DL record) on one GPU. Submit with scripts/submit_dl.sh.
 #   expert K I [I ...]  expert trajectories, parts I of K, one process per part
 #   dagger K I [I ...]  DAgger trajectories with the released checkpoint, parts I of K, one process per part
-#   train MINUTES       LoRA training with the protocol's settings; stops and saves after MINUTES, resumes later
+#   train MINUTES KE KD LoRA training with the protocol's settings on the KE expert and KD DAgger parts (DAgger parts
+#                       repeated by mix_folders.py); stops and saves after MINUTES, resumes in the next job
 # Paths: VLN_DL_ROOT (data, outputs and the training environment of the record) comes from .local/paths.env;
 # VLN_STREAMVLN_ROOT must be the clean upstream checkout of the record's runtime root.
 #SBATCH --partition=gpu
@@ -50,11 +51,12 @@ case $task in
     exit $status
     ;;
   train)
-    minutes=${1:?minutes}; shift
+    minutes=${1:?minutes}; expert_parts=${2:?expert parts}; dagger_parts=${3:?dagger parts}; shift 3
     # upstream's train() picks the tokenizer by the checkpoint path, which must contain 'qwen' (as the released name does)
     base=$VLN_DL_ROOT/models/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3
     [[ $(readlink -f "$base") == "$(readlink -f "$VLN_MODEL_DIR")" ]] || { echo "$base must link to $VLN_MODEL_DIR" >&2; exit 2; }
-    folders=$(ls -d "$VLN_DL_ROOT"/dagger/part_* "$VLN_DL_ROOT"/expert/part_* | paste -sd, -)
+    folders=$("$py" "$code/mix_folders.py" --expert "$VLN_DL_ROOT/expert" --dagger "$VLN_DL_ROOT/dagger" \
+      --expert-parts "$expert_parts" --dagger-parts "$dagger_parts" --summary "$VLN_DL_ROOT/mix.json")
     # The protocol's settings (DL record, "Training (DL-T)"); extra arguments only for pipeline tests.
     "$py" "$code/train_lora.py" --upstream "$up" --budget-minutes "$minutes" \
       --model_name_or_path "$base" --version qwen_1_5 --video_folder "$folders" \
