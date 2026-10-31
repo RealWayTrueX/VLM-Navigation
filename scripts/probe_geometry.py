@@ -6,7 +6,11 @@ the baseline run's (M1), and records, at every decision call kept in its hidden-
 distance from the decision pose to the goal and the path length from that pose to the executed stop.
 Needs habitat_sim (navigator environment); the probe itself is fitted elsewhere (probe_lookback.py).
 
-Usage: probe_geometry.py --baseline-run DIR --probe-run DIR [--probe-run DIR ...] --data-root DIR --output FILE
+With --own-outcomes the probe runs' own outcomes label the stops instead of a baseline run's, for a navigator
+other than M1's (DL record: the probe of the fine-tuned navigator).
+
+Usage: probe_geometry.py {--baseline-run DIR | --own-outcomes} --probe-run DIR [--probe-run DIR ...] --data-root DIR
+                         --output FILE
 """
 import argparse
 import json
@@ -33,20 +37,23 @@ def completed(run):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--baseline-run', required=True, type=Path)
+    parser.add_argument('--baseline-run', type=Path)
+    parser.add_argument('--own-outcomes', action='store_true', help="label with the probe runs' own outcomes")
     parser.add_argument('--probe-run', required=True, type=Path, action='append')
     parser.add_argument('--data-root', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args(argv)
     if args.output.exists():
         parser.error('refusing to overwrite')
-    base = completed(args.baseline_run)
+    if args.own_outcomes == (args.baseline_run is not None):
+        parser.error('give either --baseline-run or --own-outcomes')
     rows, files = {}, {}
     for run in args.probe_run:
         for key, row in completed(run).items():
             rows[key] = row
         for path in sorted(Path(run).glob('hidden_rank_*/*.npz')):
             files[str(np.load(path)['episode_key'])] = str(path)
+    base = rows if args.own_outcomes else completed(args.baseline_run)
     geometry = al.episode_geometry(list(rows.values()), args.data_root)
     episodes, mismatched, missing = [], [], []
     for key, row in sorted(rows.items()):
@@ -69,6 +76,7 @@ def main(argv=None):
                          'success_baseline': float(base[key]['metrics']['success']),
                          'spl_baseline': float(base[key]['metrics']['spl'])})
     report = {'probe_runs': [p.name for p in args.probe_run], 'episodes': len(rows),
+              'outcome_labels': 'own' if args.own_outcomes else args.baseline_run.name,
               'with_hidden_states': len(episodes), 'missing_hidden_states': missing,
               'actions_differ_from_baseline': mismatched, 'rows': episodes}
     args.output.write_text(json.dumps(report) + '\n')
