@@ -60,6 +60,26 @@ class SubsetManifest(unittest.TestCase):
     def test_threshold_of_the_stuck_trigger(self):
         self.assertEqual([e['episode_id'] for e in self.subset('--stuck-in', str(self.run), '--stuck-k', '3')['episodes']], ['3', '4'])
 
+    def test_parts_split_the_manifest_in_order(self):
+        parts = []
+        for index in (1, 2, 3):
+            self.out.unlink(missing_ok=True)
+            m = self.subset('--part', f'{index}/3')
+            parts.append([e['episode_id'] for e in m['episodes']])
+            self.assertTrue(m['selection'].endswith(f'part {index} of 3'))
+            self.assertEqual(m['expected_episodes'], len(parts[-1]))
+        self.assertEqual(parts, [['1'], ['2', '3'], ['4']])
+
+    def test_part_of_a_selection(self):
+        m = self.subset('--rejected-by', str(self.scores), '--stuck-in', str(self.run), '--part', '2/2')
+        self.assertEqual([e['episode_id'] for e in m['episodes']], ['3'])
+        self.assertIn('blocked forward moves', m['selection'])
+
+    def test_refuses_an_invalid_part(self):
+        for part in ('0/3', '4/3', 'a/3'):
+            with self.assertRaises(SystemExit):
+                subset_manifest.main(['--manifest', str(self.manifest), '--output', str(self.out), '--part', part])
+
     def test_refuses_to_overwrite(self):
         self.out.write_text('{}')
         with self.assertRaises(SystemExit):

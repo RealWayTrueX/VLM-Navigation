@@ -22,6 +22,7 @@ import io
 import json
 import math
 from pathlib import Path
+import random
 import subprocess
 import sys
 import tempfile
@@ -44,6 +45,9 @@ from eval_support import valid_completed  # noqa: E402
 
 UPSTREAM = None  # set by main() or the VLN_STREAMVLN_ROOT environment variable
 EVAL_PATH = 'streamvln/streamvln_eval.py'
+# Upstream's phrases that name a call's image (VLNEvaluator.conjunctions).
+CONJUNCTIONS = ['you can see ', 'in front of you is ', 'there is ', 'you can spot ', 'you are toward the ',
+                'ahead of you is ', 'in your sight is ']
 
 
 # --------------------------------------------------------------------------- stubs
@@ -458,13 +462,18 @@ def make_evaluator(module, workdir, mode, model, save_video=False, donors=None, 
     ev.config = types.SimpleNamespace(habitat=types.SimpleNamespace(
         environment=types.SimpleNamespace(max_episode_steps=500)))
     ev.memory_donors = donors or {}
-    ev.prompts = []
+    ev.prompts, ev.phrases = [], []
     ev.stop_gate = stop_gate.StopGate()  # off, as eval_action builds it for --stop_gate none
     ev.lookback = lookback.Lookback()  # off, as for --lookback none
     ev.action_token_ids = dict(ACTION_TOKENS)
 
     def preprocess_qwen(sources, tokenizer, has_image, add_system=False):
+        # As upstream: one draw from the global random stream names the image, appended to the human turn.
         ev.prompts.append(sources[0][0]['value'])
+        phrase = random.choice(CONJUNCTIONS) + '<image>'
+        ev.phrases.append(phrase)
+        value = sources[0][0]['value']
+        sources[0][0]['value'] = f'{value} {phrase}.' if value else f'{phrase}.'
         return _tensor(np.zeros((1, 2), np.int64)), [sources[0][0]['value']]
     ev.preprocess_qwen = preprocess_qwen
     key = '["R2R_VLNCE_v1-3","val_unseen","mp3d/s/s.glb","1","9"]'
@@ -939,6 +948,28 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.assertEqual(result['ensemble']['mirrored_chosen'], 0)  # equal confidence: ties keep the usual reply
         self.assertGreater(result['ensemble']['differing_first_actions'], 0)
         self.assertTrue(valid_completed(result, 'harness'))
+
+    def test_the_usual_world_sees_the_prompts_of_the_run_without_the_ensemble(self):
+        # Upstream names each call's image with a phrase drawn from the random stream that the evaluator seeds
+        # per episode. The mirrored call takes the usual call's phrase and no draw of its own, so with every
+        # usual reply executed (equal confidence) the usual world is the run without the ensemble.
+        self.needs_ensemble()
+        random.seed(7)
+        base_ev, _, base_model, base, _ = run_episode(self.current, self.workdir('phrase_off'), 'uniform',
+                                                      self.quaternion)
+        after_base = random.getstate()
+        random.seed(7)
+        ev, _, model, result, _ = run_episode(self.current, self.workdir('phrase_on'), 'uniform', self.quaternion,
+                                              ensemble=mirror_ensemble.MirrorEnsemble('mirror'))
+        self.assertEqual(result['ensemble']['mirrored_chosen'], 0)
+        self.assertGreater(len(set(base_ev.phrases)), 1)
+        self.assertEqual(ev.phrases[0::2], base_ev.phrases)  # the usual calls draw as without the ensemble
+        self.assertEqual(ev.phrases[1::2], ev.phrases[0::2])  # each mirrored call names its image as the usual one
+        self.assertEqual(ev.prompts[0::2], base_ev.prompts)
+        self.assertEqual([c['images'].tobytes() for c in model.calls[0::2]],
+                         [c['images'].tobytes() for c in base_model.calls])
+        self.assertEqual(result['actions'], base['actions'])
+        self.assertEqual(random.getstate(), after_base)  # the stream ends where it ends without the ensemble
 
     def test_the_more_confident_reply_is_executed_and_both_conversations_continue_from_it(self):
         self.needs_ensemble()

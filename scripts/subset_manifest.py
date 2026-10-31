@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Subset of a run manifest: the episodes an intervention can change (SV2 record, extensions 4 and 5).
+"""Subset of a run manifest: the episodes an intervention can change (SV2 record, extensions 4 and 5), or one
+part of a manifest, so that a long run can be split into shorter jobs (extension 7).
 
 Up to its first intervention a gated run takes the baseline's actions (checked in every run so far), so
 an episode the intervention never touches has the baseline's outcome and need not run again. Selectors
@@ -10,7 +11,11 @@ an episode the intervention never touches has the baseline's outcome and need no
   --stuck-in RUN       episodes in which RUN (the baseline) made K forward moves in a row that did not
                        move the agent (--stuck-k, default 4), the trigger of the collision recovery
 
-Usage: subset_manifest.py --manifest FILE [--rejected-by FILE] [--stuck-in RUN [--stuck-k 4]] --output FILE
+--part I/K keeps the I-th of K contiguous parts (sizes differ by at most one) of the selection, or of the
+whole manifest when no selector is given.
+
+Usage: subset_manifest.py --manifest FILE [--rejected-by FILE] [--stuck-in RUN [--stuck-k 4]] [--part I/K]
+                          --output FILE
 """
 import argparse
 import collections
@@ -54,12 +59,20 @@ def main(argv=None):
     parser.add_argument('--rejected-by', type=Path)
     parser.add_argument('--stuck-in', type=Path)
     parser.add_argument('--stuck-k', type=int, default=4)
+    parser.add_argument('--part', help='I/K: the I-th of K contiguous parts of the selection')
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args(argv)
     if args.output.exists():
         parser.error('refusing to overwrite')
-    if not (args.rejected_by or args.stuck_in):
-        parser.error('pass --rejected-by and/or --stuck-in')
+    if not (args.rejected_by or args.stuck_in or args.part):
+        parser.error('pass --rejected-by, --stuck-in and/or --part')
+    if args.part:
+        try:
+            index, count = (int(v) for v in args.part.split('/'))
+        except ValueError:
+            parser.error('--part must be I/K')
+        if not 1 <= index <= count:
+            parser.error('--part needs 1 <= I <= K')
     manifest = json.loads(args.manifest.read_text())
     keep, notes = set(), []
     if args.rejected_by:
@@ -68,12 +81,20 @@ def main(argv=None):
     if args.stuck_in:
         keep |= stuck(args.stuck_in, args.stuck_k)
         notes.append(f'{args.stuck_k} blocked forward moves in a row in {args.stuck_in.name}')
-    rows = [e for e in manifest['episodes'] if episode_key(e, manifest['dataset'], manifest['split']) in keep]
+    rows = manifest['episodes']
+    if notes:
+        rows = [e for e in rows if episode_key(e, manifest['dataset'], manifest['split']) in keep]
+    if args.part:
+        bounds = [round(len(rows) * j / count) for j in range(count + 1)]
+        rows = rows[bounds[index - 1]:bounds[index]]
     if not rows:
         parser.error('no episode selected')
+    selection = manifest['selection'] + (f"; subset: {' or '.join(notes)}" if notes else '')
+    if args.part:
+        selection += f'; part {index} of {count}'
     subset = dict(manifest, episodes=rows, expected_episodes=len(rows),
                   scene_counts=dict(sorted(collections.Counter(e['scene_id'] for e in rows).items())),
-                  selection=f"{manifest['selection']}; subset: {' or '.join(notes)}")
+                  selection=selection)
     args.output.write_text(json.dumps(subset, indent=1) + '\n')
     print(f"{len(rows)} of {len(manifest['episodes'])} episodes -> {args.output}")
     return 0

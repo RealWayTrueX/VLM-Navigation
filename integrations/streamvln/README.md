@@ -154,7 +154,11 @@ decision call is asked again with its images flipped left to right and left and 
 instruction, and the reply whose first action is more probable over the two calls is executed; each world keeps
 its own conversation, and both continue from the executed reply. Patch v13 fixes how v12 cuts a reply from the
 cache of a session's first call, which holds empty layers (StreamVLN's `config.json` names 32 decoder layers in
-a leftover `text_config`, its model has 28); v12 stopped there with a `TypeError`.
+a leftover `text_config`, its model has 28); v12 stopped there with a `TypeError`. Patch v14 keeps the usual
+world's prompts those of the evaluation without the ensemble: upstream names each call's image with a phrase
+drawn from the random stream seeded per episode, and in v12 and v13 the mirrored call took a draw of its own, so
+from the second call on the usual world got other phrases. The mirrored call now takes the usual call's phrase
+and leaves the stream as it was.
 
 ## Text Arms (ADR 0002)
 

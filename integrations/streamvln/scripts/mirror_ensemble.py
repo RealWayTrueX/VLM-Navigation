@@ -7,7 +7,10 @@ instruction. The mirrored reply is mapped back (TURN LEFT and TURN RIGHT exchang
 start with the same action, the usual reply is executed; otherwise the reply whose first action has the
 higher mean probability over the two calls is executed, the usual one on a tie. Each world keeps its own
 conversation with the navigator, and both record the executed reply (mirrored in the mirrored world), so
-the navigator never sees a reply that it did not act on. Mode 'none' leaves the evaluation unchanged.
+the navigator never sees a reply that it did not act on. The evaluator names each call's image with a phrase
+drawn from the episode's random stream; the mirrored call takes the usual call's phrase and no draw of its
+own, so the usual world's prompts are those of the evaluation without the ensemble. Mode 'none' leaves the
+evaluation unchanged.
 Standard library only.
 """
 import math

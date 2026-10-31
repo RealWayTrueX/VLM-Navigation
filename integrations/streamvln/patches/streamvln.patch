@@ -1,5 +1,5 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..3617ce8 100644
+index d0e8499..c8f78a8 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
 @@ -8,6 +8,25 @@ import copy
@@ -45,7 +45,7 @@ index d0e8499..3617ce8 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +204,780 @@ class VLNEvaluator:
+@@ -184,200 +204,787 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -619,6 +619,7 @@ index d0e8499..3617ce8 100644
 +                    mirror_sources = copy.deepcopy(sources)
 +                    mirror_sources[0]['value'] = mirror_sources[0]['value'].replace(episode_instruction,
 +                                                                                    mirrored_instruction)
++                    phrase_state = random.getstate()  # the mirrored call names its image with this call's phrase
 +                input_ids, conversations = self.preprocess_qwen([sources], self.tokenizer, True, add_system=add_system)
 +                if output_ids is not None:
 +                    input_ids = torch.cat([output_ids,input_ids.to(output_ids.device)], dim=1)
@@ -719,7 +720,13 @@ index d0e8499..3617ce8 100644
 +                # reply is executed, and both conversations continue from it.
 +                executed_mirrored = False
 +                if ensemble.active:
++                    # preprocess_qwen names the image with a phrase drawn from the episode's random stream. The
++                    # mirrored call draws the usual call's phrase and leaves the stream where it was, so the usual
++                    # world's prompts are those of the evaluation without the ensemble.
++                    stream_state = random.getstate()
++                    random.setstate(phrase_state)
 +                    mirror_ids, _ = self.preprocess_qwen([mirror_sources], self.tokenizer, True, add_system=add_system)
++                    random.setstate(stream_state)
 +                    if mirror['output_ids'] is not None:
 +                        mirror_ids = torch.cat([mirror['output_ids'], mirror_ids.to(mirror['output_ids'].device)], dim=1)
 +                    mirror_input = dict(input_dict, images=torch.flip(input_dict['images'], dims=[-1]),
@@ -1013,7 +1020,7 @@ index d0e8499..3617ce8 100644
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +1101,36 @@ def eval():
+@@ -501,6 +1108,36 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -1050,7 +1057,7 @@ index d0e8499..3617ce8 100644
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +1143,40 @@ def eval():
+@@ -513,8 +1150,40 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -1091,7 +1098,7 @@ index d0e8499..3617ce8 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +1200,7 @@ def eval():
+@@ -538,7 +1207,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -1100,7 +1107,7 @@ index d0e8499..3617ce8 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +1212,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +1219,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

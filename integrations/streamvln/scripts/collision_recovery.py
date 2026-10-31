@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Collision recovery for the frozen StreamVLN evaluator (SV2 record, extension 5).
 
-In R2R-CE a forward move that collides leaves the agent where it is (no sliding), and the
-navigator, which then sees the same view, often asks for the same move again: 88 of the 1,839
+The evaluator lets the agent slide along obstacles, so a forward move leaves it where it is only
+when it pushes straight into an obstacle or into a corner, and the navigator, which then sees the
+same view, often asks for the same move again: 88 of the 1,839
 val-unseen episodes of the baseline end at the step limit, almost all after hundreds of blocked
 forward moves. Mode 'escape' reads only the agent's own pose record: once K forward moves in a
 row (turns in between allowed) have left the agent in place and the navigator's next action
