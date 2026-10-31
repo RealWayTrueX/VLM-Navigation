@@ -12,4 +12,4 @@
 | LoRA 训练（DL-T） | `train_lora.py --budget-minutes M` | `adapter/`（检查点；完成最后一步后写入 `COMPLETE`） |
 | 合并 | `merge_lora.py` | 供评测程序使用的模型目录，带 `merge.json` |
 
-作业：`scripts/submit_dl.sh --name NAME -- expert K I [I ...]`、`-- dagger K I [I ...]` 或 `-- train MINUTES`（`integrations/streamvln/slurm/dl_task.sbatch`）。`.local/paths.env` 设置 `VLN_DL_ROOT`（数据、输出和训练环境；训练环境是在导航模型环境之上建的虚拟环境，装有 `peft` 0.13.2）和 `VLN_VISION_TOWER`；运行根目录的 `src/StreamVLN` 必须是干净的上游检出。提前结束的部分或训练作业，重新提交即可。
+作业：`scripts/submit_dl.sh --name NAME -- expert K I [I ...]`、`-- dagger K I [I ...]` 或 `-- train MINUTES`（`integrations/streamvln/slurm/dl_task.sbatch`）。`.local/paths.env` 设置 `VLN_DL_ROOT`（数据、输出和训练环境；训练环境是在导航模型环境之上建的虚拟环境，装有 `peft` 0.13.2）和 `VLN_VISION_TOWER`；运行根目录的 `src/StreamVLN` 必须是干净的上游检出，并且 `$VLN_DL_ROOT/models/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3` 必须链接到发布的检查点（上游的 `train()` 根据检查点路径中是否含有 'qwen' 来选择分词器）。提前结束的部分或训练作业，重新提交即可。

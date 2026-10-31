@@ -51,10 +51,13 @@ case $task in
     ;;
   train)
     minutes=${1:?minutes}; shift
+    # upstream's train() picks the tokenizer by the checkpoint path, which must contain 'qwen' (as the released name does)
+    base=$VLN_DL_ROOT/models/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3
+    [[ $(readlink -f "$base") == "$(readlink -f "$VLN_MODEL_DIR")" ]] || { echo "$base must link to $VLN_MODEL_DIR" >&2; exit 2; }
     folders=$(ls -d "$VLN_DL_ROOT"/dagger/part_* "$VLN_DL_ROOT"/expert/part_* | paste -sd, -)
     # The protocol's settings (DL record, "Training (DL-T)"); extra arguments only for pipeline tests.
     "$py" "$code/train_lora.py" --upstream "$up" --budget-minutes "$minutes" \
-      --model_name_or_path "$VLN_MODEL_DIR" --version qwen_1_5 --video_folder "$folders" \
+      --model_name_or_path "$base" --version qwen_1_5 --video_folder "$folders" \
       --group_by_task False --num_history 8 --num_future_steps 4 --num_frames 32 --data_augmentation True \
       --mm_tunable_parts mm_lora_layer --lora_enable True --lora_r 64 --lora_alpha 128 --lora_dropout 0.05 \
       --vision_tower "${VLN_VISION_TOWER:?Set VLN_VISION_TOWER}" --mm_projector_type mlp2x_gelu \
