@@ -20,6 +20,8 @@
 
 - [Madar HPC（H200）上的 StreamVLN 评测迁移与 G1 后续](2026-10-27_hpc_madar_streamvln.zh-CN.md)：HPC 系列总记录（M0 环境验收、M1 H200 基线与跨硬件对照、M2 G1 剩余模式）；进行中。
 - [带 JEPA 检索证据的免训练停止核验器](2026-10-28_stop_verifier.zh-CN.md)：课程报告主结果，开发前预注册（目标 checklist、冻结的 Qwen2.5-VL-7B 裁判、V-JEPA 2.1 关键帧记忆；与 HPC-M1 配对）；计划中。
+- [回看停止与最终系统](2026-10-29_lookback_stopping.zh-CN.md)：停止核验器的后续；回看变体在 val-unseen 上为零效应，扩展 2–7 和预注册的最终系统（探针门控、碰撞恢复、镜像集成）SR 59.87，M1 为 56.39；已完成。
+- [用 LoRA 做 DAgger 微调](2026-10-31_dagger_lora.zh-CN.md)：用发布的检查点在 R2R-CE 训练集上收集一轮 DAgger 数据，只在语言模型上加 LoRA，在 val-unseen 上单独检验并与最终系统的模块组合检验；方案已确定。
 - [LangMap 项目接入与公开场景 GPU 验收](2026-10-15_langmap_public_acceptance.zh-CN.md)：四任务动作诊断、六任务距离核对、复现步骤与评分边界。
 - [G1 记忆利用度诊断](2026-10-10_g1_memory_probe.zh-CN.md)：冻结 StreamVLN 的记忆反事实配对对比；全量 `none` / `oracle` / `foreign` / `current` / `shuffle` seed 0 已完成，`black`、`shuffle` seed 1、`reverse` 待运行。
 - [全量失败分析](2026-09-17_failure_analysis.zh-CN.md)：804 个失败、成功对照、精确规则、敏感性及后续实验。
