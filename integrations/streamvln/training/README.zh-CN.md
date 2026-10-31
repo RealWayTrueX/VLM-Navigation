@@ -1,0 +1,15 @@
+# 用 LoRA 做一轮 DAgger（DL 记录）
+
+[English](README.md) | 简体中文
+
+这里是上游 StreamVLN 自带的轨迹生成器、DAgger 收集器和训练程序的包装脚本，供 [DL 记录](../../../doc/experiments/2026-10-31_dagger_lora.zh-CN.md) 使用。轨迹、DAgger 和训练的逻辑以及数据集都是上游的（干净的检出 `e48f6ff`，不含本项目的评测补丁）。包装脚本只负责：选择回合，把工作拆成作业结束后能续跑的部分，把 LoRA 限制在语言模型上，以及按时间预算停止训练，使每个作业都在一小时左右完成。
+
+| 步骤 | 脚本 | 输出 |
+| --- | --- | --- |
+| 房屋在磁盘上的训练回合 | `select_train_episodes.py` | `data/train/train.json.gz`、`selection.json` |
+| 专家轨迹（DL-E） | `generate_expert.py --part I/K` | `expert/part_*/`（图像、`summary.json`、`annotations.json`） |
+| DAgger 轨迹（DL-D） | `collect_dagger.py --part I/K` | `dagger/part_*/`（保留回合的图像、`result.json`、`annotations.json`） |
+| LoRA 训练（DL-T） | `train_lora.py --budget-minutes M` | `adapter/`（检查点；完成最后一步后写入 `COMPLETE`） |
+| 合并 | `merge_lora.py` | 供评测程序使用的模型目录，带 `merge.json` |
+
+作业：`scripts/submit_dl.sh --name NAME -- expert K I [I ...]`、`-- dagger K I [I ...]` 或 `-- train MINUTES`（`integrations/streamvln/slurm/dl_task.sbatch`）。`.local/paths.env` 设置 `VLN_DL_ROOT`（数据、输出和训练环境；训练环境是在导航模型环境之上建的虚拟环境，装有 `peft` 0.13.2）和 `VLN_VISION_TOWER`；运行根目录的 `src/StreamVLN` 必须是干净的上游检出。提前结束的部分或训练作业，重新提交即可。

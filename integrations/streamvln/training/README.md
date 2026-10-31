@@ -1,0 +1,23 @@
+# DAgger round with LoRA (DL record)
+
+English | [简体中文](README.zh-CN.md)
+
+Wrappers around upstream StreamVLN's own trajectory generator, DAgger collector and trainer, for the
+[DL record](../../../doc/experiments/2026-10-31_dagger_lora.md). The trajectory, DAgger and training logic and
+the dataset are upstream's (clean checkout `e48f6ff`, without this project's evaluation patch). The wrappers
+choose episodes, split the work into parts that resume after a job ends, restrict LoRA to the language
+model and stop training on a time budget, so that every job fits in about an hour.
+
+| Step | Script | Output |
+| --- | --- | --- |
+| Train episodes whose house is on disk | `select_train_episodes.py` | `data/train/train.json.gz`, `selection.json` |
+| Expert trajectories (DL-E) | `generate_expert.py --part I/K` | `expert/part_*/` (images, `summary.json`, `annotations.json`) |
+| DAgger trajectories (DL-D) | `collect_dagger.py --part I/K` | `dagger/part_*/` (images of kept episodes, `result.json`, `annotations.json`) |
+| LoRA training (DL-T) | `train_lora.py --budget-minutes M` | `adapter/` (checkpoints; `COMPLETE` after the last step) |
+| Merge | `merge_lora.py` | a model folder for the evaluator, with `merge.json` |
+
+Jobs: `scripts/submit_dl.sh --name NAME -- expert K I [I ...]`, `-- dagger K I [I ...]` or `-- train MINUTES`
+(`integrations/streamvln/slurm/dl_task.sbatch`). `.local/paths.env` sets `VLN_DL_ROOT` (data, outputs and the
+training environment, a virtual environment on top of the navigator's with `peft` 0.13.2) and
+`VLN_VISION_TOWER`; the runtime root's `src/StreamVLN` must be the clean upstream checkout. A part or a
+training job that ends early is simply submitted again.
