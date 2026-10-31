@@ -152,7 +152,9 @@ navigator's first decision (32 turns ending at the start heading), so that the m
 shows the start room from six headings. Patch v12 adds `--ensemble mirror` (`mirror_ensemble.py`): every
 decision call is asked again with its images flipped left to right and left and right swapped in the
 instruction, and the reply whose first action is more probable over the two calls is executed; each world keeps
-its own conversation, and both continue from the executed reply.
+its own conversation, and both continue from the executed reply. Patch v13 fixes how v12 cuts a reply from the
+cache of a session's first call, which holds empty layers (StreamVLN's `config.json` names 32 decoder layers in
+a leftover `text_config`, its model has 28); v12 stopped there with a `TypeError`.
 
 ## Text Arms (ADR 0002)
 

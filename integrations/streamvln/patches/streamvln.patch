@@ -1,5 +1,5 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..11fd9bf 100644
+index d0e8499..3617ce8 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
 @@ -8,6 +8,25 @@ import copy
@@ -45,7 +45,7 @@ index d0e8499..11fd9bf 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +204,776 @@ class VLNEvaluator:
+@@ -184,200 +204,780 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -212,7 +212,11 @@ index d0e8499..11fd9bf 100644
 +        if hasattr(past_key_values, 'crop'):
 +            past_key_values.crop(length)
 +            return past_key_values
-+        return tuple(tuple(tensor[..., :length, :] for tensor in layer) for layer in past_key_values)
++        # The legacy tuple holds a pair for every decoder layer of the configuration, and the pairs of layers
++        # that never ran stay empty lists: StreamVLN's config.json names 32 layers in a leftover text_config,
++        # its model has 28.
++        return tuple(tuple(tensor if isinstance(tensor, list) else tensor[..., :length, :] for tensor in layer)
++                     for layer in past_key_values)
 +
 +    def _memory_indices(self, mode, session_start, trajectory, episode):
 +        """Which own frames fill the memory slots (geometry slots for foreign/black)."""
@@ -1009,7 +1013,7 @@ index d0e8499..11fd9bf 100644
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +1097,36 @@ def eval():
+@@ -501,6 +1101,36 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -1046,7 +1050,7 @@ index d0e8499..11fd9bf 100644
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +1139,40 @@ def eval():
+@@ -513,8 +1143,40 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -1087,7 +1091,7 @@ index d0e8499..11fd9bf 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +1196,7 @@ def eval():
+@@ -538,7 +1200,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -1096,7 +1100,7 @@ index d0e8499..11fd9bf 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +1208,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +1212,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

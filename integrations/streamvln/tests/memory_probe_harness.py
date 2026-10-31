@@ -314,6 +314,29 @@ class FakeCache:
         del self.positions[length:]
 
 
+def legacy_cache(positions, layers=3, empty=2):
+    """The cache generate returns at a session's first call (Transformers 4.45.1): a (key, value) pair per
+    decoder layer of the configuration, positions along the sequence axis. Layers that never ran keep empty
+    lists, as StreamVLN's do: its config.json names 32 layers in a leftover text_config, its model has 28."""
+    key = np.asarray(positions, dtype=np.int64).reshape(1, 1, -1, 1)
+    return tuple((_tensor(key), _tensor(key.copy())) for _ in range(layers)) + tuple(([], []) for _ in range(empty))
+
+
+def cached_positions(past):
+    """The conversation positions a cache passed back to generate holds; checks a legacy tuple's layout."""
+    if isinstance(past, FakeCache):
+        return past.positions
+    if not isinstance(past, tuple):
+        return []
+    filled = [pair for pair in past if not isinstance(pair[0], list)]
+    empty = [pair for pair in past[3:] if all(isinstance(t, list) and not t for t in pair)]
+    if len(past) != 5 or len(filled) != 3 or len(empty) != 2:
+        raise AssertionError('a legacy cache lost its layout')
+    if len({tensor.shape[-2] for pair in filled for tensor in pair}) != 1:
+        raise AssertionError('the layers of a legacy cache differ in length')
+    return [int(p) for p in np.asarray(past[0][0]).reshape(-1)]
+
+
 class FakeModel:
     """Deterministic policy whose actions depend on every input image's content.
 
@@ -353,7 +376,7 @@ class FakeModel:
         self.cache[env]['inputs_embeds'] = _tensor(np.array([conversation], dtype=np.int64))
         self.curr_t[env] += 1
         past = kwargs.get('past_key_values')
-        cached = past.positions if isinstance(past, FakeCache) else []
+        cached = cached_positions(past)
         if conversation[:len(cached)] != cached:
             raise AssertionError(f'the generation cache at step {step} is not a prefix of the conversation')
         self.calls.append({'step': step, 'images': images.copy(), 'num_views': images.shape[1],
@@ -384,9 +407,11 @@ class FakeModel:
                 for action, value in STOP_ALTERNATIVE_LOGITS.items():
                     row[0, ACTION_TOKENS[action][0]] = value
             logits.append(_tensor(row))
-        # The cache holds every input position and every generated token but the last.
+        # The cache holds every input position and every generated token but the last: a legacy tuple at a
+        # session's first call, a Cache object when a cache was passed in.
+        positions = conversation + tokens[:-1]
         return FakeOutputs(_tensor(np.asarray([tokens], dtype=np.int64)), logits=tuple(logits),
-                           past_key_values=FakeCache(conversation + tokens[:-1]))
+                           past_key_values=legacy_cache(positions) if past is None else FakeCache(positions))
 
 
 class FakeTokenizer:
@@ -944,9 +969,9 @@ class EvaluatorMemoryProbe(unittest.TestCase):
         self.needs_ensemble()
         drop = self.current.VLNEvaluator._drop_reply
         reply = np.zeros((1, 5), np.int64)  # 9 cached positions: 5 inputs and 4 of the 5 generated tokens
-        legacy = tuple((np.zeros((1, 2, 9, 4)), np.ones((1, 2, 9, 4))) for _ in range(3))  # what generate returns first
-        cut = drop(legacy, reply, np.zeros((1, 5, 8)))
-        self.assertEqual([tensor.shape[-2] for layer in cut for tensor in layer], [5] * 6)
+        cut = drop(legacy_cache(range(9)), reply, np.zeros((1, 5, 8)))  # what generate returns first
+        self.assertEqual(cached_positions(cut), list(range(5)))  # also checks that the empty layers are kept
+        self.assertEqual([tensor.shape[-2] for layer in cut[:3] for tensor in layer], [5] * 6)
         cache = FakeCache(range(9))
         self.assertIs(drop(cache, reply, None), cache)
         self.assertEqual(cache.get_seq_length(), 5)
