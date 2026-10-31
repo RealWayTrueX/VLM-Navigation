@@ -8,7 +8,7 @@ English | [简体中文](2026-10-29_lookback_stopping.zh-CN.md)
 - Date: from 2026-10-29 (Asia/Dubai)
 - Experiment IDs: `SV2-dev` (development on all of val-seen), `SV2-R`, `SV2-E` and `SV2-L` (full runs); paired with `HPC-M1` of the [HPC record](2026-10-27_hpc_madar_streamvln.md)
 - Category: `comparison` (method against the baseline)
-- Status: **complete for val-unseen: every look-back variant null** (2026-10-30 10:55). On val-unseen (offline, with returns executed in the simulator): R(1.0) −0.16, E(0.1) −0.22, learned correction −0.49, hidden-state probe −0.16 points, all CIs including 0. On val-seen the 1 m retreat gains +3.73 points online (online check passed). Three SV2 jobs (E online check, L runs) remain held. Extension 4 (probe gate, online, all of val-unseen): +0.60 points [0.00, +1.20], p = 0.07, not an improvement by the rule (2026-10-31 06:10). **Extension 5 (probe gate and collision recovery, online, all of val-unseen): SR 59.11, +2.72 points [+1.74, +3.70], p = 2.9 × 10⁻⁹, an improvement by the rule** (2026-10-31 06:41). Extension 5b (up to three rejections): +2.56 points, −0.16 against extension 5, so the final system keeps extension 5's configuration (2026-10-31 07:07). Extensions 6 and 7 running or queued
+- Status: **complete for val-unseen: every look-back variant null** (2026-10-30 10:55). On val-unseen (offline, with returns executed in the simulator): R(1.0) −0.16, E(0.1) −0.22, learned correction −0.49, hidden-state probe −0.16 points, all CIs including 0. On val-seen the 1 m retreat gains +3.73 points online (online check passed). Three SV2 jobs (E online check, L runs) remain held. Extension 4 (probe gate, online, all of val-unseen): +0.60 points [0.00, +1.20], p = 0.07, not an improvement by the rule (2026-10-31 06:10). **Extension 5 (probe gate and collision recovery, online, all of val-unseen): SR 59.11, +2.72 points [+1.74, +3.70], p = 2.9 × 10⁻⁹, an improvement by the rule** (2026-10-31 06:41). Extension 5b (up to three rejections): +2.56 points, −0.16 against extension 5, so the final system keeps extension 5's configuration (2026-10-31 07:07). Extension 6 (warm-up) stopped by its futility rule: −20.23 points on third a (2026-10-31 07:12). Extension 7 running
 - Review status: draft
 - Background: the [stop verifier](2026-10-28_stop_verifier.md) did not change SR on val-unseen. On 2026-10-29 the user asked for a way to raise SR
 - Maintenance: protocol below written before any SV2 development run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
@@ -228,6 +228,7 @@ The final system is M1 with the components of extensions 4–7 that raise SR on 
 | 06:10–06:31 (10-31) | `rec_m1_a` completed (job 1520483, 24 minutes, 89 of 89 episodes, exit 0, no technical errors; outcomes not read). `rec_m1_c` started at 06:19 and `ens_m1_a` (v13, job 1521013) at 06:23. After 5.5 minutes `ens_m1_a` had 25 episodes, no technical errors and 503 ensemble calls, 323 with differing replies, so the cut of the first-call cache now works. Two replay tests run the warm-up, ensemble, stop gate and recovery together (`26c6932`; 29 replay tests pass on v13, from a copy outside the checkout). Time limits and the resume job of extension 7 (amendment of 06:31); the three extension 5b jobs set to nice 0, so that the gate configuration is known before the final run. Final system specified | jobs 1520483, 1520485, 1521013, 1521023–1521025 |
 | 06:31–06:45 (10-31) | `rec_m1_b` and `rec_m1_c` completed (jobs 1520484 and 1520485; 27 and 21 minutes, 111 and 97 episodes, exit 0, no technical errors); final extension 5 analysis under "Extension 5: the probe gate with collision recovery". `rec3_m1_a` and `_b` started at 06:33 and 06:40 | jobs 1520484, 1520485, 1520610, 1520611 |
 | 06:45–07:07 (10-31) | `rec3_m1_a/b/c` completed (jobs 1520610–1520612; 13, 16 and 16 minutes, 48, 65 and 61 episodes, exit 0, no technical errors); `spin_m1_b` and `_c` started at 06:58 and 07:02. Final extension 5b analysis and the gate configuration of the final system under "Extension 5b: up to three rejections" | jobs 1520610–1520612, 1520878, 1520879 |
+| 07:07–07:20 (10-31) | `spin_m1_a` completed (job 1520688, 1 h 20 min, 613 of 613 episodes, exit 0, no technical errors). Its futility rule stopped extension 6 (−20.23 points on third a); `spin_m1_b` and `_c` (jobs 1520878 and 1520879) cancelled after 14 and 10 minutes, partial outputs moved unread to `outputs/discarded/`. Results under "Extension 6" | jobs 1520688, 1520878, 1520879 |
 
 ## Results
 
@@ -373,6 +374,19 @@ The recovery escaped in 142 episodes (1,009 escapes); against M1, 43 of them gai
 | R 3 against R 1 (extension 5) | — | −0.16 [−0.60, +0.27] | [−0.65, +0.24] | 7 / 10 | 0.63 | −0.12 |
 
 **The extra rejections do not help.** Against extension 5 the change is null, below the 0.2–0.6 points expected in advance: a second or third rejection turned 7 more episodes into successes and 10 successes into failures. **Gate configuration of the final system**, by its rule (highest ΔSR of extensions 4, 5 and 5b: +0.60, +2.72 and +2.56 points): **extension 5**, the probe gate with N 16, R 1 and high threshold 0.9, with collision recovery K 4.
+
+### Extension 6: a full turn in place before the first decision (online, third a, 2026-10-31 07:12)
+
+`spin_m1_a` (job 1520688, 1 h 20 min; 613 of 613 episodes, exit 0, no technical errors; the first 32 actions are the warm-up in every episode). Paired with M1 within third a (report `judge35/analysis/spin_third_a_20261031T071219.json`):
+
+| System | SR, third a | ΔSR [95% CI] | Scene CI | Gained / lost | McNemar p | ΔSPL |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 (baseline) | 57.42 | — | — | — | — | — |
+| M1 with the warm-up | 37.19 | −20.23 [−24.63, −15.50] | [−23.61, −16.81] | 58 / 182 | 4.3 × 10⁻¹⁶ | −19.44 |
+
+**Stopped by the futility rule as a loss** (ΔSR below −1 point on third a). `spin_m1_b` and `_c` (jobs 1520878 and 1520879), already running, were cancelled after 14 and 10 minutes, and their partial outputs were moved unread to `outputs/discarded/`. The warm-up is not part of the final system.
+
+**Why (analysis after the result, exploratory).** The warm-up misleads the route rather than the stop. The oracle success rate falls from 64.27% to 42.41%, while the agent stops about as often (575 against 582 episodes) and travels about as far (a median of 56 against 59 own steps). Instructions that start with a turn lose more (−24.8 points in 161 episodes, against −18.6 in 452), consistent with the navigator reading its memory as its own history and acting as if it had already turned; the loss is large either way. As the caveat stated, the navigator depends strongly on what its memory shows, and a pure rotation is unlike the travel it saw in training.
 
 ## Evidence, conclusions and limitations
 
