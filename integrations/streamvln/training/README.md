@@ -5,8 +5,10 @@ English | [简体中文](README.zh-CN.md)
 Wrappers around upstream StreamVLN's own trajectory generator, DAgger collector and trainer, for the
 [DL record](../../../doc/experiments/2026-10-31_dagger_lora.md). The trajectory, DAgger and training logic and
 the dataset are upstream's (clean checkout `e48f6ff`, without this project's evaluation patch). The wrappers
-choose episodes, split the work into parts that resume after a job ends, restrict LoRA to the language
-model and stop training on a time budget, so that every job fits in about an hour.
+choose episodes, split the work into parts that resume after a job ends, build the training model with the
+checkpoint's own configuration (upstream's `train()` would replace the checkpoint's fine-tuned vision tower with
+the original SigLIP), set the seed before LoRA is added, restrict LoRA to the language model and stop training
+on a time budget, so that every job fits in about an hour.
 
 | Step | Script | Output |
 | --- | --- | --- |
