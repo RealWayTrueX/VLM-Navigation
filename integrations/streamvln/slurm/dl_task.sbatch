@@ -1,10 +1,13 @@
 #!/bin/bash
-# Jobs of the DAgger round (DL record) on one GPU. Submit with scripts/submit_dl.sh.
+# Jobs of the DAgger rounds (DL and DL2 records). Submit with scripts/submit_dl.sh.
 #   expert K I [I ...]  expert trajectories, parts I of K, one process per part
-#   dagger K I [I ...]  DAgger trajectories with the released checkpoint, parts I of K, one process per part
-#   train MINUTES KE KD LoRA training with the protocol's settings on the KE expert and KD DAgger parts (DAgger parts
-#                       repeated by mix_folders.py); stops and saves after MINUTES, resumes in the next job. Once
-#                       the adapter is COMPLETE, a train job skips training and merges it into models/streamvln_v1_3_dl
+#   dagger K I [I ...]  DAgger trajectories with the model of VLN_MODEL_DIR (DL: the released checkpoint; DL2: the
+#                       round-1 model), parts I of K, one process per part
+#   train MINUTES KE KD LoRA training with the protocol's settings on the KE expert parts and the KD parts of every
+#                       dagger* folder of VLN_DL_ROOT (DAgger parts repeated by mix_folders.py); stops and saves after
+#                       MINUTES, resumes in the next job. On G GPUs it runs G processes with gradient accumulation 8/G,
+#                       so that 16 sequences make one optimizer step. Once the adapter is COMPLETE, a train job skips
+#                       training and merges it into models/streamvln_v1_3_dl
 # Paths: VLN_DL_ROOT (data, outputs and the training environment of the record) comes from .local/paths.env;
 # VLN_STREAMVLN_ROOT must be the clean upstream checkout of the record's runtime root.
 #SBATCH --partition=gpu
@@ -61,10 +64,14 @@ case $task in
     if [[ -f $adapter/COMPLETE ]]; then
       echo "training complete: $(cat "$adapter/COMPLETE")"
     else
-      folders=$("$py" "$code/mix_folders.py" --expert "$VLN_DL_ROOT/expert" --dagger "$VLN_DL_ROOT/dagger" \
+      rounds=(); for d in "$VLN_DL_ROOT"/dagger*; do rounds+=(--dagger "$d"); done
+      folders=$("$py" "$code/mix_folders.py" --expert "$VLN_DL_ROOT/expert" "${rounds[@]}" \
         --expert-parts "$expert_parts" --dagger-parts "$dagger_parts" --summary "$VLN_DL_ROOT/mix.json")
+      gpus=$(tr ',' '\n' <<< "${CUDA_VISIBLE_DEVICES:-0}" | grep -c .)
+      (( 8 % gpus == 0 )) || { echo "gradient accumulation 8/$gpus is not whole" >&2; exit 2; }
+      launch=("$py"); (( gpus > 1 )) && launch=("$py" -m torch.distributed.run --standalone --nproc_per_node "$gpus")
       # The protocol's settings (DL record, "Training (DL-T)"); extra arguments only for pipeline tests.
-      "$py" "$code/train_lora.py" --upstream "$up" --budget-minutes "$minutes" \
+      "${launch[@]}" "$code/train_lora.py" --upstream "$up" --budget-minutes "$minutes" \
         --model_name_or_path "$base" --version qwen_1_5 --video_folder "$folders" \
         --group_by_task False --num_history 8 --num_future_steps 4 --num_frames 32 --data_augmentation True \
         --mm_tunable_parts mm_lora_layer --lora_enable True --lora_r 64 --lora_alpha 128 --lora_dropout 0.05 \
@@ -72,7 +79,7 @@ case $task in
         --mm_vision_select_layer -2 --mm_use_im_start_end False --mm_use_im_patch_token False \
         --image_aspect_ratio anyres_max_9 --image_grid_pinpoints '(1x1),...,(6x6)' --bf16 True --tf32 True \
         --output_dir "$adapter" --num_train_epochs 1 --per_device_train_batch_size 2 \
-        --gradient_accumulation_steps 8 --learning_rate 1e-4 --weight_decay 0. --warmup_ratio 0.03 \
+        --gradient_accumulation_steps $((8 / gpus)) --learning_rate 1e-4 --weight_decay 0. --warmup_ratio 0.03 \
         --lr_scheduler_type cosine --logging_steps 10 --save_strategy steps --save_steps 200 \
         --save_total_limit 2 --model_max_length 32768 --gradient_checkpointing True \
         --dataloader_num_workers 8 --lazy_preprocess True --torch_compile False --dataloader_drop_last True \

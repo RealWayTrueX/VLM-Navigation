@@ -10,7 +10,8 @@ initialized; and a callback ends training once the job's time budget is used, af
 Upstream resumes from the newest checkpoint in output_dir. At the start of every job the vision tower and
 projector are compared with the checkpoint's, tensor by tensor, and the job stops if any differs.
 When the last optimizer step is done, the wrapper writes output_dir/COMPLETE with the step count; until then
-the adapter that upstream saves in output_dir at the end of a job is a partial one.
+the adapter that upstream saves in output_dir at the end of a job is a partial one. Launched by torchrun on
+several GPUs (DL2 record), the processes agree on the step at which the time budget stops them.
 """
 import argparse
 import json
@@ -46,6 +47,17 @@ def vision_difference(model, checkpoint):
     return worst, compared
 
 
+def any_process(flag):
+    """Whether flag holds in any process of a distributed run (all must stop at the same step), or flag itself."""
+    import torch
+    import torch.distributed as dist
+    if not (dist.is_available() and dist.is_initialized()):
+        return flag
+    votes = torch.tensor([float(flag)], device=torch.device('cuda', torch.cuda.current_device()))
+    dist.all_reduce(votes, op=dist.ReduceOp.MAX)
+    return bool(votes.item())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--upstream', required=True, type=Path, help='clean StreamVLN checkout')
@@ -69,7 +81,7 @@ def main():
                 raise SystemExit(f'the vision tower or projector differs from {checkpoint}')
 
         def on_step_end(self, targs, state, control, **kwargs):
-            if budget_exceeded(START, time.time(), args.budget_minutes * 60):
+            if any_process(budget_exceeded(START, time.time(), args.budget_minutes * 60)):
                 control.should_save = True
                 control.should_training_stop = True
             return control

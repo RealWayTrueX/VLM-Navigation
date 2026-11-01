@@ -5,7 +5,8 @@ Upstream's VLNActionDataset makes one training segment of every started 32-actio
 reads a folder once per listing. This counts the segments of the expert (DL-E) and the kept DAgger (DL-D)
 trajectories, lists the DAgger part folders r = min(8, max(1, expert / dagger rounded, halves up)) times and the expert part
 folders once, prints the comma-separated list and writes the counts to --summary. Every part must have its
-annotations.json, so that training starts only after all parts have finished.
+annotations.json, so that training starts only after all parts have finished. With several --dagger folders (the
+rounds of the DL2 record, each with --dagger-parts parts), the rule applies to their union.
 """
 import argparse
 import json
@@ -41,18 +42,21 @@ def count(folders):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--expert', required=True, type=Path)
-    parser.add_argument('--dagger', required=True, type=Path)
+    parser.add_argument('--dagger', required=True, type=Path, action='append', help='repeat for several rounds')
     parser.add_argument('--expert-parts', required=True, type=int)
-    parser.add_argument('--dagger-parts', required=True, type=int)
+    parser.add_argument('--dagger-parts', required=True, type=int, help='parts of each --dagger folder')
     parser.add_argument('--summary', required=True, type=Path)
     args = parser.parse_args(argv)
     sources = {}
-    for name, root, parts in (('expert', args.expert, args.expert_parts), ('dagger', args.dagger, args.dagger_parts)):
-        folders = sorted(root.glob('part_*'))
-        missing = [f.name for f in folders if not (f / 'annotations.json').exists()]
-        if len(folders) != parts or missing:
-            sys.exit(f'{name}: {len(folders)} of {parts} parts, without annotations.json: {missing}')
-        sources[name] = (folders, *count(folders))
+    for name, roots, parts in (('expert', [args.expert], args.expert_parts), ('dagger', args.dagger, args.dagger_parts)):
+        listed = []
+        for root in roots:
+            folders = sorted(root.glob('part_*'))
+            missing = [f.name for f in folders if not (f / 'annotations.json').exists()]
+            if len(folders) != parts or missing:
+                sys.exit(f'{root}: {len(folders)} of {parts} parts, without annotations.json: {missing}')
+            listed += folders
+        sources[name] = (listed, *count(listed))
     expert, dagger = sources['expert'][2], sources['dagger'][2]
     r = repeat(expert, dagger)
     listing = [str(f) for _ in range(r) for f in sources['dagger'][0]] + [str(f) for f in sources['expert'][0]]

@@ -161,6 +161,14 @@ class Mixing(unittest.TestCase):
             self.assertEqual([Path(f).parent.name for f in listing], ['dagger'] * 5 + ['expert'] * 2)
             summary = json.loads((root / 'mix.json').read_text())
             self.assertEqual((summary['expert_segments'], summary['dagger_segments'], summary['dagger_repeat']), (9, 2, 5))
+            part('dagger2', 'part_001_of_001', [40, 40])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                mix_folders.main(args + ['--dagger', str(root / 'dagger2')])  # both rounds: 6 segments, r = 2
+            listing = out.getvalue().strip().split(',')
+            self.assertEqual([Path(f).parent.name for f in listing], ['dagger', 'dagger2'] * 2 + ['expert'] * 2)
+            summary = json.loads((root / 'mix.json').read_text())
+            self.assertEqual((summary['dagger_trajectories'], summary['dagger_segments'], summary['dagger_repeat']), (3, 6, 2))
             (root / 'dagger' / 'part_002_of_002').mkdir()
             with self.assertRaises(SystemExit):
                 mix_folders.main(args[:7] + ['2'] + args[8:])

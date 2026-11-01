@@ -1,0 +1,59 @@
+# Experiment: a second DAgger round of StreamVLN with LoRA, on the data of both rounds
+
+English | [简体中文](2026-11-01_dagger_round2.zh-CN.md)
+
+## Identity and status
+
+- Author: fangming (execution and record: Claude)
+- Date: from 2026-11-01 (Asia/Dubai)
+- Experiment IDs: `DL2-D` (DAgger trajectories of the round-1 navigator), `DL2-T` (LoRA training on both rounds' data), `DL2-N` (the round-2 navigator alone on val-unseen) and `DL2-F` (the round-2 navigator with the final system's modules); paired with `HPC-M1` of the [HPC record](2026-10-27_hpc_madar_streamvln.md) and with `DL-N` and `DL-F` of the [DL record](2026-10-31_dagger_lora.md)
+- Category: `comparison` (method against the previous best system)
+- Review status: draft
+- Background: in the DL record one DAgger round with LoRA raised SR on val-unseen from 56.39 (M1) to 59.43 with the navigator alone (DL-N) and to 62.26 with the look-back record's modules (DL-F). On 2026-11-01 the user asked to raise SR further and to update the course report
+- Maintenance: protocol below written before any DL2 run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
+- Status: protocol fixed; no run yet
+
+## Question and protocol fixed in advance
+
+**Question.** Does a second DAgger round raise SR on R2R-CE val-unseen over the first: trajectories collected by the round-1 navigator, and a new LoRA trained on the expert trajectories and the kept DAgger trajectories of both rounds? Alone (DL2-N against DL-N) and with the final system's modules (DL2-F against DL-F).
+
+**Why.** DAgger's argument rests on iteration: each round labels the states that the current policy reaches by its own mistakes. The round-1 navigator was trained on corrections of the released checkpoint's mistakes; its own failures (40.6% of val-unseen episodes alone, 37.7% with the modules) come from states it now reaches, which round 1 never labelled. The standard algorithm aggregates the data of all rounds and trains on the aggregate.
+
+**Data.** As in the DL record: the 10,365 R2R-CE v1-3 train episodes of the 53 houses on the cluster. No val-seen, val-unseen or test episode is used for training.
+
+### Fixed design
+
+- **DAgger trajectories (DL2-D).** As DL-D (upstream collector `streamvln_dagger.py` at `e48f6ff`, `dagger_p 0`, upstream's takeover tolerance and save rule, the same episodes in 24 parts), with the merged round-1 model (`streamvln_v1_3_dl`, the files hashed in its `merge.json`) as the policy. Upstream's collector starts a new memory session when a decision call crosses a 32-step boundary (`add_mem_or_not`), so the round-1 navigator's malformed chunks do not stop it.
+- **Training (DL2-T).** A new LoRA on the released checkpoint with DL-T's settings: rank 64, alpha 128, dropout 0.05, the language model's projections only; one epoch, AdamW, learning rate 1 × 10⁻⁴ with a cosine schedule and 3% warm-up, weight decay 0, 16 sequences per optimizer step, seed 42, upstream's dataset and image augmentation. Data: DL-E's expert trajectories, DL-D's kept trajectories and DL2-D's kept trajectories. The DAgger part folders of both rounds are listed r = min(8, max(1, n_E / (n_D1 + n_D2) rounded half up)) times, the DL record's rule applied to the union. Hardware: G H200s of one node with gradient accumulation 8 / G, so the effective batch and the number of optimizer steps stay as in DL-T (the order of the data differs from a one-GPU run). G = 2 if a two-GPU pipeline test on the DL record's smoke data passes (a job resumes from its predecessor's checkpoint at the right step, both processes stop at the same step when the time budget is used, and the vision tower and projector equal the checkpoint's); otherwise G = 1.
+- **Merge and smoke test.** As in the DL record: the adapter merged into the base weights; the merged model on the first 24 episodes of the SV2-dev manifest (val-seen), where only an invalid output or a technical error stops the experiment for repair.
+
+### Tests
+
+- **DL2-N: the round-2 navigator alone.** As DL-N with the round-2 model: the patch-v14 evaluator with every module off, M1's layout, layer-28 hidden states recorded, each third in nine parts, and the episodes that a misalignment leaves undone run again until every episode has completed or ended by misalignment once. An episode that the evaluator ends with `memory_session_misaligned` counts as a failure of the system whose run ended it, as in DL-N. Third a first: if its ΔSR against DL-N (paired over third a; DL-N's misaligned episodes are failures too) is below −1 point, the experiment stops there. Otherwise thirds b and c run, and ΔSR against DL-N and against M1 over all 1,839 episodes is reported with the look-back record's endpoints (95% bootstrap CI over episodes and over scene clusters, 2,000 resamples, seed 20261028; exact McNemar test).
+- **DL2-F: the round-2 navigator with the final system's modules.** DL-F's modules and settings (probe gate N 16, R 1, high threshold 0.9; collision recovery K 4; mirror ensemble), with the probe refitted on DL2-N's own stops by DL-F's recipe (`export_probe_gate.py` defaults; `probe_geometry.py --own-outcomes`). DL2-F runs only if DL2-N passes its third-a rule. **Primary endpoint: DL2-F against DL-F over all 1,839 episodes, an improvement if the CI's lower bound is above 0 and p < 0.05.** Also reported: DL2-F against M1. Check: the actions before DL2-F's first intervention equal DL2-N's, except where the gate's chunk cut follows a malformed chunk.
+- **Final system.** DL2-F if it is an improvement over DL-F by this rule; otherwise DL-F stays the final system, and DL2-F's result is reported.
+- **Comparison tool.** `scripts/compare_systems.py` (added with this record): two systems, each a set of runs, paired over M1's episodes or over the episodes of `--within` manifests. An episode's outcome in a system is its completed record, or a failure if a run of that system ended it with a technical error of the `--count-as-failure` prefix; an episode that a system neither completed nor ended so makes the tool refuse. Same bootstrap and test as `analyze_probe_gate.py`.
+- **Expectation, stated in advance.** DL2-N against DL-N: 0 to +2 points; DL2-F against DL-F: 0 to +2 points. Later DAgger rounds usually gain less than the first. A loss is possible: the training may fit the 53 houses further (the DAgger data are listed r times).
+- **Caveats.** One round, one configuration, no tuning. The modules and the probe recipe were designed on val-unseen failures in the look-back record; the primary comparison is with DL-F, whose design was fixed before.
+
+### Cost, stated in advance
+
+About 11 GPU-hours for DL2-D (as DL-D), 7 to 9 for DL2-T and about 8 for the tests.
+
+## Reproducible setup
+
+- Checkout `VLM-Navigation-dl2` with its own data root (`lora2`): links to the DL record's training episodes, expert trajectories (DL-E), DAgger trajectories (DL-D, as `dagger_r1`) and training environment, and its own DAgger trajectories (DL2-D), adapter and merged model. The runtime root is the DL record's (`vln-runtime-lora`, a clean upstream clone at `e48f6ff`).
+- The val-unseen tests use the patch-v14 checkout and its runtime root with the merged round-2 model as the model directory, as in the DL record.
+
+## Run log
+
+| Time (2026-11-01) | Step | Record |
+| --- | --- | --- |
+
+## Results
+
+None yet.
+
+## Evidence, conclusions and limitations
+
+None yet.
