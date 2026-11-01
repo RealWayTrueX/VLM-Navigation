@@ -50,6 +50,7 @@ About 11 GPU-hours for DL2-D (as DL-D), 7 to 9 for DL2-T and about 8 for the tes
 | Time (2026-11-01) | Step | Record |
 | --- | --- | --- |
 | 11:30–11:43 | Setup: checkout `VLM-Navigation-dl2` at `0f07cd8` with its own data root `lora2` (links to the DL record's training episodes, expert trajectories, DL-D's trajectories as `dagger_r1`, training environment and base checkpoint). DL2-D submitted at 11:34 as DL-D was run: 24 parts in 8 jobs of three processes (1 h 40 min limit), with the merged round-1 model as the policy; four jobs started at once. In their first 7 minutes each part did 31 to 54 episodes and kept about a fifth of them (DL-D: 24.4% over all episodes). The two-GPU pipeline test of DL2-T (the DL record's smoke data in `smoke_t2`, with two DAgger folders) was submitted and waits for GPUs | jobs 1523483–1523491 |
+| 11:48–13:46 | DL2-D: the first four jobs completed at 12:49–13:03 (1 h 14 min to 1 h 27 min); the other four started at 12:58 and had 8,209 of the 10,365 episodes done at 13:45. The two-GPU pipeline test had not started by then: every GPU of the usable nodes was allocated, and a two-GPU job needs two GPUs and 24 CPUs free on one node. So that training does not wait for it, DL2-T was queued with G = 1, the protocol's fallback: one job with a 465-minute budget and an 8 h 15 min limit, which starts when the DL2-D jobs end and stops at once if a part has no annotations, and a 1-hour follow-up link. The test stays queued; if it passes before DL2-T starts, DL2-T moves to G = 2 | jobs 1523744–1523745 |
 
 ## Results
 
