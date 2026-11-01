@@ -11,7 +11,7 @@ English | [简体中文](2026-11-01_dagger_round2.zh-CN.md)
 - Review status: draft
 - Background: in the DL record one DAgger round with LoRA raised SR on val-unseen from 56.39 (M1) to 59.43 with the navigator alone (DL-N) and to 62.26 with the look-back record's modules (DL-F). On 2026-11-01 the user asked to raise SR further and to update the course report
 - Maintenance: protocol below written before any DL2 run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; DL2-D and DL2-T done; DL2-N running
+- Status: complete; stopped by the third-a rule (DL2-N 1.31 points below DL-N on third a); DL-F stays the final system
 
 ## Question and protocol fixed in advance
 
@@ -56,11 +56,22 @@ About 11 GPU-hours for DL2-D (as DL-D), 7 to 9 for DL2-T and about 8 for the tes
 | 14:31–17:10 | DL2-T started at 17:05 on one H200 (job 1523811), after 2.6 hours in the queue behind about 70 single-GPU tasks of another account with a higher fair-share priority. Start report: step 0, LoRA B norm 0, the vision tower and projector equal to the checkpoint's (425 tensors, difference 0). Mix as computed: 4,963 DAgger trajectories of both rounds (14,041 segments) listed twice and 10,365 expert trajectories (24,537 segments), 52,619 segments, 3,288 optimizer steps. The first steps take 8.7 s, so the training needs about 480 of its 500 minutes | job 1523811 |
 | 17:10–23:10 | DL2-T at step 2,485 of 3,288 at 23:06 (8.75 s per step, end expected near 01:05; checkpoints every 200 steps). So that the protocol's later steps do not wait for the workstation (its VPN session ends at 03:10), they run as a chain under `nohup` on the login node (`dl2_chain.sh`), which stops with a log line at the first unexpected state: the gate's outcome and the merge; the smoke test (no invalid output and no technical error other than misalignment); DL2-N third a completed by re-runs; the third-a rule against DL-N (`compare_systems.py`), which ends the experiment if ΔSR is below −1 point; thirds b and c in nine parts each with re-runs; the DL2-N tests against DL-N and M1; the probe refit (geometry with DL2-N's own outcomes, export on prod); DL2-F in nine parts; and DL2-F's tests: the primary comparison with DL-F, the comparison with M1 and the check against DL2-N. Its helpers were tried on the DL record's complete runs (coverage of DL-N third a: 608 completed and 5 misaligned of 613) | job 1523811 |
 | 23:10–01:12 | DL2-T complete at 01:03 (3,288 of 3,288 steps in 476.8 minutes, about 8.0 GPU-hours, within its 500-minute budget): the training loss, averaged over 500 steps, fell from 0.062 (steps 1–500) to 0.023 (steps 3,001–3,288; DL-T ended at 0.011 with its DAgger data listed three times). The merge wrote `lora2/models/streamvln_v1_3_dl` (392 LoRA tensors). The gate found the merged model at 01:03 and cancelled the follow-up link. Smoke test (01:03–01:09, 24 val-seen episodes): all 24 completed, with no invalid output and no technical error, so the experiment goes on (its SR is not used). Eight of DL2-N third a's nine parts started at once | jobs 1523811–1523812, 1523818–1523828 |
+| 01:12–01:32 | DL2-N third a (01:03–01:24): the nine parts completed all 613 episodes; none ended by misalignment (DL-N: 5 on this third), with no other technical error and no invalid output. Third-a rule against DL-N (`compare_systems.py`, `dl2n_vs_dln_a.json`; DL-N's 5 misaligned episodes as failures): SR 59.87 (DL-N) → 58.56 (DL2-N), ΔSR −1.31 [−4.89, +2.45] (scene clusters [−5.98, +3.29]), 64 episodes gained and 72 lost, exact McNemar p = 0.55, ΔSPL −0.69. ΔSR is below −1 point, so the experiment stops here, as fixed in advance: thirds b and c and DL2-F do not run, and DL-F stays the final system. Against M1 on third a (`dl2n_vs_m1_a.json`): 57.42 → 58.56, ΔSR +1.14 [−2.77, +5.22]. The chain stopped at 01:24 on this rule, as designed, and no job of the record is left in the queue | jobs 1523820–1523828 |
 
 ## Results
 
-None yet.
+**DL2-N third a**: the round-2 navigator alone, paired with DL-N on the 613 episodes of third a; episodes ended by misalignment count as failures (DL-N 5, DL2-N 0).
+
+| Comparison | SR | ΔSR [95% CI] | Scene CI | Gained / lost | McNemar p | ΔSPL [95% CI] |
+| --- | --- | --- | --- | --- | --- | --- |
+| DL-N (round 1) on third a | 59.87 | — | — | — | — | — |
+| DL2-N (round 2) against DL-N | 58.56 | −1.31 [−4.89, +2.45] | [−5.98, +3.29] | 64 / 72 | 0.55 | −0.69 [−4.00, +2.39] |
+| DL2-N against M1 (57.42) | 58.56 | +1.14 [−2.77, +5.22] | [−1.36, +3.80] | 83 / 76 | 0.63 | +0.44 |
+
+By the third-a rule fixed in advance (stop if ΔSR against DL-N is below −1 point), the experiment stopped here. Thirds b and c and DL2-F did not run, and the final system stays DL-F of the DL record (SR 62.26 over all 1,839 val-unseen episodes).
 
 ## Evidence, conclusions and limitations
 
-None yet.
+- **Conclusion.** A second DAgger round, with rollouts of the round-1 navigator added to the data and a fresh LoRA trained on both rounds, did not improve on the first: on the first third of val-unseen its navigator was 1.31 points below the round-1 navigator, and the rule fixed in advance stopped the experiment. The final system remains DL-F.
+- **Evidence.** One paired test on 613 episodes against the same DL-N runs, with the protocol's bootstrap and test. The difference is not significant in either direction (95% CI [−4.89, +2.45]), so neither a small gain nor a larger loss is excluded; the rule stops on the point estimate, by design.
+- **Limitations and what differed from round 1.** By the same mixing rule the DAgger data, now of both rounds, were listed twice instead of three times, so each DAgger segment was seen fewer times and the final training loss was 0.023 against 0.011. Whether round 1's gain depends on that repetition, or whether continuing from the round-1 model instead of retraining from the released checkpoint would do better, was not tested. The round-2 navigator ended no episode of third a on a malformed reply (round 1: 5).
