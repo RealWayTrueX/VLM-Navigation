@@ -18,12 +18,12 @@ Public records contain only sanitized settings and results. Store raw logs, scen
 
 ## Existing records
 
-- [StreamVLN evaluation on Madar HPC (H200) and G1 follow-ups](2026-10-27_hpc_madar_streamvln.md): running record for the HPC series (M0 environment acceptance, M1 H200 baseline and cross-hardware comparison, M2 remaining G1 modes); in progress.
-- [Training-free stop verifier with JEPA-retrieved evidence](2026-10-28_stop_verifier.md): course report main result, pre-registered before development (goal checklist, frozen Qwen2.5-VL-7B judge, V-JEPA 2.1 keyframe memory; paired with HPC-M1); planned.
+- [StreamVLN evaluation on Madar HPC (H200) and G1 follow-ups](2026-10-27_hpc_madar_streamvln.md): completed M0–M4, H200 cross-hardware replication, all G1 modes and the reminder arm.
+- [Training-free stop verifier with JEPA-retrieved evidence](2026-10-28_stop_verifier.md): completed pre-registered verifier comparison; JEPA evidence was a null result on the full split.
 - [Look-back stopping and the final system](2026-10-29_lookback_stopping.md): follow-up to the stop verifier; look-back variants null on val-unseen, extensions 2–7 and a pre-registered final system (probe gate, collision recovery, mirror ensemble) at SR 59.87 against M1's 56.39; completed.
-- [DAgger fine-tuning with LoRA](2026-10-31_dagger_lora.md): one DAgger round on R2R-CE train collected with the released checkpoint, LoRA on the language model, tested on val-unseen alone and with the final system's modules; protocol fixed.
+- [DAgger fine-tuning with LoRA](2026-10-31_dagger_lora.md): completed one DAgger round and language-only LoRA; DL-N reached SR 59.43% and DL-F 62.26% on val-unseen against M1.
 - [LangMap project integration and public-scene GPU acceptance](2026-10-15_langmap_public_acceptance.md): four-task actions, six-task distance audit, reproduction steps and scoring limits.
-- [G1 memory-utilization diagnostic](2026-10-10_g1_memory_probe.md): paired memory counterfactuals on frozen StreamVLN; full `none` / `oracle` / `foreign` / `current` / `shuffle` seed 0 done, `black`, `shuffle` seed 1 and `reverse` pending.
+- [G1 memory-utilization diagnostic](2026-10-10_g1_memory_probe.md): paired memory counterfactuals on frozen StreamVLN; the remaining controls and H200 replication are recorded in the completed HPC record.
 - [Full failure analysis](2026-09-17_failure_analysis.md): all 804 failures, success controls, exact rules, sensitivity and next experiments.
 - [Reviewed failure cases](2026-09-17_failure_case_review.md): observed bottlenecks in seven selected failures and one success control.
 - [Baseline context](2026-09-17_baseline_context.md): seven representative methods, explicit versions and source-backed comparisons.

@@ -2,7 +2,7 @@
 
 English | [简体中文](PROJECT_MEMORY.zh-CN.md)
 
-- Last updated: 2026-10-22
+- Last updated: 2026-11-01
 - What this file is: the "whole-picture manual" of the VLM-Navigation project. A new member or a newly assigned agent should be able to read it and know, without digging through chat history, what the project does, why, how far it has got, which numbers can be trusted, and what to do next.
 - The linked experiment records are authoritative for numbers; this page only restates them and adds no experiments. Every run mentioned has a sanitized record in the repository; raw logs stay in the server's external runtime directory.
 - Upkeep: append one entry to the hand-off log at the bottom after each stage; when a conclusion or plan changes, update the matching section. Keep the English and Chinese versions in sync.
@@ -17,20 +17,20 @@ English | [简体中文](PROJECT_MEMORY.zh-CN.md)
 
 ## 1. One-page summary
 
-**What the project is.** A course project intended to grow into a CVPR submission. The research question: make a robot in a photo-realistic indoor simulation follow one natural-language instruction (for example "go through the living room, up the stairs, and stop at the second door") to the destination and stop on its own. The base is the open-source StreamVLN video language model, which we keep **frozen** (no training, no prompt changes) and instrument with diagnostics and training-free improvements around it.
+**What the project is.** A course project intended to grow into a CVPR submission. The research question is how to make a photo-realistic indoor-navigation robot follow one natural-language instruction to the destination and stop on its own. The base is the open-source StreamVLN video-language model; the project now covers frozen-model diagnostics, training-free control modules, HPC reproducibility, and one controlled DAgger+LoRA training run.
 
 **What has been achieved (chronologically).**
 
-1. 2026-09-16: Fully reproduced the official StreamVLN baseline on a 2 × RTX 4090 server: all 1,839 R2R-CE val_unseen episodes, SR 56.28%, SPL 0.5005, almost identical to the authors' 56.4 / 50.2, zero technical errors, independent re-scoring passed.
-2. 2026-09-17: Classified all 804 failed episodes. 83% of failures never reached the goal neighbourhood; 17% reached it but stopped wrongly; the theoretical ceiling for fixing the latter is only +7.6 percentage points.
-3. 2026-09-18: Course proposal submitted (frozen VLM controller + V-JEPA 2.1 visual memory + instruction checklist + STOP gate).
-4. 2026-10-10: Literature survey distilled five candidate gaps (G1–G5); decided to start with G1, the cheapest and most decisive.
-5. 2026-10-10 to 10-14: G1, the "memory counterfactual diagnostic", finished five full-set interventions (1,839 episodes each). Core finding: StreamVLN does read the content and order of its memory frames; but the −43.7 pp collapse when memory is removed entirely comes mostly from "the missing format makes the model unable to stop", not from the information value of memory; re-selecting its own frames with the reference path gains nothing, so "training-free frame re-selection" (G2) is a no-go.
-6. 2026-10-15: Another member integrated a second benchmark, LangMap (HM3D scenes, fine-grained goals, 0.25 m success radius), into the project framework and passed public-scene acceptance on an H200 on the HPC.
+1. 2026-09-16: Reproduced the official StreamVLN baseline on two RTX 4090s: all 1,839 R2R-CE `val_unseen` episodes, SR 56.28%, SPL 0.5005, zero technical errors, and independent re-scoring passed.
+2. 2026-09-17: Classified all 804 baseline failures. Most never reached the goal neighbourhood; the maximum directly addressable STOP ceiling is about +7.6 percentage points.
+3. 2026-10-10 to 10-14: Completed the first G1 memory counterfactuals. StreamVLN reads memory content and order, but most of the deletion collapse is a missing-format/STOP effect; reference-path frame re-selection has no useful headroom.
+4. 2026-10-27 to 10-29: Migrated the fixed evaluator to Madar H200/Slurm. The H200 baseline (SR 56.39%) is equivalent to the 4090 baseline within the pre-registered ±2 pp margin, and all eight memory modes plus the prompt arm were completed.
+5. 2026-10-28 to 10-31: Tested STOP verification, JEPA/recent-keyframe evidence, hidden-state probes, collision recovery, warm-up and mirror ensembling. The final probe-gate + recovery + mirror system reached SR 59.87% (+3.48 pp over M1); JEPA retrieval itself showed no measurable gain.
+6. 2026-10-31 to 11-01: Completed one R2R-train DAgger round and language-only LoRA fine-tuning. The fine-tuned navigator reached SR 59.43%; with the final control modules it reached 62.26% (+5.87 pp over M1).
 
-**Where we are.** G1 still has three format/order controls to run (`black`, `shuffle` seed 1, `reverse`); it merges into `main` only after they finish. The paper narrative is settled as "mechanism + training-free fix": STOP is the most fragile downstream of memory, and the next step is G3/B2 (a STOP verifier on the frozen policy).
+**Where we are.** The branch has a complete, reproducible H200 experiment record and a first training result. The strongest evidence is paired on the same 1,839 `val_unseen` episodes, but module selection and the final comparison used this already-inspected split; independent scenes, a second checkpoint, multiple training seeds and constrained decoding are still required before treating the gains as general.
 
-**Three branches.** `main` (baseline, failure analysis and memory survey, stable), `online-debug` (G1, unfinished), `LangMap-Integration` (LangMap integration, draft).
+**Branches.** `main` remains the stable baseline; `hpc-madar` contains the completed HPC, control-module and DAgger-LoRA results; `online-debug` is the source history for the earlier G1 work and is merged into `hpc-madar`; `LangMap-Integration` remains a separate draft integration.
 
 ## 2. What the project does, in plain language
 
@@ -111,7 +111,7 @@ flowchart LR
 | Machine | Spec | Use |
 | --- | --- | --- |
 | Deployment server | Ubuntu 24.04, 2 × RTX 4090 (24 GB), 62 GiB RAM, CUDA 11.8, NVIDIA driver 535 | All formal StreamVLN evaluation and G1; Python 3.9 / Torch 2.1.2+cu118 / Transformers 4.45.1 / FlashAttention 2.6.3 / Habitat 0.2.4 |
-| Madar HPC | Slurm, H200 | LangMap acceptance (Habitat 0.1.7 / Python 3.8 native worker) |
+| Madar HPC | Slurm, 9 nodes × 8 H200 (141 GB) | StreamVLN/HPC full runs, STOP modules and DAgger-LoRA; LangMap acceptance remains a separate worker (Habitat 0.1.7 / Python 3.8) |
 | Any GPU-less machine | Python 3.9+ | Unit tests, 2D Grid diagnostics, offline analysis scripts |
 
 **File organisation on the server.** Outside the code repository there is an "external runtime directory" (environment variable `VLN_RUNTIME_ROOT`, set by the git-ignored `.local/paths.env`) holding the upstream StreamVLN source, Conda environments, weights, MP3D scenes and `outputs/<run-id>/` run products. Each run's `summary.json`, `episodes.jsonl` and `launcher.log` live there. The repository keeps sanitized summaries only.
@@ -134,7 +134,10 @@ flowchart LR
 | 2026-10-15 | LangMap reader, native backend, public-scene GPU acceptance; cross-branch CI history-scan fix | [LangMap acceptance record](https://github.com/RealWayTrueX/VLM-Navigation/blob/LangMap-Integration/doc/experiments/2026-10-15_langmap_public_acceptance.md) |
 | 2026-10-22 | Repository bound to the Claude project; this memory file written (PR #1) | This page |
 | 2026-10-22 | The thread "Deep research on memory optimization" verified the ten memory papers Xin listed and wrote a memory-optimization literature survey (17 gaps, 8 dual-4090 candidates, a LoRA plan for the HPC stage), merged into `main` (PR #2, merge commit `2050eab`); for the decision on relaxing the "prompt template unchanged" rule see the 2026-10-25 row | `doc/research/memory_survey.zh-CN.md`, `doc/research/notes/` |
-| 2026-10-25 | Xin relaxed the "prompt template unchanged" rule, recorded as ADR 0002: prompt-text interventions run as a separately reported arm family while the fixed-prompt arms (memory slots, external gates) keep the paper's claim; the survey's section 7.2 schedule moves text arm 1 (ReInsVLN reminder-only replication) to weeks 1–2 | [ADR 0002](https://github.com/RealWayTrueX/VLM-Navigation/pull/3) (PR #3, not merged yet), [survey section 6.2](research/memory_survey.zh-CN.md) |
+| 2026-10-25 | Xin relaxed the "prompt template unchanged" rule, recorded as ADR 0002; prompt-text interventions remain a separately reported arm family | [ADR 0002](https://github.com/RealWayTrueX/VLM-Navigation/pull/3), [survey section 6.2](research/memory_survey.zh-CN.md) |
+| 2026-10-27–2026-10-29 | Madar HPC M0–M4 completed: H200 baseline equivalent to 4090, all G1 memory modes reproduced, reminder arm null | [HPC/G1 record](experiments/2026-10-27_hpc_madar_streamvln.md) |
+| 2026-10-28–2026-10-31 | STOP verifier, JEPA/recent evidence, hidden-state probe, collision recovery, warm-up and mirror ensemble completed; final system SR 59.87% | [Look-back record](experiments/2026-10-29_lookback_stopping.md) |
+| 2026-10-31–2026-11-01 | DAgger-LoRA completed: DL-N SR 59.43%, DL-F SR 62.26% | [DAgger-LoRA record](experiments/2026-10-31_dagger_lora.md) |
 
 ## 5. Code map
 
@@ -201,7 +204,7 @@ flowchart TD
 
 ### 5.3 Run fingerprints
 
-Every run records the config fingerprint, the SHA256 of `eval_support.py` and `memory_probe.py`, the patched-source hash, `memory_mode` and `memory_seed`. Any code change alters the fingerprint, so **a running experiment cannot be `--resume`d after a pull**. Practical rule: pull and run `python scripts/bootstrap_legacy.py --upgrade-patch` only between runs; to resume an old run, check out the commit it started on.
+Every run records the config fingerprint, source hashes, hardware/renderer identity, intervention mode and relevant probe/gate/ensemble settings. Any code change alters the fingerprint, so **a running experiment cannot be `--resume`d after a pull**; the analysis tools also reject cross-hardware pairing by default. Practical rule: pull and run `python scripts/bootstrap_legacy.py --upgrade-patch` only between runs; to resume an old run, check out the commit it started on.
 
 ## 6. Completed experiments, one by one
 
@@ -276,7 +279,7 @@ Five gaps and their status after G1:
 | --- | --- | --- |
 | G1 memory counterfactual diagnostic | No training; swap the memory-slot content at inference and see whether the frozen model uses memory | **Essentially done**; the analytical core of the paper |
 | G2 training-free memory re-selection | Replace uniform sampling with instruction/progress-aware selection at inference | **No-go**: even selecting frames with the reference path (cheating) gains nothing |
-| G3 STOP verification on the frozen policy | When the policy says STOP, let another VLM judge verify comparatively | **Strengthened**; next main line |
+| G3 STOP verification on the frozen policy | When the policy says STOP, let another VLM judge verify comparatively | **Tested**: JEPA/recent-keyframe verifier was a null result; probe gate + recovery became the useful control path |
 | G4 condition-keyed retrieval + verification | Query past frames by "unresolved instruction clauses" for the judge | Holds, but the story shifts from "memory augmentation" to "external evidence verifier" |
 | G5 offline view re-identification benchmark | V-JEPA 2.1 vs DINOv2 vs SigLIP at recognising "I have been here" | Unchanged, low priority, workshop level |
 
@@ -360,9 +363,9 @@ Descriptive decomposition (interventions are not nested; not additive): none →
 The user wanted a small RSI (Recursive/Reflective Self-Improvement) branch that does not change the original plan. Conclusions:
 
 - **B1 preferred (Frame-Voyager-style "policy-scored memory-slot selector")**: score candidate 8-frame sets by the frozen policy's own action likelihood, train a small selector on the train split, freeze it, and evaluate once via `--memory-mode selector`. Its go/no-go precondition was full-set oracle − uniform exceeding the equivalence margin. **It is −0.92 with upper bound +0.65: no learnable headroom, so B1 is recorded as an expected null and will not be implemented.**
-- **B2 fallback (train-split self-labelled comparative STOP gate)**: use the privileged rule in StreamVLN's own DAgger script ("if the model STOPs with final distance ≥ 3.0 m, the expert takes over") to label STOPs on the train split; a frozen Qwen2.5-VL-7B judge on GPU 1, triggered only when the policy emits STOP, judging comparatively (current frame vs memory frames, swapped order, abstain on disagreement). **Merges with G3 and is the next main line.** The 416 wrong stops under `current` form a ready-made stress-test set.
+- **B2 fallback (train-split self-labelled comparative STOP gate)** was implemented as the verifier study. The frozen Qwen2.5-VL-7B judge with recent or JEPA-retrieved evidence did not improve the full split; the later hidden-state probe gate and collision recovery are the useful follow-up, while the original JEPA gate is recorded as a null result.
 - **P2 optional (within-episode memory-mode self-consistency STOP gate)**: when the policy emits STOP, rerun that boundary once with another in-distribution memory (recent or shuffle) and accept only if both STOP. No oracle, no cross-episode state.
-- **Explicitly not doing**: accumulating memory/rules across episodes on val_unseen (11 scenes, about 167 episodes each; after a few episodes "unseen" is no longer unseen); test-time LoRA; sidecar VLM self-judged success driving updates.
+- **Explicitly not doing**: accumulating memory/rules across episodes on val_unseen (11 scenes, about 167 episodes each; after a few episodes "unseen" is no longer unseen); test-time self-judged updates driven by a sidecar VLM. The completed LoRA run is a train-split comparison, not an online update.
 
 ### 6.6 LangMap integration (2026-10-15, `LangMap-Integration` branch)
 
@@ -401,21 +404,37 @@ The user wanted a small RSI (Recursive/Reflective Self-Improvement) branch that 
 - The frozen StreamVLN cannot be dropped in: it was trained with 15° turns, 79° HFOV and an RGB-D sensor dictionary; LangMap uses 30° turns, 120° HFOV and exposes only `rgb_path`. The RUNTIME docs state that the existing StreamVLN policy needs its own adaptation. "Which controller runs LangMap" (adapt StreamVLN's action/camera scale, or the proposal's Qwen controller) is the next design decision.
 - Fix separate development and comparison lists over the 36 validation scenes before tuning any method; the public example scene counts as development/acceptance data.
 
+### 6.7 Madar HPC, STOP modules and DAgger-LoRA (2026-10-27 to 2026-11-01)
+
+This is the completed result set on `hpc-madar`; the linked experiment records remain authoritative for full tables, manifests and limitations.
+
+**HPC migration and G1 completion.** M0 passed after fixing the HPC C++ runtime preload and excluding faulty GPU nodes. M1 on one H200 reached SR 56.39% versus 56.28% on the 4090 baseline: paired ΔSR +0.11 pp, 95% CI [−1.09, +1.36], exact McNemar p = 0.93, so the hardware comparison passed the pre-registered ±2 pp equivalence rule. The H200 memory ladder reproduced the 4090 ordering: `uniform` ≈ `oracle` > `shuffle` > `foreign` > `current` > `none`. Relative to M1, `shuffle` seed 1 was −5.00 pp, `reverse` −7.40 pp, `black` −17.94 pp, and `none` −44.15 pp. The ReInsVLN-style reminder arm was +0.38 pp [−1.36, +2.12], p = 0.71, so it did not reproduce the reported gain.
+
+**JEPA and STOP verification.** The frozen Qwen2.5-VL-7B verifier with JEPA-retrieved keyframes did not improve the full split: JEPA SR 56.33%, ΔSR −0.05 pp [−0.22, +0.11]; recent-keyframe evidence was 56.44%, ΔSR +0.05 pp [0.00, +0.16]; JEPA versus recent was −0.11 pp [−0.27, 0.00]. Hidden-state probes could distinguish positions within 3 m of the goal (AUROC about 0.83–0.95 across held-out houses), but probe-only stopping and single stop-gating did not produce a significant SR gain. The conclusion is a null result for this verifier/retrieval design, not a general claim that JEPA cannot help another task.
+
+**Control modules.** Probe gating plus collision recovery reached SR 59.11% (+2.72 pp [1.74, 3.70]); mirror ensembling alone reached 58.24% (+1.85 pp [0.05, 3.59]); the pre-specified final combination (probe gate N=16, R=1, threshold 0.9, collision recovery K=4, mirror ensemble, no warm-up) reached SR 59.87%, SPL 52.31, ΔSR +3.48 pp [1.58, 5.28], exact McNemar p = 3.0×10⁻⁴. Warm-up spinning lost about 20 points and was discarded. The gains overlap rather than add linearly, and the ensemble doubles decision calls.
+
+**DAgger and LoRA.** From 10,365 training episodes in 53 houses, DL-E produced 24,537 expert fragments; DL-D retained 2,525 episodes and 7,144 DAgger fragments. One language-only LoRA epoch completed 2,873 optimizer steps, with the checkpoint's vision tower preserved and the loss reaching 0.011. DL-N (fine-tuned navigator only) reached SR 59.43%, ΔSR +3.05 pp [0.82, 5.22], p = 0.0088. DL-F (DL-N plus the final modules, with the probe refit on DL-N hidden states) reached SR 62.26%, ΔSR +5.87 pp [3.37, 8.21], p = 1.4×10⁻⁶, and SPL 53.08.
+
+**Limits.** This is one checkpoint, one training seed and one inspected `val_unseen` split. DL-N had ten malformed-action/misaligned-session episodes counted as failures; the gated DL-F run completed all episodes because its action-block handling masks this failure mode. The final system and its probe were selected after examining this split, so the reported gain is likely optimistic until an untouched evaluation is run.
+
+See [HPC/G1](experiments/2026-10-27_hpc_madar_streamvln.md), [STOP verifier](experiments/2026-10-28_stop_verifier.md), [look-back/final system](experiments/2026-10-29_lookback_stopping.md), and [DAgger-LoRA](experiments/2026-10-31_dagger_lora.md).
+
+
 ## 7. Current conclusions and plan
 
-**The problem statement changed.** It used to be "memory frames are not used". After G1 it is: most of StreamVLN's dependence on the memory block is dependence on the block being present, expressed through the STOP decision; at the same time it does read content and order, but re-selecting its own frames has no headroom. This merges "memory retrieval" (G2/G4) and "stop verification" (G3) into one mechanism: "the memory block acts as an episode-phase cue, and the phase cue gates STOP".
+**The problem statement has narrowed.** G1 shows that StreamVLN reads memory content and order, but a large part of the deletion collapse is a missing-format/STOP effect; selecting different frames from the policy's own history has no headroom. The H200 replication confirms the ladder. The planned JEPA-based STOP verifier did not improve SR under the tested Qwen judge, keyframe retrieval and accept/reject gate, so JEPA is currently a negative result for this design rather than the project's main mechanism.
 
-**Three claims the paper can support.**
+**What the current evidence supports.**
 
-1. A frozen video-LLM navigator reads memory content and order but is insensitive to re-selection of its own frames.
-2. Deletion ablations misreport a format effect as memory value; in-distribution null controls such as `current` should become standard.
-3. STOP is the most fragile downstream of memory, which gives an external STOP verifier a mechanistic motivation.
+1. A frozen video-LLM navigator uses memory content and temporal order, while reference-path re-selection is not useful under the tested oracle.
+2. In-distribution null controls such as `current` are necessary; deletion alone confounds information with prompt format and session-phase cues.
+3. Mechanical recovery of repeated collisions is the strongest single control-module improvement; probe gating and mirror ensembling add smaller, overlapping changes.
+4. One R2R-train DAgger round with language-only LoRA improves the navigator by 3.05 pp, and the fine-tuned navigator plus the final modules reaches 62.26% SR (+5.87 pp over M1).
 
-Figure 1 = ladder + CI; Figure 2 = outcome categories / dual scoring. A second-checkpoint replication is required (candidates: other public StreamVLN weights, or InternVLA-N1, which fits in 24 GB).
+**What is not established.** The gains are not yet known to transfer to untouched houses, another checkpoint, another seed, another benchmark, or another navigation model. The final system was selected on the same inspected `val_unseen` split used for its headline comparison. JEPA has not been shown useful for this STOP verifier, but the experiment does not test planning, representation learning or training-time JEPA use.
 
-**The CVPR bar.** Comparable papers (NavForesee, DecoVLN, AwareVLN, JanusVLN, NavFoM, NaVILA) all use R2R-CE + RxR-CE, 15–22 baseline rows, 3–5 ablation tables, almost never report seeds/variance, and never STOP or episode-length metrics. SOTA is 65–66 SR. A paper built on a 56.3 baseline can only be "mechanism + transferable training-free fix", which is exactly our unique evidence (nobody has run inference-time memory counterfactuals on a frozen video-LLM navigator and reported limit-hit rates).
-
-**With HPC**, the most valuable experiment is the causal loop: retrain StreamVLN with memory dropout or a progress token and rerun `none` to see whether STOP still collapses (anchors: a full StreamVLN run is about 1,500 A100 GPU-hours; DecoVLN about 600 GPU-hours). With only two 4090s, no fine-tuning is attempted.
+**Plan.** First preserve and review the completed records, then run an untouched evaluation on a fixed independent split or second checkpoint. Repeat the final system and DL training with more than one seed, add constrained action decoding to eliminate malformed chunks, and report wall-clock/call cost for the mirror ensemble. Only after that should the paper claim a general navigation improvement. LangMap remains the route to a finer-grained STOP benchmark; the memory-dropout/progress-token retraining idea is optional and lower priority than independent validation.
 
 ## 8. Rules and decisions
 
@@ -457,63 +476,39 @@ Figure 1 = ladder + CI; Figure 2 = outcome categories / dual scoring. A second-c
 
 ### 8.5 Branch policy
 
-Branch heads as of 2026-10-22:
+Branch heads as of 2026-11-01:
 
 | Branch | Latest commit | Contents | Status |
 | --- | --- | --- | --- |
-| `main` | `2050eab` (10-22) | Framework, formal R2R baseline, 804-failure analysis, bilingual atlas; memory-optimization literature survey in `doc/research/` merged from PR #2 | Stable |
-| `online-debug` | `c312f83` (10-14) | Code, reports and demo videos of the G1 memory counterfactual diagnostic; `black`, `shuffle` seed 1 and `reverse` not run yet | In progress, unmerged |
-| `LangMap-Integration` | `eddfd3d` (10-15) | LangMap reader, native Habitat 0.1.7 worker, H200 public-scene acceptance LM-I1, CI video allow-list fix | Draft, unmerged |
-| `claude/project-thread-xlgb2b` | PR #1 | This file (project memory and hand-off manual) plus the ported video allow-list fix | Awaiting Xin's review and merge |
+| `main` | `5af700e` (10-25) | Stable framework, formal baseline, failure analysis, atlas and literature survey | Stable baseline |
+| `hpc-madar` | `70cdcc1` (11-01) | Madar H200 replication, completed G1 follow-ups, STOP modules, final system and DAgger-LoRA results | Complete result branch; review before merge |
+| `online-debug` | `c312f83` (10-14) | Original G1 memory-probe source history and demo evidence | Superseded by `hpc-madar` for the completed results |
+| `LangMap-Integration` | `eddfd3d` (10-15) | LangMap reader, Habitat 0.1.7 worker and H200 public-scene acceptance | Draft, separate |
 
-- `main` takes only finished, reviewed work; `online-debug` is not merged until all 8 G1 modes are done.
-- `LangMap-Integration` is based on `main` and independent of `online-debug`; both share the video allow-list for the CI history scan.
+- `main` takes only finished, reviewed work; the `hpc-madar` records must pass bilingual review and the publication checker before merge.
+- `LangMap-Integration` remains independent of the StreamVLN result branch.
 - PRs follow the three sections of `.github/PULL_REQUEST_TEMPLATE.md`: change and motivation, validation, documentation and publication scope.
 
 ## 9. Next steps (in order, ready to execute)
 
-1. **Publish the shuffle seed 0 paired analysis.** The shared folder has `2026-10-14_shuffle_s0_paired.{json,md}` but the repository does not. On the server, rerun the analysis with five `--probe-run`s to produce `doc/analysis/g1_memory_probe_full_v2_shuffle_s0.{json,md,html}`, add the row to the experiment record (both languages), push to `online-debug`. Expected: SR 52.31 / SPL 47.02 / OSR 61.01 / limit-hit 4.35% / SR among stoppers 54.69% / forced-stop 52.47%; ΔSR −3.97 [−5.82, −2.17], flips +114 / −187. If the numbers differ, stop and report.
-2. **Run the remaining three controls**, `black` → `shuffle` seed 1 → `reverse`, about 6.2 h each on two GPUs. Check `black` at about 2 h via `summary.json`; if the limit-hit rate exceeds 30%, report before continuing (it may take 30 h). After each, rerun the analysis and push.
-3. **Two small analysis changes**: (a) mirror subset `memory_critical_successes` (baseline successes with the same flags) so R4 can discriminate; (b) `oracle_distinct` as the final R5 check. Touch only `analyze_memory_probe.py` / `memory_probe.py`; the change alters the fingerprint, so merge it only between runs.
-4. **Close and merge G1**: all 8 modes done → combined report `g1_memory_probe_full_v3.*` → experiment record set to "complete" with the R1–R6 verdicts in "Evidence, conclusions and limits" → `check_publication.py --staged` passes → merge into `main`.
-5. **Start G3 / B2**: write the G3 experiment record (pre-registered endpoints: false-STOP count, false-reject rate on the 1,035 baseline successes, SR/SPL dual scoring); the judge fires only on STOP events; validate offline first on the 416 wrong stops under `current`.
-6. **Paper**: outline around the three claims in section 7; confirm second-checkpoint availability.
-7. **LangMap**: find the source of the stored-distance discrepancy; confirm formal scoring equivalence through the project script entry; fix development/comparison lists before attaching a controller.
-
-Server commands (from section 7 of the 10-14 overview page; first confirm no evaluation is running):
-
-```bash
-source scripts/activate.sh
-O="$VLN_RUNTIME_ROOT/outputs"
-python scripts/analyze_memory_probe.py \
-  --baseline-run "$O/r2r_baseline_20260916_full" \
-  --probe-run "$O/g1_full_none" --probe-run "$O/g1_full_oracle" --probe-run "$O/g1_full_foreign" \
-  --probe-run "$O/g1_full_current" --probe-run "$O/g1_full_shuffle_s0" \
-  --memory-critical-subset doc/analysis/failure_modes_2026-09-17.json \
-  --output-dir "$O/g1_analysis_full_v2_shuffle_s0" \
-  --public-output doc/analysis/g1_memory_probe_full_v2_shuffle_s0.json \
-  --public-markdown doc/analysis/g1_memory_probe_full_v2_shuffle_s0.md
-python scripts/render_memory_probe_html.py --report doc/analysis/g1_memory_probe_full_v2_shuffle_s0.json \
-  --output doc/analysis/g1_memory_probe_full_v2_shuffle_s0.html
-
-# Full sets, in tmux, in order
-bash scripts/run_legacy.sh --stage full --run-id g1_full_black      --gpus 0,1 --memory-mode black --foreground
-bash scripts/run_legacy.sh --stage full --run-id g1_full_shuffle_s1 --gpus 0,1 --memory-mode shuffle --memory-seed 1 --foreground
-bash scripts/run_legacy.sh --stage full --run-id g1_full_reverse    --gpus 0,1 --memory-mode reverse --foreground
-```
+1. Run the publication checker and review the bilingual records on `hpc-madar`; keep the experiment records as the numerical source of truth.
+2. Freeze an untouched evaluation protocol: an independent house split, a second checkpoint, or both. Do not tune modules on that split.
+3. Repeat the final control system and the DAgger-LoRA run with multiple seeds; add constrained action-token decoding and report malformed-output rates.
+4. Measure the cost/benefit of mirror ensembling and verify whether collision recovery transfers outside the inspected `val_unseen` houses.
+5. Adapt the validated controller and stop logic to LangMap after its scoring discrepancy and development/comparison split are resolved.
+6. If compute permits, test memory dropout or a progress token as a causal follow-up; this is lower priority than independent validation.
+7. Write the paper around the mechanism, the JEPA/verifier null result, the control-module ablations, and the qualified DAgger-LoRA gain.
 
 ## 10. Risks and unconfirmed items
 
-- **Single checkpoint, single seed.** Every conclusion comes from StreamVLN v1-3 alone; shuffle ran only seed 0. The paper needs a second-checkpoint replication.
-- **The oracle upper bound is not very "upper".** 5.39/8 slots overlap uniform, 25.8% of episodes keep identical actions; until `oracle_distinct` exists, the R5 no-go is "under the current oracle definition".
-- **The R4 subset has no discriminative power**; the mirror subset is not implemented.
-- **The ladder decomposition is descriptive**; interventions are not nested.
-- **Only 11 scenes**, so scene-clustered CIs are wide (foreign: [−15.32, −7.09]).
-- **The training sentence has a colon, the evaluation sentence does not** ("These are your historical observations: <memory>." vs without): this is the official protocol and the baseline was measured under it; the cheap 100-episode `uniform_colon` check has not been run.
-- **STOP-logit probe** (next-token distribution at session boundaries) needs an extra forward pass; not implemented.
-- **LangMap stored-distance discrepancy** unexplained; formal scoring equivalence not established.
-- **Unconfirmed literature items**: HarnessVLN figures from a secondary summary; AwareVLN abstract only; some venues not confirmed on conference pages.
-- **Training resources**: no published work fine-tunes a VLN-CE video-LLM with LoRA/QLoRA on two 4090s; training memory and benefit are unmeasured.
+- **Selection bias.** The final modules and their probe were chosen after examining the same `val_unseen` split used for the headline result; an untouched evaluation is required.
+- **Single checkpoint and seed.** The control result uses one frozen checkpoint and one greedy-decoding seed; the LoRA result uses one training seed.
+- **Malformed fine-tuned actions.** DL-N produced ten malformed-action/misaligned-session failures. Constrained decoding was not tested; DL-F's gate currently masks the failure mode rather than proving it is solved.
+- **JEPA scope.** The null result applies to the tested keyframe-retrieval stop verifier, not to JEPA planning, representation learning or training-time use.
+- **Module overlap and cost.** The final gain is not additive across modules; mirror ensembling increases model calls and wall-clock cost.
+- **Benchmark scope.** Results are on 11 MP3D houses and one R2R-CE split. A second checkpoint, independent houses and LangMap evaluation remain open.
+- **LangMap scoring.** The stored annotation distances still differ from recomputed distances; formal scoring equivalence is not yet established.
+- **Publication status.** The experiment records are drafts and require bilingual review and the publication checker before merge to `main`.
 
 ## 11. How to run
 
@@ -577,6 +572,9 @@ python integrations/streamvln/tests/memory_probe_harness.py --upstream "$VLN_STR
 
 ## 13. FAQ
 
+**Q: Did JEPA help?**
+The tested JEPA-retrieved-keyframe STOP verifier did not: SR 56.33%, ΔSR −0.05 pp [−0.22, +0.11], slightly below recent-keyframe evidence at +0.05 pp. This is a null result for this verifier design, not evidence that JEPA cannot help planning, representation learning or training-time use.
+
 **Q: `none` lost 43.7 pp; why can't we say "memory is worth 43.7 pp"?**
 Because `none` removes both information and format, and "a non-initial session without a memory block" never occurs in training; the model treats it as "the episode has just started" and 74.8% of episodes never stop. `current`, which keeps the format and removes only the information, brings the limit-hit rate back to 18.6%, so most of the loss is a format effect.
 
@@ -589,8 +587,8 @@ With n = 20 the SR interval is about ±20 pp. After the full set, both the oracl
 **Q: Why can't oracle and foreign be methods?**
 They use the reference path (the answer key) to select or render frames, which is unavailable at deployment.
 
-**Q: Why not merge into main before G1 finishes?**
-Team rule: merge only when the experiment record is "complete", the R1–R6 verdicts are written in, and the publication check passes.
+**Q: Why isn't `hpc-madar` merged into `main` yet?**
+The result records are complete, but bilingual review and the publication check must pass before the branch is merged.
 
 **Q: Why are all generic-runner results `benchmark: false`?**
 Its seed rule differs from the formal evaluation and it has no goal scoring; per-episode protocol equivalence has not been established. Formal numbers come only from `run_legacy.sh`.
@@ -623,6 +621,10 @@ The fingerprint changed. Check out the old commit before `--resume`, or wait for
 | Latest overview page (10-14) | Shared folder `doc/overview/2026-10-14_project_overview.html` (uncommitted); the 10-12 version is on online-debug |
 | StreamVLN integration guide | [integrations/streamvln/README.md](../integrations/streamvln/README.md) |
 | Everything LangMap | `integrations/langmap/`, `doc/workstreams/langmap_integration/`, `doc/experiments/2026-10-15_*` (LangMap-Integration) |
+| Completed HPC/G1 record | [experiments/2026-10-27_hpc_madar_streamvln.md](experiments/2026-10-27_hpc_madar_streamvln.md) |
+| STOP verifier and final system records | `experiments/2026-10-28_stop_verifier.md`, `experiments/2026-10-29_lookback_stopping.md` |
+| DAgger-LoRA record and training wrappers | `experiments/2026-10-31_dagger_lora.md`, `integrations/streamvln/training/` |
+| HPC, probe, recovery and ensemble code | `integrations/streamvln/slurm/`, `integrations/streamvln/scripts/`, `scripts/analyze_*`, `scripts/*lookback*` |
 | Collaboration and publication boundary | [collaboration.md](collaboration.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md) |
 | Design decisions | [decisions/0001-components-and-publication.md](decisions/0001-components-and-publication.md); ADR 0002 (relaxed prompt rule) is in [PR #3](https://github.com/RealWayTrueX/VLM-Navigation/pull/3), `decisions/0002-prompt-template-relaxed.md` once merged |
 
@@ -633,6 +635,9 @@ The fingerprint changed. Check out the old commit before `--resume`, or wait for
 - So far the project chat had only established: user Xin, bound repository VLM-Navigation, shared folder VLM_Robot, failing data connectors. All research content comes from the repository and the shared folder.
 
 ## Hand-off log
+
+- 2026-11-01 · `hpc-madar` reached `70cdcc1` · Madar M0–M4, G1 replication, STOP/JEPA follow-ups, final control system and DAgger-LoRA completed. M1 H200 is equivalent to the 4090 baseline; JEPA retrieval is a null result for the tested verifier; final system SR 59.87% and DL-F SR 62.26%. Independent validation, multi-seed runs and constrained decoding remain.
+
 
 - 2026-10-22 · Claude (project thread "Project background and shared memory") · branch `claude/project-thread-xlgb2b` · Read all three branches (`main` / `online-debug` / `LangMap-Integration`) and the shared folder (including the uncommitted 10-14 overview and shuffle s0 analysis), wrote this file and opened PR #1. No experiments were run. Next steps in section 9.
 - 2026-10-22 · Claude (same thread) · At Xin's request, expanded section 6.6 into a commit-by-commit account, the concrete research benefits and the controller-mismatch caveat. CI on PR #1 is green after porting the video allow-list from `22c1fe2`.
