@@ -10,12 +10,15 @@ an episode the intervention never touches has the baseline's outcome and need no
                        in probe_stop_scores.json (the gate's scores reproduce these to 4e-7)
   --stuck-in RUN       episodes in which RUN (the baseline) made K forward moves in a row that did not
                        move the agent (--stuck-k, default 4), the trigger of the collision recovery
+  --unfinished-in RUN  episodes that no given run (repeat the option) completed, to run the rest of an
+                       interrupted run; with --except-error PREFIX not those that a given run ended with a
+                       technical error whose message starts with PREFIX (DL record: they count as failures)
 
 --part I/K keeps the I-th of K contiguous parts (sizes differ by at most one) of the selection, or of the
 whole manifest when no selector is given.
 
-Usage: subset_manifest.py --manifest FILE [--rejected-by FILE] [--stuck-in RUN [--stuck-k 4]] [--part I/K]
-                          --output FILE
+Usage: subset_manifest.py --manifest FILE [--rejected-by FILE] [--stuck-in RUN [--stuck-k 4]]
+                          [--unfinished-in RUN ... [--except-error PREFIX]] [--part I/K] --output FILE
 """
 import argparse
 import collections
@@ -53,19 +56,37 @@ def stuck(run, k):
     return found
 
 
+def finished(runs, except_error=None):
+    """Episodes that one of the runs completed or ended with a technical error of the except_error prefix."""
+    found = set()
+    for run in runs:
+        for path in sorted(Path(run).glob('rank_*.jsonl')):
+            for line in path.open():
+                row = json.loads(line)
+                if row.get('status') == 'completed' or (
+                        except_error and row.get('status') == 'technical_error'
+                        and str(row.get('error_message', '')).startswith(except_error)):
+                    found.add(row['episode_key'])
+    return found
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--manifest', required=True, type=Path)
     parser.add_argument('--rejected-by', type=Path)
     parser.add_argument('--stuck-in', type=Path)
     parser.add_argument('--stuck-k', type=int, default=4)
+    parser.add_argument('--unfinished-in', type=Path, action='append')
+    parser.add_argument('--except-error', metavar='PREFIX')
     parser.add_argument('--part', help='I/K: the I-th of K contiguous parts of the selection')
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args(argv)
     if args.output.exists():
         parser.error('refusing to overwrite')
-    if not (args.rejected_by or args.stuck_in or args.part):
-        parser.error('pass --rejected-by, --stuck-in and/or --part')
+    if not (args.rejected_by or args.stuck_in or args.unfinished_in or args.part):
+        parser.error('pass --rejected-by, --stuck-in, --unfinished-in and/or --part')
+    if args.except_error and not args.unfinished_in:
+        parser.error('--except-error needs --unfinished-in')
     if args.part:
         try:
             index, count = (int(v) for v in args.part.split('/'))
@@ -81,6 +102,11 @@ def main(argv=None):
     if args.stuck_in:
         keep |= stuck(args.stuck_in, args.stuck_k)
         notes.append(f'{args.stuck_k} blocked forward moves in a row in {args.stuck_in.name}')
+    if args.unfinished_in:
+        done = finished(args.unfinished_in, args.except_error)
+        keep |= {episode_key(e, manifest['dataset'], manifest['split']) for e in manifest['episodes']} - done
+        notes.append(f"not completed in {', '.join(r.name for r in args.unfinished_in)}"
+                     + (f' nor ended there by {args.except_error}' if args.except_error else ''))
     rows = manifest['episodes']
     if notes:
         rows = [e for e in rows if episode_key(e, manifest['dataset'], manifest['split']) in keep]

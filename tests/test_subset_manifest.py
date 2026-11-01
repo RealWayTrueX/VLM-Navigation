@@ -75,6 +75,21 @@ class SubsetManifest(unittest.TestCase):
         self.assertEqual([e['episode_id'] for e in m['episodes']], ['3'])
         self.assertIn('blocked forward moves', m['selection'])
 
+    def test_unfinished_episodes_of_interrupted_runs(self):
+        other = self.run.parent / 'other'
+        other.mkdir()
+        (other / 'rank_0.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in [
+            {'status': 'started', 'episode_key': key('1')},
+            {'status': 'technical_error', 'episode_key': key('1'), 'error_message': 'memory_session_misaligned: x'},
+            {'status': 'technical_error', 'episode_key': key('2'), 'error_message': 'CUDA error'}]))
+        m = self.subset('--unfinished-in', str(self.run), '--unfinished-in', str(other))
+        self.assertEqual([e['episode_id'] for e in m['episodes']], ['1', '2'])
+        self.out.unlink()
+        m = self.subset('--unfinished-in', str(self.run), '--unfinished-in', str(other),
+                        '--except-error', 'memory_session_misaligned')
+        self.assertEqual([e['episode_id'] for e in m['episodes']], ['2'])
+        self.assertIn('nor ended there by memory_session_misaligned', m['selection'])
+
     def test_refuses_an_invalid_part(self):
         for part in ('0/3', '4/3', 'a/3'):
             with self.assertRaises(SystemExit):
