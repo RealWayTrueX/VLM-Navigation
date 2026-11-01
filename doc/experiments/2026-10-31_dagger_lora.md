@@ -11,7 +11,7 @@ English | [简体中文](2026-10-31_dagger_lora.zh-CN.md)
 - Review status: draft
 - Background: the final system of the [look-back record](2026-10-29_lookback_stopping.md) (probe gate, collision recovery, mirror ensemble) raised SR on val-unseen from 56.39 to 59.87. On 2026-10-31 the user approved light training of the navigator to go further
 - Maintenance: protocol below written before any DL run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; DL-E, DL-D and DL-T done; DL-N third a passed its rule, thirds b and c running
+- Status: protocol fixed; DL-E, DL-D, DL-T and DL-N done (DL-N an improvement over M1); DL-F in progress
 
 ## Question and protocol fixed in advance
 
@@ -60,10 +60,19 @@ About 2 GPU-hours for DL-E, about 21 for DL-D (some 500 episodes per H200-hour, 
 | 23:12–06:05 | `train_3L` ran from 00:36 to 05:51 on one H200, 31 hours before Slurm's estimate. It started at step 687 with that checkpoint's adapter (LoRA B norm 22.98) and the checkpoint's vision tower and projector (difference 0), and it ended with the last step (2,873 of 2,873, after 313.7 minutes; DL-T took about 6.9 GPU-hours in all). The training loss, averaged over 250 steps, fell steadily from 0.055 (steps 1–250) to 0.011 (steps 2,751–2,873); the DAgger segments, listed three times, are seen up to three times in the epoch. The merge wrote `models/streamvln_v1_3_dl` (392 LoRA tensors, a hash of every file in `merge.json`). At 05:51 the gate job found the merged model and cancelled the follow-up link, and the smoke test and the three parts of DL-N third a started at once. Smoke test (05:51–05:57, 24 val-seen episodes, the merged model's files in the run's metadata): all 24 completed, each ending with STOP, with no invalid output and no technical error, so the experiment goes on (its SR is not used) | jobs 1522004, 1522200–1522204 |
 | 06:05–06:20 | DL-N third a, first pass (05:51–06:16): all three parts ended with exit 1. The evaluator ends a process at its first technical error (it does not reuse a process after one), and five of the nine processes met `memory_session_misaligned` after a malformed chunk (episodes 379, 646, 1111, 1555 and 1828; no other technical error and no invalid output). So 404 of the third's 613 episodes completed, 5 ended by misalignment (failures by the clarification above) and 204 did not run. They run with the same arguments in six smaller parts (`dln_m1_a_r1_p1`–`p6`, 34 episodes each, about 11 per process, so that a further misalignment leaves fewer episodes undone), from manifests of the episodes that no DL-N run of the third completed or ended by misalignment, all made from the same state of the runs (`subset_manifest.py --unfinished-in … --except-error memory_session_misaligned`, `58af55a`). An episode's outcome does not depend on the process that runs it: each episode resets the model's cache and sets its own seed. This repeats until every episode of the third has completed or ended by misalignment, once; the analysis checks this before the paired test | jobs 1522202–1522204, 1523387–1523392 |
 | 06:20–06:30 | Re-run round 1 of third a (06:19–06:28): the six parts completed all 204 episodes, with no technical error. Third a is complete: 608 episodes completed and 5 ended by misalignment, each episode once, with no invalid output and a layer-28 hidden-state file for every completed episode. Third-a rule (`dln_a_20261101T062804.json`): SR 57.42 (M1) → 59.87 (DL-N), ΔSR +2.45 [−1.31, +6.20] (scene clusters [−0.74, +6.42]), +77/−62, exact McNemar p = 0.23, ΔSPL +1.12, with the 5 misaligned episodes as failures. ΔSR is not below −1, so thirds b and c run. To leave fewer episodes undone at a misalignment, each runs in nine parts of 68–69 episodes (about 23 per process) instead of three (`dln_rest_submit.sh`, round 0); the layout does not change any episode's outcome. The nine parts of b started at once; those of c wait for GPUs | jobs 1523387–1523392, 1523394–1523411 |
+| 06:30–07:01 | Thirds b and c, first pass (06:29–06:53): 14 of the 18 parts completed every episode, and 4 ended with exit 1 after one misalignment each. Re-run round 1 (06:55–06:57): 2 episodes of b in one part and 29 of c in three parts, with one more misalignment in c (the last episode of its process). DL-N is complete: 1,829 episodes completed and 10 ended by misalignment (5 in a, 1 in b, 4 in c), each episode once, with no other technical error, no invalid output and a hidden-state file for every completed episode. Test over all 1,839 episodes (`dln_abc_20261101T065722.json`): an improvement by the record's rule (Results). DL-N's ΔSR is above 0, so DL-F is read. At 06:58 DL-F's probe refit started on the login node under `nohup` (`dlf_chain.sh`), so that it does not wait for the workstation: geometry of the 31 DL-N runs with their own outcomes (1,829 episodes, 43,169 decision rows, no hidden state missing, `dl_probe_geometry.json`), then the export job on prod, then DL-F's preflight and, only if all nine parts pass it, its submission | jobs 1523394–1523418 |
 
 ## Results
 
-None yet.
+**DL-N, the fine-tuned navigator alone** (every module off), paired with M1 over all 1,839 val-unseen episodes. The 10 episodes that the evaluator ended after a malformed chunk count as failures.
+
+| Endpoint | M1 | DL-N | Δ [95% CI] |
+| --- | --- | --- | --- |
+| SR | 56.39 | 59.43 | +3.05 [+0.82, +5.22] over episodes; [+1.86, +4.52] over scene clusters |
+| SPL | | | +1.83 [−0.12, +3.81] |
+| Episodes gained / lost | | | +249 / −193, exact McNemar p = 0.0088 |
+
+The CI's lower bound is above 0 and p < 0.05, so DL-N is an improvement over M1 by the rule fixed in advance. The gain is within the expectation stated in advance (+1 to +3 points), at its upper end. By third: a +2.45, b and c together +3.34 [+0.65, +5.87]. DL-F (with the final system's modules) is pending.
 
 ## Evidence, conclusions and limitations
 
