@@ -11,7 +11,7 @@ English | [简体中文](2026-11-01_dagger_round2.zh-CN.md)
 - Review status: draft
 - Background: in the DL record one DAgger round with LoRA raised SR on val-unseen from 56.39 (M1) to 59.43 with the navigator alone (DL-N) and to 62.26 with the look-back record's modules (DL-F). On 2026-11-01 the user asked to raise SR further and to update the course report
 - Maintenance: protocol below written before any DL2 run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; no run yet
+- Status: protocol fixed; DL2-D running
 
 ## Question and protocol fixed in advance
 
@@ -49,6 +49,7 @@ About 11 GPU-hours for DL2-D (as DL-D), 7 to 9 for DL2-T and about 8 for the tes
 
 | Time (2026-11-01) | Step | Record |
 | --- | --- | --- |
+| 11:30–11:43 | Setup: checkout `VLM-Navigation-dl2` at `0f07cd8` with its own data root `lora2` (links to the DL record's training episodes, expert trajectories, DL-D's trajectories as `dagger_r1`, training environment and base checkpoint). DL2-D submitted at 11:34 as DL-D was run: 24 parts in 8 jobs of three processes (1 h 40 min limit), with the merged round-1 model as the policy; four jobs started at once. In their first 7 minutes each part did 31 to 54 episodes and kept about a fifth of them (DL-D: 24.4% over all episodes). The two-GPU pipeline test of DL2-T (the DL record's smoke data in `smoke_t2`, with two DAgger folders) was submitted and waits for GPUs | jobs 1523483–1523491 |
 
 ## Results
 
