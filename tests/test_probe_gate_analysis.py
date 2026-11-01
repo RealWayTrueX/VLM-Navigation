@@ -86,6 +86,17 @@ class ProbeGateAnalysis(unittest.TestCase):
         self.assertEqual((report['episodes'], report['episodes_in_runs'], report['gained']), (2, 1, 1))
         self.assertEqual(report['gate']['rejections'], 0)
 
+    def test_errors_of_the_given_prefix_can_count_as_failures(self):
+        error = {'status': 'technical_error', 'episode_key': key('1'), 'error_message': 'memory_session_misaligned: x'}
+        other = {'status': 'technical_error', 'episode_key': key('4'), 'error_message': 'CUDA error'}
+        with (self.root / 'run' / 'rank_0.jsonl').open('a') as f:
+            f.write(json.dumps(error) + '\n' + json.dumps(other) + '\n')
+        report = self.analyze()
+        self.assertEqual((report['counted_as_failure'], report['lost']), ([], 0))  # both keep the baseline's outcome
+        report = self.analyze('--count-as-failure', 'memory_session_misaligned')
+        self.assertEqual((report['counted_as_failure'], report['episodes_in_runs'], report['lost']), ([key('1')], 2, 1))
+        self.assertAlmostEqual(report['delta_sr']['delta'], 0.25)
+
 
 if __name__ == '__main__':
     unittest.main()
