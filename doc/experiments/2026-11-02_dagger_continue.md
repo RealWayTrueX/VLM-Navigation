@@ -11,7 +11,7 @@ English | [简体中文](2026-11-02_dagger_continue.zh-CN.md)
 - Review status: draft
 - Background: one DAgger round with LoRA from the released checkpoint gave the final system (DL-F, SR 62.26 on val-unseen; DL-N 59.43 with the navigator alone). A second round that retrained a fresh LoRA from the released checkpoint on both rounds' data (DAgger data listed twice) was stopped by its third-a rule: 1.31 points below DL-N on third a. On 2026-11-02 the user asked to keep raising SR
 - Maintenance: protocol below written before any DL3 run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; no run yet
+- Status: protocol fixed; DL3-T running
 
 ## Question and protocol fixed in advance
 
@@ -47,6 +47,7 @@ About 8 GPU-hours for DL3-T and about 8 for the tests; no new DAgger collection.
 
 | Time (2026-11-02) | Step | Record |
 | --- | --- | --- |
+| 08:15–08:26 | Setup: checkout `VLM-Navigation-dl3` at `5cfe18e` with data root `lora3` (links to the DL record's episodes, expert trajectories and training environment, to DL2-D's trajectories as `dagger`, and to the merged round-1 model as the training base). DL3-T started at 08:23 on one H200 (job 1525138, 500-minute budget, 9-hour limit, follow-up link 1525139). Start report: step 0, LoRA B norm 0, the vision tower and projector equal to the round-1 model's (425 tensors, difference 0). Mix as computed: 2,438 DL2-D trajectories (6,897 segments) listed four times and 10,365 expert trajectories (24,537 segments), 52,125 segments, 3,257 optimizer steps at 8.5 s, so about 7.7 hours. Queued behind it as in the DL2 record: a gate job that passes only with the merged model, the smoke test (`dl3s_seen24`) and DL3-N third a in nine parts (`dl3n_m1_a_r0_p1`–`p9`; file preflight passed); the remaining steps run as a chain under `nohup` on the login node (`dl3_chain.sh`, the DL2 chain with the DL3 names), which stops at the first unexpected state or at the third-a rule | jobs 1525138–1525150 |
 
 ## Results
 
