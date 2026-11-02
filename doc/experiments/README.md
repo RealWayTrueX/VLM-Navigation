@@ -22,6 +22,8 @@ Public records contain only sanitized settings and results. Store raw logs, scen
 - [Training-free stop verifier with JEPA-retrieved evidence](2026-10-28_stop_verifier.md): completed pre-registered verifier comparison; JEPA evidence was a null result on the full split.
 - [Look-back stopping and the final system](2026-10-29_lookback_stopping.md): follow-up to the stop verifier; look-back variants null on val-unseen, extensions 2–7 and a pre-registered final system (probe gate, collision recovery, mirror ensemble) at SR 59.87 against M1's 56.39; completed.
 - [DAgger fine-tuning with LoRA](2026-10-31_dagger_lora.md): completed one DAgger round and language-only LoRA; DL-N reached SR 59.43% and DL-F 62.26% on val-unseen against M1.
+- [A second DAgger round](2026-11-01_dagger_round2.md): rollouts by the round-1 navigator and a fresh LoRA on both rounds' data; stopped by its third-a rule (1.31 points below DL-N on third a), so DL-F stays the final system.
+- [Continuing the round-1 navigator](2026-11-02_dagger_continue.md): a LoRA on top of the round-1 model, trained on the corrections of its own rollouts; protocol fixed.
 - [LangMap project integration and public-scene GPU acceptance](2026-10-15_langmap_public_acceptance.md): four-task actions, six-task distance audit, reproduction steps and scoring limits.
 - [G1 memory-utilization diagnostic](2026-10-10_g1_memory_probe.md): paired memory counterfactuals on frozen StreamVLN; the remaining controls and H200 replication are recorded in the completed HPC record.
 - [Full failure analysis](2026-09-17_failure_analysis.md): all 804 failures, success controls, exact rules, sensitivity and next experiments.
