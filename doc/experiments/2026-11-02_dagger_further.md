@@ -11,7 +11,7 @@ English | [简体中文](2026-11-02_dagger_further.zh-CN.md)
 - Review status: draft
 - Background: training the round-1 navigator further on the corrections of its own rollouts (DL3) raised the navigator alone to SR 60.96 on all of val-unseen, from 59.43 for DL-N (+1.52 [−0.65, +3.64], p = 0.18) and 56.39 for M1 (+4.57 [+2.12, +7.01]). DL3-F had not run when this protocol was written, so none of its outcomes was known. On 2026-11-02 the user asked to keep raising SR
 - Maintenance: protocol below written before any DL4 run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; nothing has run
+- Status: protocol fixed; DL4-D queued
 
 ## Question and protocol fixed in advance
 
@@ -48,6 +48,7 @@ About 11 GPU-hours for DL4-D, 8 for DL4-T and 8 for the tests.
 
 | Time (2026-11-02) | Step | Record |
 | --- | --- | --- |
+| 20:01–20:07 | Setup: checkout `VLM-Navigation-dl4` at `d61eaae` with data root `lora4` (links to the DL record's episodes, expert trajectories and training environment, and to the merged DL3 model as the training base). DL4-D submitted at 20:05: 24 parts in 8 jobs of three processes (1 h 40 min limit), with the merged DL3 model as the policy. Queued behind it as in the DL3 record: DL4-T on one H200 (500-minute budget, 9-hour limit) with its follow-up link, a gate job that passes only with the merged model, the smoke test (`dl4s_seen24`) and DL4-N third a in nine parts (`dl4n_m1_a_r0_p1`–`p9`; file preflight passed). The remaining steps run as a chain under `nohup` on the login node (`dl4_chain.sh`, the DL3 chain with the DL4 names and comparisons). Its checks of the gate and of the probe export rest on the files alone, because `sacct` returned no state for a finished job in the DL3 run | jobs 1529596–1529605, 1529607–1529617 |
 
 ## Results
 
