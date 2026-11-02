@@ -10,6 +10,7 @@
 
 | 要做的事 | 从这里开始 |
 | --- | --- |
+| 复现课程报告的最终系统，或查找报告任一部分的代码 | [复现指南](reproduce_final_system.zh-CN.md) |
 | 系统展示项目并交互查看失败案例 | [双语 HTML 全景](dashboard/README.zh-CN.md) |
 | 理解全部 804 个失败及后续实验 | [全量失败分析](experiments/2026-09-17_failure_analysis.zh-CN.md) |
 | 比较主流基线方法及版本 | [基线背景](experiments/2026-09-17_baseline_context.zh-CN.md) |
