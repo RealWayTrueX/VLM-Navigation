@@ -11,7 +11,7 @@ English | [简体中文](2026-11-02_dagger_relabel.zh-CN.md)
 - Review status: draft
 - Background: on 2026-11-02 the user set the goal of publication level, read as the state of the art on R2R-CE val-unseen, and chose to run two cheap experiments before any large training. This is the first. A survey of stronger navigators found that our DAgger rounds differ from Efficient-VLN's (arXiv 2512.10310v2), whose ablation credits its rollout schedule alone with +7.5 points (60.3 → 67.8, full training of a Qwen3-VL-8B model on R2R, RxR, DAgger and ScaleVLN data)
 - Maintenance: protocol below written before any DL5 run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; nothing has run
+- Status: protocol fixed; DL5-D queued
 
 ## Question and protocol fixed in advance
 
@@ -55,6 +55,7 @@ About 20 GPU-hours for DL5-D, 9 for DL5-T and 4 for the tests; about 60 GB of im
 
 | Time (2026-11-02) | Step | Record |
 | --- | --- | --- |
+| 22:15–22:34 | Setup: checkout `VLM-Navigation-dl5` at `1848cb8` with data root `lora5`; the collector's nine changes apply to upstream's `e48f6ff` and the result compiles. Test of the collector on the 26 train episodes of part 1 of 400 (one process, 170 s): the expert drove 27.0% of the steps, inside the 20–45% fixed in advance, so α stays 0.6; all 26 rollouts kept; 48 steps per episode against 44 for the expert; 42 MB of images, so about 17 GB for all episodes. Check of the training side with the real dataset and tokenizer on these rollouts (52 samples): the dialogue is identical to upstream's, only the action targets change, and they equal the expert's actions; 23.3% of the targets differ from the executed action. DL5-D submitted at 22:33 with a 2-hour limit per job. The remaining steps run as a chain under `nohup` on the login node (`dl5_chain.sh`: DL5-D complete with re-submissions, the budget from the number of steps, DL5-T, gate, smoke test, third a and its rule against DL3-N, thirds b and c, and the tests) | jobs 1531042, 1531397–1531404 |
 
 ## Results
 
