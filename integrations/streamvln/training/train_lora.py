@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dl_common import LM_TARGETS, budget_exceeded  # noqa: E402
+from dl_common import LM_TARGETS, budget_exceeded, with_expert_targets  # noqa: E402
 
 START = time.time()
 VISION = ('model.vision_tower.', 'model.mm_projector.')
@@ -109,6 +109,8 @@ def main():
     upstream.LLaVATrainer.__init__ = init
     upstream.get_model = get_model
     upstream.find_all_linear_names = lambda model: LM_TARGETS
+    # Rollouts that record the expert's action at every visited state train on those actions (DL5 record).
+    upstream.VLNActionDataset = with_expert_targets(upstream.VLNActionDataset, upstream.IGNORE_INDEX)
     # Upstream's maybe_zero_3 imports DeepSpeed before it checks for ZeRO-3 parameters; without ZeRO it only copies.
     upstream.maybe_zero_3 = lambda param, ignore_status=False, name=None: param.detach().cpu().clone()
     # Upstream adds the LoRA layers before its trainer sets the seed, so their initialization varied between runs.

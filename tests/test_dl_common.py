@@ -10,6 +10,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'integrations/streamvln/training'))
+import adaptive_dagger  # noqa: E402
 import collect_dagger  # noqa: E402
 import dl_common  # noqa: E402
 import generate_expert  # noqa: E402
@@ -19,6 +20,67 @@ import select_train_episodes  # noqa: E402
 
 def episode(house, episode_id):
     return {'episode_id': episode_id, 'scene_id': f'mp3d/{house}/{house}.glb', 'trajectory_id': episode_id}
+
+
+class ExpertTargets(unittest.TestCase):
+    TOKENS = {0: 10, 1: 11, 2: 12, 3: 13}
+
+    def test_only_the_targets_of_action_tokens_change(self):
+        # 11 in a human turn is ignored by the loss (-100); 99 closes an assistant turn
+        labels = [-100, -100, 11, 11, 99, -100, 12, 99]
+        self.assertEqual(dl_common.expert_targets(labels, [3, 1, 0], self.TOKENS, -100),
+                         [-100, -100, 13, 11, 99, -100, 10, 99])
+
+    def test_a_sample_must_hold_one_action_token_per_target(self):
+        with self.assertRaises(ValueError):
+            dl_common.expert_targets([11, 12, 99], [1], self.TOKENS, -100)
+
+    def test_dataset_uses_the_expert_only_for_rollouts_that_record_it(self):
+        class Tensor(list):
+            def tolist(self):
+                return list(self)
+
+            def new_tensor(self, values):
+                return Tensor(values)
+
+        class Tokenizer:
+            def encode(self, text):
+                return {'STOP': [10], 'F': [11], 'L': [12], 'R': [13]}[text]
+
+        class Upstream:
+            tokenizer = Tokenizer()
+            idx2actions = {'0': 'STOP', '1': 'F', '2': 'L', '3': 'R'}
+            # one rollout with a dropped initial turn (valid_idx 1), and one expert trajectory
+            nav_data = [{'actions': [-1, 2, 1, 1], 'expert_actions': [-1, 2, 3, 1]}, {'actions': [-1, 1]}]
+            data_list = [(0, 0, 0, 1), (1, 0, 0, 0)]
+
+            def __getitem__(self, i):
+                if i == 0:  # actions after valid_idx: 1, 1, then the final STOP
+                    return Tensor([5, 11, 11, 10]), Tensor([-100, 11, 11, 10]), 'images', Tensor([0, 1, 2]), 'task'
+                return Tensor([5, 11, 10]), Tensor([-100, 11, 10]), 'images', Tensor([0, 1]), 'task'
+
+        data = dl_common.with_expert_targets(Upstream, -100)()
+        ids, labels, *_ = data[0]
+        self.assertEqual(list(ids), [5, 11, 11, 10])  # the dialogue keeps what was executed
+        self.assertEqual(list(labels), [-100, 13, 11, 10])  # the targets are the expert's
+        self.assertEqual(list(data[1][1]), [-100, 11, 10])
+
+
+class AdaptiveCollector(unittest.TestCase):
+    SOURCE = ''.join(old for old, _ in adaptive_dagger.PATCHES)
+
+    def test_every_change_applies(self):
+        patched = adaptive_dagger.patched_source(self.SOURCE)
+        self.assertIn('1.0 - self.args.adaptive_alpha ** (step_id / max(1, ref_actions_len))', patched)
+        self.assertIn('expert_actions.append(expert_action)', patched)
+        self.assertNotIn('accumulated_error > 12', patched)
+        self.assertNotIn('RELATIVE_PATH_LENGTH_THRESHOLD', patched)
+
+    def test_a_missing_or_repeated_anchor_fails(self):
+        with self.assertRaises(ValueError):
+            adaptive_dagger.patched_source(self.SOURCE.replace('        actions = [-1]\n', ''))
+        with self.assertRaises(ValueError):
+            adaptive_dagger.patched_source(self.SOURCE + '            actions.append(action)\n')
 
 
 class Parts(unittest.TestCase):

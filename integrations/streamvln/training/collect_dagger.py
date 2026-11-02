@@ -69,7 +69,7 @@ def collector_args(args, out, shard, gt):
         model_max_length=4096, dagger_p=0.0, dagger_update_size=10 ** 9, dagger_commit_freq=1,
         dagger_dataset='R2R', force_expert=False, dagger_data_it=0, dagger_output_path=str(out),
         dagger_data_path=str(shard), dagger_gt_annotations_path=str(gt), dagger_save_video=False,
-        world_size=1, rank=0, gpu=0, device='cuda', sim_gpu_id=0)
+        world_size=1, rank=0, gpu=0, device='cuda', sim_gpu_id=0, adaptive_alpha=args.adaptive_alpha)
 
 
 def main(argv=None):
@@ -82,6 +82,8 @@ def main(argv=None):
     parser.add_argument('--model', required=True, type=Path, help='released StreamVLN checkpoint')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--part', required=True, help='I/K')
+    parser.add_argument('--adaptive-alpha', type=float, default=None,
+                        help='use the changed collector of adaptive_dagger.py with this decay (DL5 record)')
     args = parser.parse_args(argv)
     index, count = parse_part(args.part)
     out = args.output / f'part_{index:03d}_of_{count:03d}'
@@ -115,7 +117,11 @@ def run(cargs, upstream, scenes_dir, out):
     import transformers
     from habitat.config import read_write
     from model.stream_video_vln import StreamVLNForCausalLM
-    from streamvln_dagger import StreamVLNDAggerCollector
+    if cargs.adaptive_alpha is None:
+        from streamvln_dagger import StreamVLNDAggerCollector
+    else:
+        from adaptive_dagger import load_collector
+        StreamVLNDAggerCollector = load_collector(upstream)
     from streamvln_eval import VLNEvaluator
 
     init = out / 'process_group'

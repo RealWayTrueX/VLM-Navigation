@@ -2,7 +2,8 @@
 # Jobs of the DAgger rounds (DL and DL2 records). Submit with scripts/submit_dl.sh.
 #   expert K I [I ...]  expert trajectories, parts I of K, one process per part
 #   dagger K I [I ...]  DAgger trajectories with the model of VLN_MODEL_DIR (DL: the released checkpoint; DL2: the
-#                       round-1 model), parts I of K, one process per part
+#                       round-1 model), parts I of K, one process per part; with VLN_DAGGER_ALPHA set, the changed
+#                       collector of adaptive_dagger.py (DL5)
 #   train MINUTES KE KD LoRA training with the protocol's settings on the KE expert parts and the KD parts of every
 #                       dagger* folder of VLN_DL_ROOT (DAgger parts repeated by mix_folders.py); stops and saves after
 #                       MINUTES, resumes in the next job. On G GPUs it runs G processes with gradient accumulation 8/G,
@@ -45,7 +46,8 @@ case $task in
         "$py" "$code/collect_dagger.py" --upstream "$up" --config "$up/config/vln_dagger.yaml" \
           --scenes-dir "$VLN_RUNTIME_ROOT/data/scene_datasets" --data "$VLN_DL_ROOT/data/train/train.json.gz" \
           --expert "$VLN_DL_ROOT/expert" --model "$VLN_MODEL_DIR" --output "$VLN_DL_ROOT/dagger" \
-          --part "$index/$count" > "$logs/dagger_$index.log" 2>&1 < /dev/null &
+          --part "$index/$count" ${VLN_DAGGER_ALPHA:+--adaptive-alpha "$VLN_DAGGER_ALPHA"} \
+          > "$logs/dagger_$index.log" 2>&1 < /dev/null &
       fi
       pids+=($!)
     done

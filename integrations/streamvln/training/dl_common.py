@@ -85,3 +85,42 @@ def remaining(episodes, done):
 def budget_exceeded(start, now, seconds):
     """Whether a job that started at start has used its time budget."""
     return now - start >= seconds
+
+
+def expert_targets(labels, targets, action_tokens, ignore_index):
+    """Labels of one training sample with the target of every action token replaced by the expert's action at that step.
+
+    Each action is one token, so the dialogue (input_ids) keeps the executed actions, which match the images, and only
+    what the model is asked to predict changes. Tokens outside the assistant's turns carry ignore_index and stay as
+    they are. Raises if the sample does not hold exactly one action token per target.
+    """
+    tokens = set(action_tokens.values())
+    positions = [i for i, token in enumerate(labels) if token != ignore_index and token in tokens]
+    if len(positions) != len(targets):
+        raise ValueError(f'{len(positions)} action tokens for {len(targets)} targets')
+    corrected = list(labels)
+    for position, action in zip(positions, targets):
+        corrected[position] = action_tokens[action]
+    return corrected
+
+
+def with_expert_targets(dataset_class, ignore_index):
+    """Upstream's dataset, with the expert's targets for rollouts that record expert_actions (DL5 record).
+
+    Annotations without expert_actions (the expert trajectories, the rollouts of earlier rounds) are unchanged.
+    """
+    class ExpertTargetDataset(dataset_class):
+        def __getitem__(self, i):
+            item = super().__getitem__(i)
+            ep_id, _, _, valid_idx = self.data_list[i]
+            expert = self.nav_data[ep_id].get('expert_actions')
+            if expert is None:
+                return item
+            input_ids, labels, images, time_ids, task = item
+            # as upstream's dataset for the executed actions: the final frame's action is STOP
+            steps = expert[1 + valid_idx:] + [0]
+            action_tokens = {int(index): self.tokenizer.encode(text)[0] for index, text in self.idx2actions.items()}
+            targets = [steps[step] for step in time_ids.tolist()]
+            corrected = expert_targets(labels.tolist(), targets, action_tokens, ignore_index)
+            return input_ids, labels.new_tensor(corrected), images, time_ids, task
+    return ExpertTargetDataset
