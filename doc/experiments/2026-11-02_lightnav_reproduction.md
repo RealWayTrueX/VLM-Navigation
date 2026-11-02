@@ -11,7 +11,7 @@ English | [简体中文](2026-11-02_lightnav_reproduction.zh-CN.md)
 - Review status: draft
 - Background: on 2026-11-02 the user set the goal of publication level, read as the state of the art on R2R-CE val-unseen, and chose to run two cheap experiments before any large training. This is the second; the first is the [DL5 record](2026-11-02_dagger_relabel.md). Among the stronger navigators with public weights, LightNav-0 (arXiv 2608.30935, a single camera, Apache-2.0) reports the highest SR, 68.5. A search found no outside confirmation of that number
 - Maintenance: protocol below written before any LN-R run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; nothing has run
+- Status: protocol fixed; the nine shards are running
 
 ## Question and protocol fixed in advance
 
@@ -42,6 +42,7 @@ Folder `lightnav` beside the other runtime roots: `repo` (the pinned clone), `en
 
 | Time (2026-11-02) | Step | Record |
 | --- | --- | --- |
+| 22:21–23:20 | Setup: repository at `3015508`, both environments built, checkpoint downloaded (it holds no Python files, so nothing from it is executed); only the data paths are changed. A stub ground-truth file built from the reference paths lets the evaluation start; it feeds NDTW only, so NDTW is not reported. Small test: 9 episodes ran through the whole pipeline at 4.9 s per episode, about 2.5 GPU-hours for all 1,839; 6 of the 9 succeeded, too few to mean anything. Then the nine shards were submitted (jobs of one hour). `scripts/adapt_lightnav_results.py` turns the results into this project's format, under both readings of the step limit | test job 1531920, shards 1531921–1531929 |
 
 ## Results
 
