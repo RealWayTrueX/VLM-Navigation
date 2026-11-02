@@ -129,7 +129,7 @@ python -m unittest discover -s tests -p 'test_*.py'
 
 ## 制作源代码包
 
-课程要提交的源代码包就是这个分支去掉演示视频（约 7 MB，而不是 116 MB）：
+课程要提交的源代码包就是这个分支去掉演示视频（zip 约 2 MB；视频单独就有 104 MB）：
 
 ```bash
 git archive --format=zip --prefix=VLM-Navigation/ -o VLM-Navigation-source.zip hpc-madar -- . ':(exclude)doc/demos'

@@ -129,7 +129,7 @@ In the project's environment 276 tests pass and 3 are skipped. Elsewhere, two te
 
 ## Making the source package
 
-The course's source package is this branch without the demonstration videos (about 7 MB instead of 116 MB):
+The course's source package is this branch without the demonstration videos (a zip of about 2 MB; the videos alone take 104 MB):
 
 ```bash
 git archive --format=zip --prefix=VLM-Navigation/ -o VLM-Navigation-source.zip hpc-madar -- . ':(exclude)doc/demos'
