@@ -26,7 +26,7 @@ Public records contain only sanitized settings and results. Store raw logs, scen
 - [Continuing the round-1 navigator](2026-11-02_dagger_continue.md): a LoRA on top of the round-1 model, trained on the corrections of its own rollouts; complete: the navigator alone gains 1.52 points on round 1 (not significant), and with the modules it does not improve on the final system.
 - [A further round on the continued navigator](2026-11-02_dagger_further.md): one more turn of the same loop, with rollouts of the navigator that DL3 produced; stopped before training, as it had no route to a useful result.
 - [Exploring rollouts with the expert's labels](2026-11-02_dagger_relabel.md): the navigator keeps exploring, every visited state is labelled by the expert and nearly all rollouts are kept; protocol fixed.
-- [Reproducing LightNav-0 on our cluster](2026-11-02_lightnav_reproduction.md): the released checkpoint with its own evaluation, as a possible base; protocol fixed.
+- [Reproducing LightNav-0 on our cluster](2026-11-02_lightnav_reproduction.md): the released checkpoint with its own evaluation, as a possible base; SR 67.70 against the reported 68.5, 5.44 above the final system; no further work started.
 - [LangMap project integration and public-scene GPU acceptance](2026-10-15_langmap_public_acceptance.md): four-task actions, six-task distance audit, reproduction steps and scoring limits.
 - [G1 memory-utilization diagnostic](2026-10-10_g1_memory_probe.md): paired memory counterfactuals on frozen StreamVLN; the remaining controls and H200 replication are recorded in the completed HPC record.
 - [Full failure analysis](2026-09-17_failure_analysis.md): all 804 failures, success controls, exact rules, sensitivity and next experiments.
