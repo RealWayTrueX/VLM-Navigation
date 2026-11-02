@@ -11,7 +11,7 @@ English | [简体中文](2026-11-02_dagger_relabel.zh-CN.md)
 - Review status: draft
 - Background: on 2026-11-02 the user set the goal of publication level, read as the state of the art on R2R-CE val-unseen, and chose to run two cheap experiments before any large training. This is the first. A survey of stronger navigators found that our DAgger rounds differ from Efficient-VLN's (arXiv 2512.10310v2), whose ablation credits its rollout schedule alone with +7.5 points (60.3 → 67.8, full training of a Qwen3-VL-8B model on R2R, RxR, DAgger and ScaleVLN data)
 - Maintenance: protocol below written before any DL5 run or result. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; DL5-D queued
+- Status: protocol amended on 2026-11-03 (third-a rule); DL5-D running
 
 ## Question and protocol fixed in advance
 
@@ -37,7 +37,7 @@ Efficient-VLN removes earlier actions from its model's input in training and in 
 
 ### Tests
 
-- **DL5-N: the navigator alone.** As DL4-N: the patch-v14 evaluator with every module off, M1's layout, each third in nine parts, with the episodes that a misalignment leaves undone run again; misaligned episodes count as failures. Third a first: if its ΔSR against DL3-N is below −1 point, the experiment stops there. **Primary endpoint: DL5-N against DL3-N over all 1,839 episodes; an improvement if the CI's lower bound is above 0 and p < 0.05.** Also reported: against DL4-N, the control for the collector, once it has run those episodes, and against M1. Endpoints as in the look-back record (95% bootstrap CI over episodes and over scene clusters, 2,000 resamples, seed 20261028; exact McNemar test).
+- **DL5-N: the navigator alone.** As DL4-N: the patch-v14 evaluator with every module off, M1's layout, each third in nine parts, with the episodes that a misalignment leaves undone run again; misaligned episodes count as failures. Third a first: if its ΔSR against DL3-N is below +2 points, the experiment stops there (amended on 2026-11-03 from −1 point, before any DL5 training or test; see the run log). **Primary endpoint: DL5-N against DL3-N over all 1,839 episodes; an improvement if the CI's lower bound is above 0 and p < 0.05.** Also reported: against DL4-N, the control for the collector, once it has run those episodes, and against M1. Endpoints as in the look-back record (95% bootstrap CI over episodes and over scene clusters, 2,000 resamples, seed 20261028; exact McNemar test).
 - **No modules here.** If DL5-N improves, a separate record tests the modules with a probe fitted without any val-unseen house.
 - **Expectation, stated in advance.** DL5-N against DL3-N: 0 to +4 points. The paper's +7.5 comes from full training on far more data; a LoRA on top of a navigator that already had three kinds of DAgger data may gain much less.
 - **Caveats.** One training run. Another variant among several, so a positive result is one of several attempts and is reported as such.
@@ -56,6 +56,7 @@ About 20 GPU-hours for DL5-D, 9 for DL5-T and 4 for the tests; about 60 GB of im
 | Time (2026-11-02) | Step | Record |
 | --- | --- | --- |
 | 22:15–22:34 | Setup: checkout `VLM-Navigation-dl5` at `1848cb8` with data root `lora5`; the collector's nine changes apply to upstream's `e48f6ff` and the result compiles. Test of the collector on the 26 train episodes of part 1 of 400 (one process, 170 s): the expert drove 27.0% of the steps, inside the 20–45% fixed in advance, so α stays 0.6; all 26 rollouts kept; 48 steps per episode against 44 for the expert; 42 MB of images, so about 17 GB for all episodes. Check of the training side with the real dataset and tokenizer on these rollouts (52 samples): the dialogue is identical to upstream's, only the action targets change, and they equal the expert's actions; 23.3% of the targets differ from the executed action. DL5-D submitted at 22:33 with a 2-hour limit per job. The remaining steps run as a chain under `nohup` on the login node (`dl5_chain.sh`: DL5-D complete with re-submissions, the budget from the number of steps, DL5-T, gate, smoke test, third a and its rule against DL3-N, thirds b and c, and the tests) | jobs 1531042, 1531397–1531404 |
+| 2026-11-03 00:48 | Amendment before any DL5 training or test: the third-a rule is now a go/no-go at +2 points against DL3-N, in place of a futility rule at −1. The user asked on 2026-11-03 not to spend experiment time without result value. DL5 is worth continuing only if it lifts the final system's gain on the released navigator beyond the 8.48 points that ReInsVLN reports, which needs about +3 points on DL3-N; the threshold is a point lower because third a is noisy (standard error about 1.9 points), so a true +3 passes about 70% of the time and a true 0 about 15%. Third a is also part of the full comparison, so passing this rule biases that comparison upward a little, and the result must say so. The chain still waited for DL5-D when it was restarted with this rule. DL4 was stopped at the same time, so DL4-N will not exist as a control | `lora5/tmp/dl5_chain.sh`, earlier version `dl5_chain_before_1103.sh` |
 
 ## Results
 

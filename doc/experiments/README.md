@@ -24,7 +24,7 @@ Public records contain only sanitized settings and results. Store raw logs, scen
 - [DAgger fine-tuning with LoRA](2026-10-31_dagger_lora.md): completed one DAgger round and language-only LoRA; DL-N reached SR 59.43% and DL-F 62.26% on val-unseen against M1.
 - [A second DAgger round](2026-11-01_dagger_round2.md): rollouts by the round-1 navigator and a fresh LoRA on both rounds' data; stopped by its third-a rule (1.31 points below DL-N on third a), so DL-F stays the final system.
 - [Continuing the round-1 navigator](2026-11-02_dagger_continue.md): a LoRA on top of the round-1 model, trained on the corrections of its own rollouts; complete: the navigator alone gains 1.52 points on round 1 (not significant), and with the modules it does not improve on the final system.
-- [A further round on the continued navigator](2026-11-02_dagger_further.md): one more turn of the same loop, with rollouts of the navigator that DL3 produced; protocol fixed.
+- [A further round on the continued navigator](2026-11-02_dagger_further.md): one more turn of the same loop, with rollouts of the navigator that DL3 produced; stopped before training, as it had no route to a useful result.
 - [Exploring rollouts with the expert's labels](2026-11-02_dagger_relabel.md): the navigator keeps exploring, every visited state is labelled by the expert and nearly all rollouts are kept; protocol fixed.
 - [Reproducing LightNav-0 on our cluster](2026-11-02_lightnav_reproduction.md): the released checkpoint with its own evaluation, as a possible base; protocol fixed.
 - [LangMap project integration and public-scene GPU acceptance](2026-10-15_langmap_public_acceptance.md): four-task actions, six-task distance audit, reproduction steps and scoring limits.
