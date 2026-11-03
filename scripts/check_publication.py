@@ -34,7 +34,7 @@ RULES = {
 }
 IPV4 = re.compile(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])')
 MAX_BYTES = 1024 * 1024
-# Only these reviewed, byte-identical research demos may cross the binary/size
+# Only these reviewed, byte-identical files (research demos, the course presentation) may cross the binary/size
 # boundary. Keep old entries when adding a new reviewed version so history can
 # still be checked. A filename or a user-editable manifest alone is not approval.
 REVIEWED_VIDEOS = {
@@ -53,6 +53,8 @@ REVIEWED_VIDEOS = {
     'doc/demos/2026-10-11_g1_memory_probe_20/04_x8F5xyUWy9e_ep555_uniform_vs_none_vs_foreign.mp4': (7304248, '937fceaa3c53589c83aa10966bf2d061306f2bc87f50dfedf11caf2cf148eae3'),
     'doc/demos/2026-10-11_g1_memory_probe_20/05_zsNo4HB9uLZ_ep367_uniform_vs_none_vs_foreign.mp4': (2269040, '2aba9af366bb116762f5fa237b2afcb9607cc29ecdba2318229d77306ba94159'),
     'doc/demos/2026-10-11_g1_memory_probe_20/06_zsNo4HB9uLZ_ep53_uniform_vs_none_vs_foreign.mp4': (6809039, '1f8c1a5b221bd91d5b0b35bd8dfbd9d36bcdede08b2c83a37598290565045a6a'),
+    # The course presentation, reviewed 2026-11-03: no machine paths, accounts or private data in its slides or notes.
+    'doc/presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx': (238875, 'f07f51279b468645b8e746611cbac781ba54dd277b44fb2c89b59ff78543b7b5'),
 }
 
 

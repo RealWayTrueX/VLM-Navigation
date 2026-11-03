@@ -11,6 +11,7 @@ The original filenames are the canonical English versions. Each team document or
 | Task | Start here |
 | --- | --- |
 | Reproduce the course report's final system, or find the code of any part of the report | [Reproduction guide](reproduce_final_system.md) |
+| Give the 10-minute course presentation | [Slides](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx) (PowerPoint, 14 slides with English speaker notes) |
 | Present the project and explore failure cases interactively | [Bilingual HTML atlas](dashboard/README.md) |
 | Understand all 804 failures and next experiments | [Full failure analysis](experiments/2026-09-17_failure_analysis.md) |
 | Compare representative baseline methods and versions | [Baseline context](experiments/2026-09-17_baseline_context.md) |
