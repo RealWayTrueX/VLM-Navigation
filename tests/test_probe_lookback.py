@@ -1,9 +1,12 @@
+import importlib.util
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-import probe_lookback as pl  # noqa: E402
+HAS_NUMPY = importlib.util.find_spec('numpy') is not None
+if HAS_NUMPY:  # the script imports NumPy, which the CI's --no-deps install leaves out
+    import probe_lookback as pl  # noqa: E402
 
 
 def episode(stopped=True):
@@ -14,6 +17,7 @@ def episode(stopped=True):
             'keyframes': [{'step': 8, 'back': 1.0, 'inside': False}, {'step': 4, 'back': 2.0, 'inside': True}]}
 
 
+@unittest.skipUnless(HAS_NUMPY, 'needs NumPy')
 class OutcomeTest(unittest.TestCase):
     def test_early_stop_at_the_first_confident_call(self):
         success, spl, moved = pl.outcome(episode(), [0.1, 0.8, 0.9, 0.2], 'E', (0.7,))

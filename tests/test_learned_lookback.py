@@ -1,9 +1,12 @@
+import importlib.util
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-import learned_lookback as ll  # noqa: E402
+HAS_NUMPY = importlib.util.find_spec('numpy') is not None
+if HAS_NUMPY:  # the script imports NumPy, which the CI's --no-deps install leaves out
+    import learned_lookback as ll  # noqa: E402
 
 
 class FixedModel:
@@ -27,6 +30,7 @@ def episode(key, cands):
     return {'key': key, 'house': 'h', 'cands': cands}
 
 
+@unittest.skipUnless(HAS_NUMPY, 'needs NumPy')
 class PolicyTest(unittest.TestCase):
     def setUp(self):
         import numpy as np
