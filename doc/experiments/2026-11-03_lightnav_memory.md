@@ -53,6 +53,7 @@ Code: `integrations/lightnav/` (the conditions, the patch, `slurm/memory_part.sb
 | Time (2026-11-03) | Step | Record |
 | --- | --- | --- |
 | 20:40–21:02 | Setup: `repo-mem` cloned from LN-R's repository at `3015508` and patched (12 lines in `samples.py`). On the login node, with LightNav-0's own `slowfast_segments` and the checkpoint's tiers, every condition gives the expected layout at steps 1, 2, 40 and 150 (`standard` and `nocache` identical to LightNav-0's segments; the current observation never changes; `shuffle` and `reverse` only move memory content). As a check of the code only, smoke jobs were submitted under the project's account in LN-R's runtime, 10 episodes per condition (`standard` not included); they are not runs of this record. The record's runs are left to the collaborator, in a runtime of his own (decision of the user, 2026-11-03) | jobs 1547894–1547899 |
+| 21:45 | The six smoke jobs of the code check were cancelled before they started: the collaborator's smoke test (runbook, step 4) covers the same code paths in his own runtime (decision of the user, 2026-11-03) | jobs 1547894–1547899 cancelled |
 
 ## Results
 
