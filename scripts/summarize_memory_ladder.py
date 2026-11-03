@@ -11,7 +11,7 @@ import argparse
 import json
 from pathlib import Path
 
-LABELS = {'uniform': 'Standard', 'oracle': 'True-route pick', 'shuffle': 'Shuffled', 'reverse': 'Reversed',
+LABELS = {'uniform': 'Standard', 'oracle': 'True-route pick', 'oracle_distinct': 'True-route pick (distinct)', 'shuffle': 'Shuffled', 'reverse': 'Reversed',
           'foreign': 'Other route', 'current': 'Current x8', 'black': 'Black x8', 'none': 'Removed'}
 STOPS = ('success', 'stop_after_entering', 'stop_never_entered_near', 'stop_never_entered_far')
 

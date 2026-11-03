@@ -16,7 +16,7 @@ Usage: scripts/run_eval.sh --stage one|20|200|full --run-id NAME [--gpus 1|0,1|0
 Default is persistent nohup/setsid. --gpus chooses CUDA_VISIBLE_DEVICES;
 --memory-mode other than uniform is a G1 diagnostic intervention (memory_probe.py)
 and never replaces the baseline; uniform reproduces the upstream memory rule.
-MODE: uniform|none|recent|oracle|foreign|current|shuffle|reverse|black.
+MODE: uniform|none|recent|oracle|oracle_distinct|foreign|current|shuffle|reverse|black.
 --prompt-arm other than none (prompt_arms.py) adds fixed text at scheduled decision
 calls; it is a text arm (ADR 0002), reported separately from the memory modes.
 --sim-gpu-ids supplies Habitat EGL device IDs (default rank-local IDs).
@@ -128,7 +128,7 @@ IFS=',' read -r -a gpu_list <<< "$gpus"
 [[ "$procs_per_gpu" =~ ^[1-9][0-9]*$ ]] || { echo '--procs-per-gpu must be a positive integer' >&2; exit 2; }
 [[ $launcher == procs || $procs_per_gpu == 1 ]] || { echo 'Several processes per GPU need --launcher procs' >&2; exit 2; }
 [[ -n "$run_id" && "$run_id" =~ ^[A-Za-z0-9_.-]+$ && "$run_id" != '.' && "$run_id" != '..' ]] || { echo 'A safe --run-id is required' >&2; exit 2; }
-[[ "$memory_mode" =~ ^(uniform|none|recent|oracle|foreign|current|shuffle|reverse|black)$ ]] || { echo 'Invalid --memory-mode' >&2; exit 2; }
+[[ "$memory_mode" =~ ^(uniform|none|recent|oracle|oracle_distinct|foreign|current|shuffle|reverse|black)$ ]] || { echo 'Invalid --memory-mode' >&2; exit 2; }
 [[ "$memory_seed" =~ ^[0-9]+$ ]] || { echo '--memory-seed must be a non-negative integer' >&2; exit 2; }
 [[ "$prompt_arm" =~ ^[A-Za-z0-9_]+$ ]] || { echo 'Invalid --prompt-arm' >&2; exit 2; }
 [[ "$renderer" =~ ^(gpu|llvmpipe)$ ]] || { echo '--renderer must be gpu or llvmpipe' >&2; exit 2; }

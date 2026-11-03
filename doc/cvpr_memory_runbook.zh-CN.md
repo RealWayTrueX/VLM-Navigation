@@ -2,7 +2,7 @@
 
 [English](cvpr_memory_runbook.md) | 简体中文
 
-这份手册写给用自己的账号在集群上运行 CVPR 2027 记忆研究（“What Does a Video-LLM Navigator Read from Its Memory?”）作业的组员。所有东西都在你自己的文件夹里下载和搭建，不读取其他组员文件夹里的任何东西。在 `hpc-madar` 分支上工作，每一步之前先 `git pull`；新步骤的代码写好后会补进这里。结果发回给 Fangming，由他记录。论文截稿是 11 月 16 日（AoE），所以第 5 步的全量运行最好在 11 月 8 日左右完成。
+这份手册写给用自己的账号在集群上运行 CVPR 2027 记忆研究（“What Does a Video-LLM Navigator Read from Its Memory?”）作业的组员。A 部分（第 3–6 步）运行第二个导航器 LightNav-0；B 部分（第 7–9 步）运行 StreamVLN。所有东西都在你自己的文件夹里下载和搭建，不读取其他组员文件夹里的任何东西。在 `hpc-madar` 分支上工作，每一步之前先 `git pull`；新步骤的代码写好后会补进这里。结果发回给 Fangming，由他记录。论文截稿是 11 月 16 日（AoE），所以第 5 步和第 8 步的全量运行最好在 11 月 8 日左右完成。
 
 论文还缺什么，以及各部分的状态：
 
@@ -10,16 +10,16 @@
 | --- | --- | --- |
 | StreamVLN 记忆阶梯，H200 上全部 9 个条件 | 已完成（HPC 记录，M1–M3） | 汇总在 `doc/analysis/g1_h200_ladder.json` |
 | 第二个导航器：LightNav-0 在 7 个记忆条件下 | 下面第 1–6 步 | **可以开始**（[方案](experiments/2026-11-03_lightnav_memory.zh-CN.md)） |
-| StreamVLN：必须选不同帧的真实路线挑帧 | 一次全量 | 代码待补 |
-| StreamVLN：删除记忆下的隐藏状态探针 | 一次带状态导出的运行 | 代码待补 |
-| StreamVLN：训练时随机去掉记忆块 | 两次 LoRA 训练，在三分之一回合上测试 | 代码待补 |
+| StreamVLN：必须选不同帧的真实路线挑帧 | 第 7–9 步（B 部分） | **可以开始**（[方案](experiments/2026-11-03_streamvln_memory_additions.zh-CN.md)） |
+| StreamVLN：删除记忆下的隐藏状态探针 | 第 7–9 步（B 部分），同一批运行 | **可以开始** |
+| StreamVLN：训练时随机去掉记忆块 | 两次 LoRA 训练及其测试 | 截稿前不做（列为后续工作） |
 
 ## 1. 需要什么
 
 - 你自己的、能向 `gpu` 分区提交作业的集群账号，以及 `--account` 用的项目账号名。
 - 这个 GitHub 私有仓库的访问权限（组员都有；其他人请仓库所有者邀请），以及在集群登录节点上克隆它的方式：在你的 GitHub 账号里添加 SSH 密钥，或者用 `gh auth login` 或个人访问令牌走 HTTPS。
 - 用你自己的许可下载的 Habitat 版 Matterport3D 场景：签署 Matterport3D 使用条款后会拿到 `download_mp.py`，运行 `python download_mp.py --task habitat -o SCENES` 并解压，使 `SCENES/mp3d/<house>/<house>.glb` 存在。只用到 val-unseen 的 11 栋房子：2azQ1b91cZZ、8194nk5LbLH、EU6Fwq7SyZv、QUCTc6BB5sX、TbHJrupSAjP、X7HyMhZNoso、Z6MFQCViBuw、oLBMNvg9in8、pLe4wQe7qrG、x8F5xyUWy9e、zsNo4HB9uLZ。
-- 一个 micromamba 可执行文件（单个文件；见 micromamba 文档），以及约 40 GB 磁盘，放环境、9 GB 的检查点和输出。
+- 一个 micromamba 可执行文件（单个文件；见 micromamba 文档），以及约 40 GB 磁盘，放环境、9 GB 的检查点和输出（B 部分另需 StreamVLN 的环境和权重）。
 
 ## 2. 代码和变量
 
@@ -49,7 +49,7 @@ sub() { sbatch --account=$ACCOUNT --partition=gpu --gres=gpu:1 --cpus-per-task=4
 
 每个作业都在这份克隆的根目录提交：作业脚本从那里找记忆条件的代码。除非和 Fangming 商量好，不要在集群上提交（commit）或推送（push）。
 
-## 3. 搭建运行环境（只需一次，约一小时）
+## 3. A 部分：搭建 LightNav-0 运行环境（只需一次，约一小时）
 
 ```bash
 bash integrations/lightnav/setup_runtime.sh 2>&1 | tee $LOGS/setup_runtime.log
@@ -57,7 +57,7 @@ bash integrations/lightnav/setup_runtime.sh 2>&1 | tee $LOGS/setup_runtime.log
 
 在能上网的登录节点上运行。它会检查 `VLN_SCENES_DIR` 里有这 11 栋房子，克隆固定版本的 LightNav-0 并生成打过补丁的副本 `repo-mem`，搭好两个环境，下载固定版本的检查点，并下载官方 R2R-CE v1-3 回合数据——它必须和本项目用的数据 SHA-256 一致。日志以 `1839 episodes` 和 `done` 结尾就是成功。如果 Google Drive 拒绝自动下载，就从 VLN-CE 的数据页面手动下载 `R2R_VLNCE_v1-3.zip`，放进 `$LIGHTNAV_ROOT/data/archives/`，再运行一次脚本。
 
-## 4. 冒烟测试（约 30 分钟）
+## 4. A 部分：冒烟测试（约 30 分钟）
 
 每个条件跑分片 0 的前 10 个回合：
 
@@ -75,7 +75,7 @@ python3 scripts/analyze_lightnav_memory.py --baseline nocache=$LIGHTNAV_OUTPUTS/
 
 把打印的表格和每个作业的运行时间（`sacct -j JOBID -o JobID,Elapsed,NodeList`）发回来。10 个回合说明不了条件之间的差别；冒烟测试只是确认每条路径都能跑通，以及不用缓存时一个回合要多久。
 
-## 5. 全量运行
+## 5. A 部分：全量运行
 
 七个条件，每个 9 片（共 63 个作业）。`standard` 是原样的 LightNav-0（带缓存）：它说明你的运行环境复现了 LN-R 记录，也说明去掉缓存会带来什么变化。
 
@@ -98,7 +98,7 @@ rm -r $LIGHTNAV_OUTPUTS/full_removed/shard_3 && sub removed 3 9 full_removed -1 
 for m in standard nocache removed current black shuffle reverse; do printf '%-8s ' $m; cat $LIGHTNAV_OUTPUTS/full_$m/shard_*/results.jsonl | wc -l; done
 ```
 
-## 6. 分析，以及要发回什么
+## 6. A 部分：分析，以及要发回什么
 
 ```bash
 runs=(); for m in removed current black shuffle reverse; do runs+=(--run $m=$LIGHTNAV_OUTPUTS/full_$m); done
@@ -109,7 +109,76 @@ python3 scripts/analyze_lightnav_memory.py --baseline nocache=$LIGHTNAV_OUTPUTS/
 
 发回 `lightnav_memory_report.json`、`lightnav_memory_table.md` 和作业清单（`sacct -u $USER -S 2026-11-03 -o JobID,JobName%30,State,Elapsed,NodeList`）。这两个文件只含汇总数字。输出本身留在集群上，不要提交到仓库。
 
-## 7. 规则
+## 7. B 部分：搭建 StreamVLN 运行环境（只需一次，几个小时）
+
+B 部分运行论文的主导航器 StreamVLN（[方案](experiments/2026-11-03_streamvln_memory_additions.zh-CN.md)），可以和 A 部分同时进行。在你的克隆里新建 `.local/paths.env`（git 会忽略它），把占位符换成你自己的值：
+
+```bash
+export VLN_RUNTIME_ROOT=/your/folder/vln-runtime
+export VLN_ENV_PREFIX="$VLN_RUNTIME_ROOT/envs/streamvln"
+export VLN_STREAMVLN_ROOT="$VLN_RUNTIME_ROOT/src/StreamVLN"
+export VLN_MAMBA_EXE=/path/to/micromamba
+export MAMBA_ROOT_PREFIX=/your/folder/micromamba
+export VLN_SLURM_ACCOUNT=your-project-account
+export VLN_SLURM_EXCLUDE=gpu-0912-03,gpu-0912-04,gpu-0913-01
+# 系统的 libstdc++ 比环境里的旧；不加这几行，Habitat 会报 "GLIBCXX_3.4.30 not found"。
+case ":${LD_PRELOAD:-}:" in
+  *":$VLN_ENV_PREFIX/lib/libstdc++.so.6:"*) ;;
+  *) export LD_PRELOAD="$VLN_ENV_PREFIX/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}" ;;
+esac
+```
+
+然后在登录节点上，按[复现指南](reproduce_final_system.zh-CN.md)第 1 步和 `integrations/streamvln/README.md` 的说明：
+
+```bash
+source scripts/activate.sh
+mkdir -p "$VLN_RUNTIME_ROOT/data" && ln -s "$VLN_SCENES_DIR" "$VLN_RUNTIME_ROOT/data/scene_datasets"   # 你自己的 Matterport3D 场景
+python scripts/bootstrap_legacy.py
+bash integrations/streamvln/scripts/setup_env.sh
+source scripts/activate.sh
+python integrations/streamvln/scripts/prepare_data.py
+python integrations/streamvln/scripts/prepare_weights.py
+bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 01:00:00 -- --stage 20 --run-id check20 --procs-per-gpu 3
+```
+
+最后一行是检查：20 个回合都要完成，且没有技术错误（`cat $VLN_RUNTIME_ROOT/outputs/check20/rank_*.jsonl | grep -c '"completed"'` 输出 20）。这次的分数没有意义。
+
+## 8. B 部分：全量运行
+
+```bash
+export VLN_HIDDEN_STATE_LAYERS=28   # 记录探针读取的隐藏状态；解码不变
+bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 06:00:00 -- --stage full --run-id cvpr_uniform --procs-per-gpu 3
+bash scripts/submit_legacy_slurm.sh --gpus-per-job 2 --cpus-per-gpu 12 --time 12:00:00 -- --stage full --run-id cvpr_none --procs-per-gpu 3 --memory-mode none
+unset VLN_HIDDEN_STATE_LAYERS
+bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 06:00:00 -- --stage full --run-id cvpr_oracle_distinct --procs-per-gpu 3 --memory-mode oracle_distinct
+```
+
+`cvpr_uniform` 和 `cvpr_oracle_distinct` 在一块 H200 上各约 4 小时，`cvpr_none` 在两块上约 8 小时（它的回合大多走到步数上限）。作业在跑完所有回合之前结束时，用同一条命令、在 `--` 后面加上 `--resume` 重新提交（`cvpr_uniform` 和 `cvpr_none` 要先再 export 一次 `VLN_HIDDEN_STATE_LAYERS=28`）。不要因为结果而重跑任何运行。每个运行有 1,839 个完成的回合时才算完整：
+
+```bash
+for r in cvpr_uniform cvpr_none cvpr_oracle_distinct; do printf '%-22s ' $r; cat $VLN_RUNTIME_ROOT/outputs/$r/rank_*.jsonl | grep -c '"completed"'; done
+```
+
+## 9. B 部分：分析，以及要发回什么
+
+在登录节点上、激活的环境里运行；`export_probe_gate.py` 需要 scikit-learn（环境里没有的话，`pip install scikit-learn` 装进这个环境）。
+
+```bash
+source scripts/activate.sh
+O=$VLN_RUNTIME_ROOT/outputs; A=$WORK/cvpr_analysis; mkdir -p $A
+python scripts/analyze_memory_probe.py --baseline-run $O/cvpr_uniform --probe-run $O/cvpr_oracle_distinct --output-dir $A/oracle_distinct
+python scripts/analyze_memory_probe.py --baseline-run $O/cvpr_uniform --probe-run $O/cvpr_none --output-dir $A/none
+python scripts/summarize_memory_ladder.py $A/oracle_distinct/report.json $A/none/report.json --output $A/streamvln_additions.json | tee $A/streamvln_additions.md
+python scripts/probe_geometry.py --own-outcomes --probe-run $O/cvpr_uniform --data-root $VLN_RUNTIME_ROOT/data --output $A/geometry_uniform.json
+python scripts/probe_geometry.py --own-outcomes --probe-run $O/cvpr_none --data-root $VLN_RUNTIME_ROOT/data --output $A/geometry_none.json
+python scripts/export_probe_gate.py --geometry $A/geometry_uniform.json --output $A/probe_uniform_l28.npz
+python scripts/probe_memory_transfer.py --probe $A/probe_uniform_l28.npz --condition standard=$A/geometry_uniform.json \
+  --condition removed=$A/geometry_none.json --output $A/probe_memory_transfer.json
+```
+
+发回 `streamvln_additions.json`、`streamvln_additions.md`、`probe_memory_transfer.json`、`probe_uniform_l28.json`（各房子的探针报告）、作业清单，以及 `cvpr_uniform` 的逐回合结果（`$O/cvpr_uniform/rank_*.jsonl`），用来和之前的 H200 基线逐回合核对。其他东西都留在集群上。
+
+## 10. 规则
 
 - 不在集群上改代码；改动都通过这个仓库。
 - 方案已在实验记录里定好：不因结果增加、删去或重跑任何条件。

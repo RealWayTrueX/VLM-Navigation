@@ -47,6 +47,12 @@ MODES = {
                        'remaining slots filled from the uniform frames. Diagnostic upper bound only.',
         'injects_memory': True, 'source': 'own_history', 'uses_reference_path': True,
         'renders_extra_views': False},
+    'oracle_distinct': {
+        'description': 'As oracle, but no slot may hold a uniform frame: route anchors are searched among the '
+                       'other earlier observations, and remaining slots are filled from the frames halfway '
+                       'between uniform frames, then the nearest others. Diagnostic upper bound only.',
+        'injects_memory': True, 'source': 'own_history', 'uses_reference_path': True,
+        'renders_extra_views': False},
     'foreign': {
         'description': 'RGB of the 8 memory slots replaced by views rendered along the reference path of a '
                        'different episode in the same scene (different route, goal at least 3 m away). '
@@ -188,7 +194,7 @@ def evenly_spaced_subset(items, count):
 
 
 def oracle_indices(session_start, count, positions, yaws, reference_path, fallback,
-                   radius=ORACLE_RADIUS_M):
+                   radius=ORACLE_RADIUS_M, exclude=()):
     """Route-anchored selection from the agent's own frames [0, session_start).
 
     ``positions[i]``/``yaws[i]`` describe the agent when observation i was taken.
@@ -196,15 +202,19 @@ def oracle_indices(session_start, count, positions, yaws, reference_path, fallba
     ``radius`` metres (3D) whose heading best aligns with the route direction,
     ties broken by distance and then by the earlier frame. Anchors that exceed
     ``count`` are thinned evenly; missing slots are filled from ``fallback``
-    (the uniform frames) in order. The result is chronological.
+    (the uniform frames) in order. Frames in ``exclude`` are never chosen.
+    The result is chronological.
     """
     if len(positions) < session_start or len(yaws) < session_start:
         raise ValueError('Agent states are missing for earlier observations')
     node_yaws = route_yaws(reference_path)
+    excluded = set(exclude)
     anchors = []
     for node, node_yaw in zip(reference_path, node_yaws):
         best, best_score = None, None
         for index in range(session_start):
+            if index in excluded:
+                continue
             distance = _distance(positions[index], node)
             if distance > radius:
                 continue
@@ -218,12 +228,27 @@ def oracle_indices(session_start, count, positions, yaws, reference_path, fallba
     for index in fallback:
         if len(chosen) >= count:
             break
-        if index not in chosen:
+        if index not in chosen and index not in excluded:
             chosen.append(index)
     if len(chosen) != count:
         raise ValueError('Oracle memory could not fill every memory slot')
     return sorted(chosen), {'anchor_steps': sorted(anchors), 'anchor_count': len(anchors),
                             'route_nodes': len(reference_path), 'radius_m': radius}
+
+
+def distinct_oracle_indices(session_start, count, positions, yaws, reference_path, uniform,
+                            radius=ORACLE_RADIUS_M):
+    """``oracle_indices`` that never repeats a uniform frame (mode ``oracle_distinct``).
+
+    Route anchors come from the other earlier frames; missing slots are filled from
+    the frames halfway between consecutive uniform frames, then from the remaining
+    frames nearest to that grid, earlier first.
+    """
+    stride = max(1, session_start // max(1, len(uniform)))
+    grid = [u + stride // 2 for u in uniform if u + stride // 2 < session_start]
+    rest = sorted(range(session_start), key=lambda i: (min((abs(i - g) for g in grid), default=0), i))
+    return oracle_indices(session_start, count, positions, yaws, reference_path, grid + rest,
+                          radius=radius, exclude=uniform)
 
 
 def polyline_samples(path, count):

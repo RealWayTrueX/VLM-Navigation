@@ -46,7 +46,7 @@ class SelectionRules(unittest.TestCase):
         self.assertTrue(all(mp.mode_spec(m)['injects_memory'] for m in mp.FORMAT_PRESERVING_NULLS + mp.ORDER_CONTROLS))
 
     def test_modes_are_explicit_and_only_uniform_is_not_diagnostic(self):
-        self.assertEqual(set(mp.MODES), {'uniform', 'none', 'recent', 'oracle', 'foreign',
+        self.assertEqual(set(mp.MODES), {'uniform', 'none', 'recent', 'oracle', 'oracle_distinct', 'foreign',
                                          'current', 'shuffle', 'reverse', 'black'})
         self.assertFalse(mp.is_diagnostic('uniform'))
         self.assertTrue(all(mp.is_diagnostic(m) for m in mp.MODES if m != 'uniform'))
@@ -100,6 +100,32 @@ class SelectionRules(unittest.TestCase):
         self.assertEqual(info['anchor_count'], 8)
         with self.assertRaises(ValueError):
             mp.oracle_indices(32, 8, positions[:10], yaws[:10], path, mp.uniform_indices(32, 8))
+
+    def test_distinct_oracle_never_uses_a_uniform_frame(self):
+        path = [[0, 0, 0], [0, 0, -4], [4, 0, -4]]
+        positions = [[0, 0, 10.0]] * 32
+        yaws = [0.0] * 32
+        positions[4], yaws[4] = [0.1, 0, 0], 0.0            # best anchor of node 0, but a uniform frame
+        positions[5], yaws[5] = [0.5, 0, 0], 0.0            # second best: the distinct pick takes it
+        positions[17], yaws[17] = [0, 0, -4.5], mp.yaw_from_direction(1, 0)
+        uniform = mp.uniform_indices(32, 8)
+        plain, _ = mp.oracle_indices(32, 8, positions, yaws, path, uniform)
+        self.assertIn(4, plain)
+        chosen, info = mp.distinct_oracle_indices(32, 8, positions, yaws, path, uniform)
+        self.assertEqual(info['anchor_steps'], [5, 17])
+        self.assertEqual(len(chosen), 8)
+        self.assertEqual(chosen, sorted(chosen))
+        self.assertFalse(set(chosen) & set(uniform))
+        self.assertEqual(set(chosen) - {5, 17}, {2, 6, 10, 14, 18, 22})   # the grid halfway between uniform frames
+
+    def test_distinct_oracle_fills_from_the_nearest_frames_when_the_grid_runs_out(self):
+        positions = [[0, 0, 10.0]] * 64
+        yaws = [0.0] * 64
+        uniform = mp.uniform_indices(64, 8)
+        chosen, info = mp.distinct_oracle_indices(64, 8, positions, yaws, [[0, 0, 0]], uniform)
+        self.assertEqual(info['anchor_count'], 0)
+        self.assertEqual(chosen, [4, 12, 20, 28, 36, 44, 52, 60])
+        self.assertEqual(mp.mode_spec('oracle_distinct')['uses_reference_path'], True)
 
     def test_polyline_samples_follow_arc_length_from_the_route_start(self):
         samples = mp.polyline_samples([[0, 0, 0], [0, 0, -4], [4, 0, -4]], 8)

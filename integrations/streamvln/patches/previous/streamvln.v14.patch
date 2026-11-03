@@ -1,0 +1,1163 @@
+diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
+index d0e8499..c8f78a8 100644
+--- a/streamvln/streamvln_eval.py
++++ b/streamvln/streamvln_eval.py
+@@ -8,6 +8,25 @@ import copy
+ import json
+ import random
+ import argparse
++import builtins
++import socket
++import time
++import traceback
++from pathlib import Path
++import imageio.v2 as imageio
++from PIL import ImageDraw
++import textwrap
++
++from eval_support import (append_jsonl, atomic_json, completed_keys, episode_key,
++                          stable_seed, load_manifest, valid_completed, error_type, utc_now, fingerprint, scene_grouped_keys)
++from eval_support import gate_settings as recorded_gate_settings
++import memory_probe
++import prompt_arms
++import stop_gate
++import lookback
++import collision_recovery
++import warmup
++import mirror_ensemble
+ import itertools
+ import quaternion
+ import transformers
+@@ -52,7 +71,7 @@ class VLNEvaluator:
+         args: argparse.Namespace = None,
+     ):
+         self.args = args
+-        self.device = torch.device('cuda')
++        self.device = torch.device('cuda', args.local_rank)
+         self.split = split
+         self.env_num = env_num
+         self.save_video = args.save_video
+@@ -66,6 +85,7 @@ class VLNEvaluator:
+         with habitat.config.read_write(self.config):
+             # self.config.habitat.task.measurements.success.success_distance=3.0
+             self.config.habitat.dataset.split = self.split
++            self.config.habitat.simulator.habitat_sim_v0.gpu_device_id = args.sim_gpu_id
+             self.config.habitat.task.measurements.update(
+                 {
+                     "top_down_map": TopDownMapMeasurementConfig(
+@@ -184,200 +204,787 @@ class VLNEvaluator:
+         )
+         return transformation_matrix
+ 
++    def _episode_identity(self, episode):
++        return {'scene_id': episode.scene_id, 'episode_id': str(episode.episode_id),
++                'instruction_id': getattr(episode.instruction, 'instruction_id', None)}
++
++    def _record_identity(self):
++        return {key: self.active_episode[key] for key in
++                ('run_id', 'config_fingerprint', 'episode_key', 'scene_id',
++                 'episode_id', 'instruction_id', 'seed', 'rank')}
++
++    @staticmethod
++    def _agent_state(env):
++        state = env.sim.get_agent_state()
++        return {'position': state.position.tolist(),
++                'rotation_wxyz': quaternion.as_float_array(state.rotation).tolist()}
++
++    def _write_video(self, observations, metrics, instruction, step, action):
++        frame = observations_to_image({'rgb': observations['rgb']}, metrics)
++        canvas = Image.fromarray(frame)
++        draw = ImageDraw.Draw(canvas)
++        lines = textwrap.wrap(instruction, width=100)
++        caption = '\n'.join(lines + [f'Step {step} | {action} | playback 6 fps (not real time)'])
++        draw.rectangle((0, 0, canvas.width, 16 * (len(lines) + 2)), fill='black')
++        draw.multiline_text((5, 5), caption, fill='white', spacing=3)
++        frame = np.asarray(canvas)
++        if self.memory_display is not None:
++            # Display only: shows which memory frames the model received.
++            thumbs, labels, title = self.memory_display
++            frame = np.concatenate([frame, memory_probe.render_memory_strip(
++                frame.shape[1], thumbs, labels, title)], axis=0)
++        self.video_writer.append_data(frame)
++
++    def _render_donor_views(self, env, reference_path):
++        """Render RGB at another episode's route poses, then verify the agent pose is restored."""
++        before = env.sim.get_agent_state()
++        position = np.array(before.position, dtype=np.float64, copy=True)
++        rotation = quaternion.as_float_array(before.rotation).copy()
++        started = time.perf_counter()
++        tensors, thumbs = [], []
++        for sample in memory_probe.polyline_samples(reference_path, self.num_history):
++            view = env.sim.get_observations_at(
++                np.asarray(sample['position'], dtype=np.float32),
++                quaternion.from_rotation_vector([0.0, sample['yaw'], 0.0]), keep_agent_at_new_pose=False)
++            if view is None or 'rgb' not in view:
++                raise RuntimeError('memory_probe_render_failed: donor view could not be rendered')
++            image = Image.fromarray(view['rgb']).convert('RGB')
++            tensors.append(self.image_processor.preprocess(images=image, return_tensors='pt')['pixel_values'][0])
++            thumbs.append(memory_probe.thumbnail(view['rgb']))
++        after = env.sim.get_agent_state()
++        error = max(float(np.max(np.abs(np.asarray(after.position, dtype=np.float64) - position))),
++                    float(np.max(np.abs(quaternion.as_float_array(after.rotation) - rotation))))
++        if error > 1e-5:
++            raise RuntimeError(f'memory_probe_render_moved_agent: pose restore error {error}')
++        return tensors, thumbs, {'render_seconds': time.perf_counter() - started,
++                                 'pose_restore_max_abs_error': error}
++
++    def _decision_logprobs(self, outputs):
++        """Log-probabilities behind one greedy generation; diagnostic only, decoding is unchanged."""
++        logits = getattr(outputs, 'logits', None)
++        if not logits:
++            return None
++        steps = [torch.log_softmax(step[0].float(), dim=-1) for step in logits]
++        generated = outputs.sequences[0, -len(steps):].tolist()
++        first = steps[0]
++        top = torch.topk(first, 5)
++        # The reply starts with the chat header '<|im_start|>assistant\n', so 'action_first_token'
++        # (kept as in v4) is read at the header; 'action_at_first_action' is read where the first action is.
++        position = self._first_action_position(generated)
++        return {'action_first_token': {action: float(first[ids[0]]) for action, ids in self.action_token_ids.items()},
++                'generated_token_ids': generated,
++                'generated_token_logprobs': [float(step[token]) for step, token in zip(steps, generated)],
++                'first_top5': [[int(index), float(value)] for value, index in zip(top.values.tolist(), top.indices.tolist())],
++                'first_action_position': position,
++                'action_at_first_action': None if position is None else
++                    {action: float(steps[position][ids[0]]) for action, ids in self.action_token_ids.items()}}
++
++    def _register_hidden_hooks(self):
++        """Keep the last position of every forward call at the chosen decoder layers of the language model."""
++        count = self.model.config.num_hidden_layers
++        stacks = [module for name, module in self.model.named_modules()
++                  if isinstance(module, torch.nn.ModuleList) and len(module) == count and 'vision' not in name]
++        if len(stacks) != 1:
++            raise RuntimeError(f'hidden-state probe: expected one decoder stack of {count} layers, found {len(stacks)}')
++        self.hidden_calls = {layer: [] for layer in self.hidden_layers}
++        for layer in self.hidden_layers:
++            def hook(module, inputs, output, layer=layer):
++                hidden = output[0] if isinstance(output, tuple) else output
++                self.hidden_calls[layer].append(hidden[0, -1].detach().to(torch.float16).cpu())
++            stacks[0][layer - 1].register_forward_hook(hook)
++
++    def _keep_hidden(self, step_id, logprobs):
++        """Store the hidden states of the forward call that generated the first action token."""
++        position = (logprobs or {}).get('first_action_position')
++        calls = len(self.hidden_calls[self.hidden_layers[0]])
++        generated = len((logprobs or {}).get('generated_token_ids') or [])
++        if position is None or calls != generated:
++            self.hidden_episode['skipped'].append(step_id)  # no action token, or other forward calls seen
++            self.stop_gate.observe(step_id, None)
++            return
++        self.hidden_episode['steps'].append(step_id)
++        for layer in self.hidden_layers:
++            self.hidden_episode[layer].append(self.hidden_calls[layer][position].numpy())
++        if self.stop_gate.probe:
++            layer = self.stop_gate.probe['layer']
++            self.stop_gate.observe(step_id, self.hidden_calls[layer][position].numpy().astype(np.float32))
++
++    def _save_hidden(self, key):
++        name = re.sub(r'[^A-Za-z0-9_.-]+', '_', key)[-150:]
++        arrays = {'steps': np.array(self.hidden_episode['steps'], dtype=np.int32),
++                  'skipped': np.array(self.hidden_episode['skipped'], dtype=np.int32)}
++        for layer in self.hidden_layers:
++            values = self.hidden_episode[layer]
++            arrays[f'layer{layer}'] = np.stack(values) if values else np.zeros((0, 0), dtype=np.float16)
++        np.savez(self.hidden_dir / f'{name}.npz', episode_key=np.array(key), **arrays)
++
++    def _first_action_position(self, generated):
++        """Index of the first generated action token, or None if the reply has none."""
++        action_tokens = {ids[0] for ids in self.action_token_ids.values()}
++        return next((index for index, token in enumerate(generated) if token in action_tokens), None)
++
++    def _stop_alternatives(self, outputs, mirrored=False):
++        """Movement log-probabilities where the reply generated STOP; None if it generated no STOP token.
++
++        A mirrored-world reply's TURN LEFT and TURN RIGHT are exchanged back."""
++        logits = getattr(outputs, 'logits', None)
++        if not logits:
++            return None
++        generated = outputs.sequences[0, -len(logits):].tolist()
++        stop_token = self.action_token_ids['STOP'][0]
++        if stop_token not in generated:
++            return None  # the invalid-output rule's STOP, or STOP spelled by other tokens
++        step = torch.log_softmax(logits[generated.index(stop_token)][0].float(), dim=-1)
++        mapping = mirror_ensemble.MIRROR_ACTION if mirrored else {}
++        return {mapping.get(self.actions2idx[action][0], self.actions2idx[action][0]): float(step[ids[0]])
++                for action, ids in self.action_token_ids.items() if action != 'STOP'}
++
++    def _swap_model_slot(self, idx, state):
++        """Install another conversation's per-env input cache in the model; returns the one it replaces."""
++        replaced = (self.model.curr_t[idx], self.model.cache[idx])
++        self.model.curr_t[idx], self.model.cache[idx] = state
++        return replaced
++
++    def _mirror_reply_ids(self, ids):
++        """A reply's token ids with TURN LEFT and TURN RIGHT exchanged."""
++        left, right = self.action_token_ids['←'][0], self.action_token_ids['→'][0]
++        swap = {left: right, right: left}
++        return torch.tensor([[swap.get(token, token) for token in ids[0].tolist()]], dtype=ids.dtype, device=ids.device)
++
++    @staticmethod
++    def _drop_reply(past_key_values, reply, inputs):
++        """The generation cache without the reply it generated, so that another reply can take its place.
++
++        The cache holds the call's input positions and every generated token but the last; ``inputs`` is the
++        model's own record of the conversation's input embeddings, which must end where the reply begins."""
++        if hasattr(past_key_values, 'get_seq_length'):
++            length = past_key_values.get_seq_length() - reply.shape[1] + 1
++        else:
++            length = past_key_values[0][0].shape[-2] - reply.shape[1] + 1
++        if inputs is not None and inputs.shape[1] != length:
++            raise ValueError(f'mirror_ensemble_cache_mismatch: {length} cached positions before the reply, '
++                             f'{inputs.shape[1]} input positions')
++        if hasattr(past_key_values, 'crop'):
++            past_key_values.crop(length)
++            return past_key_values
++        # The legacy tuple holds a pair for every decoder layer of the configuration, and the pairs of layers
++        # that never ran stay empty lists: StreamVLN's config.json names 32 layers in a leftover text_config,
++        # its model has 28.
++        return tuple(tuple(tensor if isinstance(tensor, list) else tensor[..., :length, :] for tensor in layer)
++                     for layer in past_key_values)
++
++    def _memory_indices(self, mode, session_start, trajectory, episode):
++        """Which own frames fill the memory slots (geometry slots for foreign/black)."""
++        uniform = memory_probe.uniform_indices(session_start, self.num_history, self.num_future_steps)
++        extra = {}
++        if mode in ('uniform', 'foreign', 'black'):
++            indices = uniform
++        elif mode == 'recent':
++            indices = memory_probe.recent_indices(session_start, len(uniform))
++        elif mode == 'current':
++            indices = memory_probe.current_indices(session_start, len(uniform))
++        elif mode == 'shuffle':
++            indices = memory_probe.shuffled_indices(uniform, self.active_episode['seed'], session_start,
++                                                    self.args.memory_seed)
++            extra['memory_seed'] = int(self.args.memory_seed)
++        elif mode == 'reverse':
++            indices = memory_probe.reversed_indices(uniform)
++        elif mode == 'oracle':
++            states = trajectory[:session_start]
++            indices, extra = memory_probe.oracle_indices(
++                session_start, len(uniform), [s['position'] for s in states],
++                [memory_probe.yaw_from_rotation_wxyz(s['rotation_wxyz']) for s in states],
++                episode.reference_path, uniform)
++            extra['uniform_overlap'] = len(set(indices) & set(uniform))
++        else:
++            raise ValueError(f'Memory mode {mode} does not select own frames')
++        if self.num_history is not None and len(indices) != self.num_history:
++            raise ValueError(f'memory_probe_slot_mismatch: {len(indices)} frames for {self.num_history} memory slots')
++        return indices, extra
++
+     def config_env(self) -> Env:
+-        env = Env(config=self.config)
+-        # env.episodes = env.episodes[0:1]
+-        return env
++        dataset = habitat.make_dataset(self.config.habitat.dataset.type,
++                                       config=self.config.habitat.dataset)
++        by_key = {}
++        for episode in dataset.episodes:
++            key = episode_key(self._episode_identity(episode), *self.key_space)
++            if key in by_key:
++                raise ValueError(f'Duplicate dataset episode key: {key}')
++            by_key[key] = episode
++        missing = set(self.manifest_keys) - set(by_key)
++        if missing:
++            raise ValueError(f'Manifest episodes absent from loaded Habitat dataset: {sorted(missing)}')
++        # Partition before Env construction so this rank never opens another
++        # rank's scene just to initialize the environment.
++        pending_keys = [key for key in self.rank_keys if key not in self.done_keys]
++        self.execution_keys = scene_grouped_keys(pending_keys)
++        # Foreign-memory donors depend only on the annotation, never on run order.
++        self.memory_donors = {}
++        if self.args.memory_mode == 'foreign':
++            routes = {}
++            for key, episode in by_key.items():
++                routes.setdefault(json.loads(key)[2], []).append(
++                    (key, episode.reference_path, episode.goals[0].position))
++            for key in self.execution_keys:
++                episode = by_key[key]
++                donor = memory_probe.select_donor(key, episode.reference_path, episode.goals[0].position,
++                                                  routes[json.loads(key)[2]])
++                if donor is None:
++                    raise ValueError(f'memory_probe_no_foreign_donor for {key}')
++                self.memory_donors[key] = {'donor_key': donor[0], 'reference_path': donor[1]}
++        # Group this rank's remaining workload for scene reuse. The original
++        # manifest/rank membership and the per-key seed protocol are unchanged.
++        atomic_json(Path(self.output_path) / f'rank_{self.rank}_execution.json', {
++            'rank': self.rank, 'timestamp': utc_now(),
++            'config_fingerprint': self.signature,
++            'order_protocol': 'canonical_scene_sorted_then_stable_manifest_order',
++            'assigned_manifest_keys': self.rank_keys,
++            'pending_manifest_keys': pending_keys,
++            'planned_execution_keys': self.execution_keys,
++            'memory_probe': memory_probe.mode_spec(self.args.memory_mode),
++            'memory_donors': {key: value['donor_key'] for key, value in self.memory_donors.items()}})
++        dataset.episodes = [by_key[key] for key in self.execution_keys]
++        if not dataset.episodes:
++            return None
++        return Env(config=self.config, dataset=dataset)
+ 
+     def eval_action(self, idx) -> None:
++        metadata = json.loads((Path(self.output_path) / 'run_metadata.json').read_text())
++        self.run_id = metadata['run_id']
++        self.signature = metadata['config_fingerprint']
++        # Runs created before the memory probe have no memory_mode: upstream uniform.
++        recorded_mode = metadata.get('identity', {}).get('parameters', {}).get(
++            'memory_mode', memory_probe.DEFAULT_MODE)
++        if recorded_mode != self.args.memory_mode:
++            raise ValueError(f'memory_mode {self.args.memory_mode} differs from run metadata ({recorded_mode})')
++        recorded_seed = metadata.get('identity', {}).get('parameters', {}).get('memory_seed', 0)
++        if int(recorded_seed) != int(self.args.memory_seed):
++            raise ValueError(f'memory_seed {self.args.memory_seed} differs from run metadata ({recorded_seed})')
++        recorded_arm = metadata.get('identity', {}).get('parameters', {}).get('prompt_arm', prompt_arms.DEFAULT_ARM)
++        if recorded_arm != self.args.prompt_arm:
++            raise ValueError(f'prompt_arm {self.args.prompt_arm} differs from run metadata ({recorded_arm})')
++        gate_settings = recorded_gate_settings(self.args) or {'mode': stop_gate.DEFAULT_MODE}
++        recorded_gate = metadata.get('identity', {}).get('parameters', {}).get(
++            'stop_gate', {'mode': stop_gate.DEFAULT_MODE})
++        if recorded_gate.get('mode') != self.args.stop_gate or (
++                self.args.stop_gate != stop_gate.DEFAULT_MODE and recorded_gate != gate_settings):
++            raise ValueError(f'stop gate {gate_settings} differs from run metadata ({recorded_gate})')
++        client = None
++        if self.args.stop_gate in ('recent', 'jepa') or self.args.lookback == 'judge':
++            from verifier_protocol import VerifierClient
++            client = VerifierClient(self.args.verifier_socket)
++        # Mode 'probe' (SV2 extension 4): a linear probe on the hidden state judges each proposed stop.
++        self.stop_gate = stop_gate.StopGate(
++            self.args.stop_gate, client, self.args.gate_suppress_steps, self.args.gate_max_rejections,
++            self.args.gate_tau, self.args.gate_unresolved, self.args.gate_variant,
++            probe_path=os.environ.get('VLN_PROBE_GATE'), probe_high=float(os.environ.get('VLN_PROBE_GATE_HIGH', '0.9')))
++        # Look-back stopping (SV2 record): a separate experiment, never combined with the stop gate.
++        self.lookback = lookback.Lookback(
++            self.args.lookback, client if self.args.lookback == 'judge' else None, self.args.lookback_distance,
++            self.args.lookback_threshold, self.args.lookback_window,
++            max_steps=self.config.habitat.environment.max_episode_steps)
++        recorded_lookback = metadata.get('identity', {}).get('parameters', {}).get(
++            'lookback', {'mode': lookback.DEFAULT_MODE})
++        if recorded_lookback.get('mode') != self.args.lookback or (
++                self.lookback.active and recorded_lookback != self.lookback.config()):
++            raise ValueError(f'look-back {self.lookback.config()} differs from run metadata ({recorded_lookback})')
++        if self.lookback.active and self.stop_gate.active:
++            raise ValueError('The stop gate and look-back stopping are separate experiments')
++        # Collision recovery (SV2 extension 5): an escape after forward moves that leave the agent in place.
++        self.recovery = collision_recovery.CollisionRecovery(self.args.recovery, self.args.recovery_blocked)
++        recorded_recovery = metadata.get('identity', {}).get('parameters', {}).get(
++            'recovery', {'mode': collision_recovery.DEFAULT_MODE})
++        if recorded_recovery.get('mode') != self.args.recovery or (
++                self.recovery.active and recorded_recovery != self.recovery.config()):
++            raise ValueError(f'collision recovery {self.recovery.config()} differs from run metadata ({recorded_recovery})')
++        # Warm-up (SV2 extension 6): a full turn in place before the navigator's first decision.
++        self.warmup = warmup.Warmup(self.args.warmup)
++        recorded_warmup = metadata.get('identity', {}).get('parameters', {}).get('warmup', {'mode': warmup.DEFAULT_MODE})
++        if recorded_warmup.get('mode') != self.args.warmup or (
++                self.warmup.active and recorded_warmup != self.warmup.config()):
++            raise ValueError(f'warm-up {self.warmup.config()} differs from run metadata ({recorded_warmup})')
++        # Mirror ensemble (SV2 extension 7): every decision call is asked again in a mirrored world.
++        self.ensemble = mirror_ensemble.MirrorEnsemble(self.args.ensemble)
++        recorded_ensemble = metadata.get('identity', {}).get('parameters', {}).get(
++            'ensemble', {'mode': mirror_ensemble.DEFAULT_MODE})
++        if recorded_ensemble.get('mode') != self.args.ensemble or (
++                self.ensemble.active and recorded_ensemble != self.ensemble.config()):
++            raise ValueError(f'mirror ensemble {self.ensemble.config()} differs from run metadata ({recorded_ensemble})')
++        manifest, self.manifest_keys = load_manifest(self.args.manifest)
++        self.key_space = (manifest['dataset'], manifest['split'])  # episode keys name their split
++        self.rank = idx
++        # First token of each action string: the first generated token decides the first action.
++        self.action_token_ids = {action: self.tokenizer.encode(action, add_special_tokens=False)
++                                 for action in self.actions2idx}
++        # The stop gate reads the movement probabilities at a proposed stop; decoding is unchanged.
++        self.decision_logprobs = (os.environ.get('VLN_DECISION_LOGPROBS', '1') != '0' or self.stop_gate.active
++                                  or self.lookback.active or self.recovery.active or self.ensemble.active)
++        # Probe data (SV2 record, extension 3): the hidden state that decides each call's first action, at
++        # the decoder layers named in VLN_HIDDEN_STATE_LAYERS. Forward hooks only; decoding is unchanged.
++        self.hidden_layers = [int(v) for v in os.environ.get('VLN_HIDDEN_STATE_LAYERS', '').split(',') if v.strip()]
++        self.hidden_dir = Path(self.output_path) / f'hidden_rank_{idx}' if self.hidden_layers else None
++        if self.stop_gate.probe and self.stop_gate.probe['layer'] not in self.hidden_layers:
++            raise ValueError('the probe gate needs its layer in VLN_HIDDEN_STATE_LAYERS')
++        if self.hidden_layers:
++            if not self.decision_logprobs:
++                raise ValueError('hidden-state probe needs the decision log-probabilities (first action position)')
++            self.hidden_dir.mkdir(parents=True, exist_ok=True)
++            self._register_hidden_hooks()
++        self.rank_keys = self.manifest_keys[idx::self.env_num]
++        self.done_keys = completed_keys(self.output_path, self.signature, self.manifest_keys)
++        self.record_path = Path(self.output_path) / f'rank_{idx}.jsonl'
++        self.trace_path = Path(self.output_path) / f'trace_rank_{idx}.jsonl'
++        self.video_writer = None
++        self.memory_display = None
++        started = time.perf_counter()
+         env = self.config_env()
+-        scene_episode_dict = {}
+-        for episode in env.episodes:
+-            if episode.scene_id not in scene_episode_dict:
+-                scene_episode_dict[episode.scene_id] = []
+-            scene_episode_dict[episode.scene_id].append(episode)
+-
+-        intrinsic_matrix = self.get_intrinsic_matrix(self.config.habitat.simulator.agents.main_agent.sim_sensors.rgb_sensor)
+-        sucs, spls, oss, ones = [], [], [], []
+-        done_res = []
+-        if os.path.exists(os.path.join(self.output_path, f'result.json')):
+-            with open(os.path.join(self.output_path, f'result.json'),'r') as f:
+-                for line in f.readlines():
+-                    res = json.loads(line)
+-                    done_res.append([res["scene_id"], res["episode_id"], res["episode_instruction"]])
+-                    if get_rank() == 0:
+-                        sucs.append(res['success'])
+-                        spls.append(res['spl'])
+-                        oss.append(res['os'])
+-                        ones.append(res['ne'])
+-        for scene in sorted(scene_episode_dict.keys()):
+-            episodes = scene_episode_dict[scene]
+-            scene_id = scene.split('/')[-2]
+-            print(f"scene_id = {scene_id}")
+-            # episode_id = 0
+-            process_bar = tqdm.tqdm(range(len(episodes[idx::self.env_num])), desc=f"scene {scene_id}")
+-            for episode in episodes[idx::self.env_num]:
+-                episode_instruction = episode.instruction.instruction_text if 'objectnav' not in self.config_path else episode.object_category
+-                print("episode start",episode_instruction)
+-                episode_id = episode.episode_id
+-                if [scene_id, episode_id, episode_instruction] in done_res:
+-                    continue
++        atomic_json(Path(self.output_path) / f'rank_{idx}_runtime.json', {
++            'rank': idx, 'torch_device': str(self.device), 'memory_mode': self.args.memory_mode,
++            'cuda_visible_devices': os.environ.get('CUDA_VISIBLE_DEVICES'),
++            'habitat_gpu_device_id': self.args.sim_gpu_id,
++            'launcher': 'procs' if 'VLN_RANK' in os.environ else 'torchrun', 'world_size': self.env_num,
++            'hostname': socket.gethostname(), 'slurm_job_id': os.environ.get('SLURM_JOB_ID'),
++            'gpu_name': torch.cuda.get_device_name(self.device), 'torch_num_threads': torch.get_num_threads(),
++            'decision_logprobs': self.decision_logprobs, 'action_token_ids': self.action_token_ids,
++            'hidden_state_layers': self.hidden_layers,
++            'stop_gate': self.stop_gate.config(), 'lookback': self.lookback.config(),
++            'recovery': self.recovery.config(), 'warmup': self.warmup.config(), 'ensemble': self.ensemble.config(),
++            'simulator_actual_renderer': 'must be checked in Habitat EGL startup log; configured ID alone is not proof',
++            'environment_initialization_seconds': time.perf_counter() - started,
++            'assigned_episodes': len(self.rank_keys),
++            'planned_execution_keys': self.execution_keys,
++            'skipped_valid_completed': sum(key in self.done_keys for key in self.rank_keys),
++            'resolved_config': OmegaConf.to_container(self.config, resolve=True)})
++        if env is None:
++            return
++        intrinsic_matrix = self.get_intrinsic_matrix(self.sim_sensors_config.rgb_sensor)
++        try:
++            for episode in tqdm.tqdm(list(env.episodes), desc=f'rank {idx}'):
++                episode_instruction = episode.instruction.instruction_text
++                identity = self._episode_identity(episode)
++                key = episode_key(identity, *self.key_space)
++                seed = stable_seed(self.args.seed, key)
++                self.active_episode = dict(identity, episode_key=key, run_id=self.run_id,
++                    config_fingerprint=self.signature, dataset=manifest['dataset'],
++                    split=manifest['split'], rank=idx, seed=seed,
++                    episode_instruction=episode_instruction, timestamp=utc_now(),
++                    steps=0, actions=[], trajectory=[], save_video=self.save_video,
++                    rerun=key in self.args.previous_attempts)
++                append_jsonl(self.record_path, dict(self.active_episode, status='started'))
++                if self.hidden_layers:
++                    self.hidden_episode = {'steps': [], 'skipped': [], **{layer: [] for layer in self.hidden_layers}}
++                episode_started = time.perf_counter()
++                try:
++                    random.seed(seed)
++                    np.random.seed(seed)
++                    torch.manual_seed(seed)
++                    torch.cuda.manual_seed_all(seed)
++                    env.seed(seed)
++                    torch.cuda.reset_peak_memory_stats(self.device)
++                    self.model.reset_for_env(idx)
++                    env.current_episode = episode
++                    observations = env.reset()
++                    reset_seconds = time.perf_counter() - episode_started
++                    result = self._eval_episode(env, episode, idx, observations, intrinsic_matrix)
++                    result['reset_seconds'] = reset_seconds
++                    result['elapsed_seconds'] = time.perf_counter() - episode_started
++                    result['peak_gpu_allocated_bytes'] = torch.cuda.max_memory_allocated(self.device)
++                    result['peak_gpu_reserved_bytes'] = torch.cuda.max_memory_reserved(self.device)
++                    result['timestamp'] = utc_now()
++                    if not valid_completed(result, self.signature):
++                        raise ValueError('Episode ended but required metrics/trace are incomplete or non-finite')
++                    append_jsonl(self.record_path, result)
++                    if self.hidden_layers:
++                        self._save_hidden(key)
++                except Exception as exc:
++                    append_jsonl(self.record_path, dict(self.active_episode,
++                        status='technical_error', error_type=error_type(exc),
++                        error_message=str(exc), traceback=traceback.format_exc(),
++                        elapsed_seconds=time.perf_counter() - episode_started,
++                        timestamp=utc_now(), rerun_required=True))
++                    # Fail fast: a damaged CUDA/simulator process is not reused.
++                    raise
++                finally:
++                    if self.video_writer is not None:
++                        self.video_writer.close()
++                        self.video_writer = None
++        finally:
++            env.close()
++
++    def _eval_episode(self, env, episode, idx, observations, intrinsic_matrix):
++        episode_instruction = episode.instruction.instruction_text
++        video_path = None
++        if self.save_video:
++            video_dir = Path(self.output_path) / 'videos'
++            video_dir.mkdir(exist_ok=True)
++            video_path = video_dir / (fingerprint(self.active_episode['episode_key']) + '.mp4')
++            self.video_writer = imageio.get_writer(str(video_path), fps=6, codec='libx264', quality=9)
++        step_id = 0
++        initial_height = env.sim.get_agent_state().position[1]
++        trajectory = [self._agent_state(env)]
++        executed_actions = []
++        invalid_output_count = 0
++        inference_seconds = 0.0
++        inference_calls = 0
++        self.active_episode.update(trajectory=trajectory, actions=executed_actions)
++        # Stop gate (SV record): checklist at episode start; no-op when disabled.
++        self.stop_gate.begin_episode(self.active_episode['episode_key'], episode_instruction)
++        self.forced_stop = False  # a probe-gate stop while STOP is masked bypasses the gate's review
++        self.lookback.begin_episode(self.active_episode['episode_key'], episode_instruction)
++        # Evaluators built without eval_action (the CPU replay harness) have recovery off.
++        recovery = getattr(self, 'recovery', None) or collision_recovery.CollisionRecovery()
++        recovery.begin_episode()
++        warm = getattr(self, 'warmup', None) or warmup.Warmup()
++        ensemble = getattr(self, 'ensemble', None) or mirror_ensemble.MirrorEnsemble()
++        ensemble.begin_episode()
++        mirrored_instruction = mirror_ensemble.mirror_instruction(episode_instruction)
++        # The mirrored world's own conversation: the model's per-env input cache, last reply and generation cache.
++        mirror = {'slot': (0, {}), 'output_ids': None, 'past_key_values': None}
++        stop_alternatives = None  # movement log-probabilities at the latest generated STOP
++
++        memory_mode = self.args.memory_mode
++        memory_spec = memory_probe.mode_spec(memory_mode)
++        memory_sessions = []
++        memory_record = {'protocol': memory_probe.PROTOCOL, 'mode': memory_mode,
++                         'uses_reference_path': memory_spec['uses_reference_path'],
++                         'sessions': memory_sessions}
++        prompt_arm = getattr(self.args, 'prompt_arm', prompt_arms.DEFAULT_ARM)
++        arm_calls = []  # decision calls that received a text arm's injected text
++        display_thumbs = []  # small display copies only when recording video
++        self.memory_display = (([], [], 'no memory yet: first 32-step session')
++                               if self.video_writer is not None else None)
++        donor_tensors = donor_thumbs = None
++        black_tensor = black_thumb = None  # built from the first observation's size (mode 'black')
++        if memory_mode == 'foreign':
++            donor = self.memory_donors[self.active_episode['episode_key']]
++            # Rendered before the first action; the agent pose is verified as restored.
++            donor_tensors, donor_thumbs, render_info = self._render_donor_views(env, donor['reference_path'])
++            memory_record.update(donor_key=donor['donor_key'], **render_info,
++                                 geometry_inputs='own uniform frames; unused by the pinned encode_rgbd')
++
++        rgb_list = []
++        depth_list = []
++        pose_list = []
++        intrinsic_list = []
++        time_ids = []
++        # Warm-up (SV2 extension 6): its turns run before the navigator is first asked, at step 32.
++        action_seq = warm.actions()
++        past_key_values = None
++        output_ids = None
++        while not env.episode_over:
++            self.model.eval()
++            time_ids.append(step_id)
++            rgb = observations["rgb"]
++            depth = observations["depth"]
++            x, y = observations["gps"]
++            camera_yaw = observations["compass"][0]
++            depth = filter_depth(depth.reshape(depth.shape[:2]), blur_type=None)
++            depth = depth * (self._max_depth - self._min_depth) + self._min_depth
++            depth = depth * 1000
++
++            agent_state = env.sim.get_agent_state()
++            height = agent_state.position[1] - initial_height # Habitat GPS makes west negative, so flip y
++            camera_position = np.array([x, -y, self._camera_height + height])
++            robot_xy = camera_position[:2]
++            tf_camera_to_episodic = self.xyz_yaw_to_tf_matrix(camera_position, camera_yaw)
++
++            rotation = agent_state.rotation
++            translation = agent_state.position
++            rotation_matrix = quaternion.as_rotation_matrix(rotation)
++            transformation_matrix = np.eye(4)
++            transformation_matrix[:3, :3] = rotation_matrix
++            transformation_matrix[:3, 3] = translation
++
++            image = Image.fromarray(rgb).convert('RGB')
++            image_size = image.size
++            # image = self.image_processor.preprocess(images=image, do_rescale=True, do_normalize=True, return_tensors='pt')['pixel_values'][0]
++            image = self.image_processor.preprocess(images=image, return_tensors='pt')['pixel_values'][0]
++            depth_image, resize_shape = self.preprocess_depth_image(Image.fromarray(depth.astype(np.uint16), mode='I;16'), do_depth_scale=True)
++
++            intrinsic = self.preprocess_instrinsic(intrinsic_matrix, image_size, resize_shape)
++            intrinsic = torch.from_numpy(intrinsic).float()
++
++            rgb_list.append(image)
++            depth_list.append(torch.from_numpy(depth_image).float())
++            pose_list.append(torch.from_numpy(tf_camera_to_episodic) @ self.get_axis_align_matrix())
++            intrinsic_list.append(intrinsic)
++            if self.video_writer is not None:
++                display_thumbs.append(memory_probe.thumbnail(rgb))
++            if memory_mode == 'black' and black_tensor is None:
++                black = Image.new('RGB', image_size, (0, 0, 0))
++                black_tensor = self.image_processor.preprocess(images=black, return_tensors='pt')['pixel_values'][0]
++                black_thumb = memory_probe.thumbnail(np.zeros(np.asarray(rgb).shape, dtype=np.uint8))
++
++            info = env.get_metrics()
++            # import ipdb; ipdb.set_trace()
++            if len(action_seq) == 0:
++                # Text arms (ADR 0002) add fixed text to scheduled decision calls only.
++                arm_text = prompt_arms.injected_text(prompt_arm, inference_calls + 1, episode.instruction.instruction_text)
++                if output_ids is None:
++                    sources = copy.deepcopy(self.conversation)
++                    sources[0]["value"] = sources[0]["value"].replace(' Where should you go next to stay on track?', f' Please devise an action sequence to follow the instruction which may include turning left or right by a certain degree, moving forward by a certain distance or stopping once the task is complete.')
++                    # memory_mode=none removes both the memory frames and this sentence.
++                    if step_id != 0 and memory_spec['injects_memory']:
++                        sources[0]["value"] += f' These are your historical observations {DEFAULT_MEMORY_TOKEN}.'
++                    if arm_text:
++                        sources[0]["value"] += ' ' + arm_text
++                    sources[0]["value"] = sources[0]["value"].replace(DEFAULT_VIDEO_TOKEN+'\n', '')
++                    sources[0]["value"] = sources[0]["value"].replace('<instruction>.', episode.instruction.instruction_text)
++                    add_system = True
++                    print(step_id, sources[0]["value"])
++                else:
++                    sources = [{"from": "human", "value": arm_text or ""}, {"from": "gpt", "value": ""}]
++                    add_system = False
++
++                if ensemble.active:
++                    mirror_sources = copy.deepcopy(sources)
++                    mirror_sources[0]['value'] = mirror_sources[0]['value'].replace(episode_instruction,
++                                                                                    mirrored_instruction)
++                    phrase_state = random.getstate()  # the mirrored call names its image with this call's phrase
++                input_ids, conversations = self.preprocess_qwen([sources], self.tokenizer, True, add_system=add_system)
++                if output_ids is not None:
++                    input_ids = torch.cat([output_ids,input_ids.to(output_ids.device)], dim=1)
++
++                images = rgb_list[-1:]
++                depths = depth_list[-1:]
++                poses = pose_list[-1:]
++                intrinsics = intrinsic_list[-1:]
++                memory_session = None
++                # import ipdb; ipdb.set_trace()
++                if step_id != 0 and step_id % self.num_frames == 0:
++                    if not memory_spec['injects_memory']:
++                        memory_session = memory_probe.session_record(step_id, memory_mode)
++                        if self.memory_display is not None:
++                            self.memory_display = ([], [], f'memory removed (none) at step {step_id}')
++                    else:
++                        # 'uniform' reproduces the upstream slice range(0, time_ids[0], stride).
++                        history_ids, selection = self._memory_indices(memory_mode, time_ids[0], trajectory, episode)
++                        if memory_mode == 'foreign':
++                            images = donor_tensors + images
++                            memory_session = memory_probe.session_record(
++                                step_id, memory_mode, None, geometry_steps=history_ids,
++                                donor_key=memory_record['donor_key'])
++                            shown, labels = donor_thumbs, ['donor'] * len(donor_thumbs)
++                        elif memory_mode == 'black':
++                            images = [black_tensor] * len(history_ids) + images
++                            memory_session = memory_probe.session_record(
++                                step_id, memory_mode, None, geometry_steps=history_ids)
++                            shown, labels = [black_thumb] * len(history_ids), ['black'] * len(history_ids)
++                        else:
++                            images = [rgb_list[i] for i in history_ids] + images
++                            memory_session = memory_probe.session_record(step_id, memory_mode, history_ids, **selection)
++                            shown = [display_thumbs[i] for i in history_ids] if display_thumbs else []
++                            labels = [f's{i}' for i in history_ids]
++                        depths = [depth_list[i] for i in history_ids] + depths
++                        poses = [pose_list[i] for i in history_ids] + poses
++                        intrinsics = [intrinsic_list[i] for i in history_ids] + intrinsics
++                        if self.memory_display is not None:
++                            self.memory_display = (shown, labels, f'memory ({memory_mode}) given at step {step_id}')
++                    memory_sessions.append(memory_session)
++                elif output_ids is None and step_id != 0 and memory_spec['injects_memory']:
++                    # Upstream would fail later with an opaque None subscript.
++                    raise ValueError(f'memory_session_misaligned: new session at step {step_id} without memory frames')
++
++                input_dict = {'images':torch.stack(images).unsqueeze(0), 'depths':torch.stack(depths).unsqueeze(0), \
++                                'poses':torch.stack(poses).unsqueeze(0), 'intrinsics':torch.stack(intrinsics).unsqueeze(0), 'inputs':input_ids, 'env_id':idx, 'time_ids':[time_ids],'task_type':[0]}
++
++                input_dict = dict_to_cuda(input_dict, self.device)
++
++                for key, value in input_dict.items():
++                    if key in ['images', 'depths', 'poses', 'intrinsics']:
++                        input_dict[key] = input_dict[key].to(torch.bfloat16)
++
++                # Stop gate: every decision call's view enters the verifier's keyframe memory, and
++                # after a rejected stop STOP is masked out of generation for the next N steps.
++                self.stop_gate.add_keyframe(step_id, rgb)
++                self.lookback.add_keyframe(step_id, rgb)
++                stop_masked = self.stop_gate.stop_masked(step_id)
++                gate_generation = {'bad_words_ids': [self.action_token_ids['STOP']]} if stop_masked else {}
++                if getattr(self, 'hidden_layers', None):
++                    for kept in self.hidden_calls.values():
++                        kept.clear()
++                torch.cuda.synchronize(self.device)
++                inference_started = time.perf_counter()
++                with torch.inference_mode():
++                    outputs = self.model.generate(**input_dict, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True, return_dict_in_generate=True, past_key_values=past_key_values,
++                                                  output_logits=getattr(self, 'decision_logprobs', False), **gate_generation)
++                torch.cuda.synchronize(self.device)
++                call_seconds = time.perf_counter() - inference_started
++                inference_seconds += call_seconds
++                inference_calls += 1
++                if arm_text:
++                    arm_calls.append(inference_calls)
++
++                output_ids = outputs.sequences
++                past_key_values = outputs.past_key_values
++                llm_outputs = self.tokenizer.batch_decode(output_ids, skip_special_tokens=False)[0].strip()
++                print(llm_outputs, flush=True)
++                action_seq = self.parse_actions(llm_outputs)
++                print('actions', action_seq, flush=True)
++                invalid_output = len(action_seq) == 0
++                # After a rejected stop the next call is off the 4-step grid; executing its actions only up
++                # to the next grid step keeps decision calls aligned with the 32-step memory sessions.
++                offset = step_id % self.num_future_steps if self.stop_gate.active else 0
++                chunk_limit = self.num_future_steps - offset if offset else None
++                logprobs = self._decision_logprobs(outputs)
++                if getattr(self, 'hidden_layers', None):
++                    self._keep_hidden(step_id, logprobs)
++                append_jsonl(self.trace_path, dict(self._record_identity(),
++                    status='generation', step=step_id, raw_text=llm_outputs,
++                    parsed_actions=list(action_seq), invalid_output=invalid_output,
++                    inference_seconds=call_seconds, input_conversations=conversations,
++                    input_frames=len(images), memory_mode=memory_mode, memory_session=memory_session,
++                    decision_logprobs=logprobs, prompt_arm_text=arm_text,
++                    stop_masked=stop_masked, chunk_limit=chunk_limit))
++                # Mirror ensemble (SV2 extension 7): the same call in the mirrored world, every image flipped
++                # left to right (the pinned encoder reads only the images) and the instruction mirrored. One
++                # reply is executed, and both conversations continue from it.
++                executed_mirrored = False
++                if ensemble.active:
++                    # preprocess_qwen names the image with a phrase drawn from the episode's random stream. The
++                    # mirrored call draws the usual call's phrase and leaves the stream where it was, so the usual
++                    # world's prompts are those of the evaluation without the ensemble.
++                    stream_state = random.getstate()
++                    random.setstate(phrase_state)
++                    mirror_ids, _ = self.preprocess_qwen([mirror_sources], self.tokenizer, True, add_system=add_system)
++                    random.setstate(stream_state)
++                    if mirror['output_ids'] is not None:
++                        mirror_ids = torch.cat([mirror['output_ids'], mirror_ids.to(mirror['output_ids'].device)], dim=1)
++                    mirror_input = dict(input_dict, images=torch.flip(input_dict['images'], dims=[-1]),
++                                        inputs=mirror_ids.to(self.device))
++                    saved_slot = self._swap_model_slot(idx, mirror['slot'])
++                    torch.cuda.synchronize(self.device)
++                    mirror_started = time.perf_counter()
++                    try:
++                        with torch.inference_mode():
++                            mirror_outputs = self.model.generate(
++                                **mirror_input, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True,
++                                return_dict_in_generate=True, past_key_values=mirror['past_key_values'],
++                                output_logits=True, **gate_generation)
++                        torch.cuda.synchronize(self.device)
++                    finally:
++                        mirror['slot'] = self._swap_model_slot(idx, saved_slot)
++                    mirror_seconds = time.perf_counter() - mirror_started
++                    inference_seconds += mirror_seconds
++                    mirror_text = self.tokenizer.batch_decode(mirror_outputs.sequences, skip_special_tokens=False)[0].strip()
++                    mirrored_actions = [mirror_ensemble.MIRROR_ACTION[a] for a in self.parse_actions(mirror_text)]
++                    mirror_logprobs = self._decision_logprobs(mirror_outputs)
++                    mirror_first = mirror_ensemble.mirror_logprobs((mirror_logprobs or {}).get('action_at_first_action'))
++                    action_seq, ensemble_event = ensemble.review(
++                        step_id, action_seq, mirrored_actions, (logprobs or {}).get('action_at_first_action'), mirror_first)
++                    executed_mirrored = bool(ensemble_event) and ensemble_event['decision'] == 'mirrored'
++                    mirror_reply = self._mirror_reply_ids(mirror_outputs.sequences)  # mapped back to the real world
++                    if executed_mirrored:
++                        past_key_values = self._drop_reply(past_key_values, output_ids,
++                                                           self.model.cache[idx].get('inputs_embeds'))
++                        output_ids = mirror_reply
++                        mirror['output_ids'], mirror['past_key_values'] = mirror_outputs.sequences, mirror_outputs.past_key_values
++                        logprobs = dict(logprobs or {}, action_at_first_action=mirror_first)
++                    elif mirror_reply[0].tolist() != output_ids[0].tolist():
++                        mirror['past_key_values'] = self._drop_reply(mirror_outputs.past_key_values, mirror_outputs.sequences,
++                                                                     mirror['slot'][1].get('inputs_embeds'))
++                        mirror['output_ids'] = self._mirror_reply_ids(output_ids)
++                    else:
++                        mirror['output_ids'], mirror['past_key_values'] = mirror_outputs.sequences, mirror_outputs.past_key_values
++                    append_jsonl(self.trace_path, dict(self._record_identity(),
++                        status='ensemble', step=step_id, raw_text=mirror_text, parsed_actions=mirrored_actions,
++                        decision_logprobs=mirror_logprobs, executed='mirrored' if executed_mirrored else 'usual',
++                        event=ensemble_event, inference_seconds=mirror_seconds))
++                if chunk_limit:
++                    action_seq = action_seq[:chunk_limit]
++                if self.stop_gate.active:
++                    stop_alternatives = self._stop_alternatives(mirror_outputs if executed_mirrored else outputs,
++                                                                mirrored=executed_mirrored)
++                if len(action_seq) == 0: ## preserve the official invalid-output STOP policy
++                    invalid_output_count += 1
++                    action_seq = [0]
++                # Collision recovery (SV2 extension 5): after K blocked forward moves the chunk becomes an
++                # escape, cut at the next 4-step grid step so that decision calls stay on the grid.
++                escape, escape_event = recovery.review(step_id, action_seq,
++                                                       (logprobs or {}).get('action_at_first_action'))
++                if escape_event:
++                    action_seq = escape[:self.num_future_steps - step_id % self.num_future_steps]
++                    append_jsonl(self.trace_path, dict(self._record_identity(), status='recovery', **escape_event))
++                # Look-back 'early' (SV2 record): stop here once STOP's first-action probability exceeds theta.
++                early = self.lookback.early_stop(step_id, (logprobs or {}).get('action_at_first_action'),
++                                                 info['distance_to_goal'], action_seq[0])
++                if early:
++                    action_seq = [0]
++                    append_jsonl(self.trace_path, dict(self._record_identity(), status='lookback', **early))
++                # Probe gate (SV2 extension 4): after a rejection, stop where the probe score is high.
++                probe_event = self.stop_gate.probe_stop(step_id) if self.stop_gate.active else None
++                if probe_event:
++                    action_seq = [0]
++                    self.forced_stop = True
++                    probe_event['goal_distance_m'] = float(info['distance_to_goal'])  # analysis only
++                    append_jsonl(self.trace_path, dict(self._record_identity(), status='stop_gate', **probe_event))
++            action = action_seq.pop(0)
++            if action == 0 and self.stop_gate.active and not self.forced_stop:
++                # The true distance is recorded for analysis only; the verifier never sees it.
++                action, gate_event = self.stop_gate.review_stop(step_id, rgb, stop_alternatives,
++                                                                info['distance_to_goal'])
++                append_jsonl(self.trace_path, dict(self._record_identity(), status='stop_gate', **gate_event))
++                if action != 0:
++                    action_seq = []  # drop the rest of the chunk; the next step asks the navigator again
++            if action == 0 and self.lookback.active:
++                # Look-back 'retreat' / 'judge' (SV2 record): return along the own path before stopping.
++                # The true distance is recorded for analysis only; neither the agent nor the judge sees it.
++                plan, event = self.lookback.review_stop(step_id, rgb, executed_actions,
++                                                        [state['position'] for state in trajectory],
++                                                        info['distance_to_goal'])
++                if event:
++                    append_jsonl(self.trace_path, dict(self._record_identity(), status='lookback', **event))
++                if plan:
++                    action, action_seq = plan[0], plan[1:] + [0]
++            # Display frames never enter the model; only small thumbnails are kept for the memory strip.
++            if self.video_writer is not None:
++                self._write_video(observations, info, episode_instruction, step_id,
++                                  {0: 'STOP', 1: 'MOVE FORWARD', 2: 'TURN LEFT', 3: 'TURN RIGHT'}[action])
++
++            observations = env.step(action)
++            executed_actions.append(int(action))
++            trajectory.append(self._agent_state(env))
++            recovery.moved(int(action), trajectory[-2]['position'], trajectory[-1]['position'])
++            step_id += 1
++            self.active_episode['steps'] = step_id
++            append_jsonl(self.trace_path, dict(self._record_identity(), status='action',
++                step=step_id, action=int(action), agent_state=trajectory[-1]))
++            if step_id % self.num_frames == 0:
+                 self.model.reset_for_env(idx)
+-                env.current_episode = episode
+-                observations = env.reset()
+-                os.makedirs(os.path.join(self.output_path, f'check_sim_{self.epoch}'), exist_ok=True)
+-                Image.fromarray(observations['rgb']).save(os.path.join(self.output_path, f'check_sim_{self.epoch}', f'rgb_{idx}.jpg'))
+-                
+-                vis_frames = []
+-                step_id = 0
+-                
+-                if self.save_video:
+-                    os.makedirs(os.path.join(self.output_path, f'vis_{self.epoch}', f'{scene_id}_{episode_id}'), exist_ok=True)
+-                initial_height = env.sim.get_agent_state().position[1]
+-
+-                rgb_list = []
+-                depth_list = []
+-                depth_images_list = []
+-                pose_list = []
+-                intrinsic_list = []
+-                time_ids = []
+-                action_seq = []
+-                past_key_values = None
+                 output_ids = None
+-                while not env.episode_over:
+-                    self.model.eval()
+-                    time_ids.append(step_id)
+-                    rgb = observations["rgb"]
+-                    depth = observations["depth"]
+-                    x, y = observations["gps"]
+-                    camera_yaw = observations["compass"][0]
+-                    depth = filter_depth(depth.reshape(depth.shape[:2]), blur_type=None)
+-                    depth = depth * (self._max_depth - self._min_depth) + self._min_depth
+-                    depth = depth * 1000
+-
+-                    agent_state = env.sim.get_agent_state()
+-                    height = agent_state.position[1] - initial_height # Habitat GPS makes west negative, so flip y
+-                    camera_position = np.array([x, -y, self._camera_height + height])
+-                    robot_xy = camera_position[:2]
+-                    tf_camera_to_episodic = self.xyz_yaw_to_tf_matrix(camera_position, camera_yaw)
+-                    
+-                    rotation = agent_state.rotation
+-                    translation = agent_state.position
+-                    rotation_matrix = quaternion.as_rotation_matrix(rotation)
+-                    transformation_matrix = np.eye(4)
+-                    transformation_matrix[:3, :3] = rotation_matrix
+-                    transformation_matrix[:3, 3] = translation
+-                    
+-                    image = Image.fromarray(rgb).convert('RGB')
+-                    image_size = image.size
+-                    # image = self.image_processor.preprocess(images=image, do_rescale=True, do_normalize=True, return_tensors='pt')['pixel_values'][0]
+-                    image = self.image_processor.preprocess(images=image, return_tensors='pt')['pixel_values'][0]
+-                    depth_image, resize_shape = self.preprocess_depth_image(Image.fromarray(depth.astype(np.uint16), mode='I;16'), do_depth_scale=True)
+-                    
+-                    intrinsic = self.preprocess_instrinsic(intrinsic_matrix, image_size, resize_shape)
+-                    intrinsic = torch.from_numpy(intrinsic).float()
+-    
+-                    rgb_list.append(image)
+-                    depth_list.append(torch.from_numpy(depth_image).float())
+-                    pose_list.append(torch.from_numpy(tf_camera_to_episodic) @ self.get_axis_align_matrix())
+-                    intrinsic_list.append(intrinsic)
+-                    
+-                    info = env.get_metrics()
+-                    if info['top_down_map'] is not None:
+-                        frame = observations_to_image({'rgb':observations['rgb']}, info)
+-                        vis_frames.append(frame)
+-                    # import ipdb; ipdb.set_trace()
+-                    if len(action_seq) == 0:
+-                        if output_ids is None:
+-                            sources = copy.deepcopy(self.conversation)
+-                            sources[0]["value"] = sources[0]["value"].replace(' Where should you go next to stay on track?', f' Please devise an action sequence to follow the instruction which may include turning left or right by a certain degree, moving forward by a certain distance or stopping once the task is complete.')
+-                            if step_id != 0 :
+-                                sources[0]["value"] += f' These are your historical observations {DEFAULT_MEMORY_TOKEN}.'
+-                            sources[0]["value"] = sources[0]["value"].replace(DEFAULT_VIDEO_TOKEN+'\n', '')
+-                            sources[0]["value"] = sources[0]["value"].replace('<instruction>.', episode.instruction.instruction_text)
+-                            add_system = True
+-                            print(step_id, sources[0]["value"])
+-                        else:
+-                            sources = [{"from": "human", "value": ""}, {"from": "gpt", "value": ""}]
+-                            add_system = False
+-                            
+-                        input_ids, conversations = self.preprocess_qwen([sources], self.tokenizer, True, add_system=add_system)
+-                        if output_ids is not None:
+-                            input_ids = torch.cat([output_ids,input_ids.to(output_ids.device)], dim=1)
+-
+-                        images = rgb_list[-1:]
+-                        depths = depth_list[-1:]
+-                        poses = pose_list[-1:]
+-                        intrinsics = intrinsic_list[-1:]
+-                        # import ipdb; ipdb.set_trace()
+-                        if step_id != 0 and step_id % self.num_frames == 0:
+-                            if self.num_history is None:
+-                                history_ids = slice(0, time_ids[0], self.num_future_steps)
+-                            else:
+-                                history_ids = slice(0, time_ids[0], (time_ids[0] // self.num_history))
+-                            images = rgb_list[history_ids] + images
+-                            depths = depth_list[history_ids] + depths
+-                            poses = pose_list[history_ids] + poses
+-                            intrinsics = intrinsic_list[history_ids] + intrinsics
+-                                
+-                        input_dict = {'images':torch.stack(images).unsqueeze(0), 'depths':torch.stack(depths).unsqueeze(0), \
+-                                        'poses':torch.stack(poses).unsqueeze(0), 'intrinsics':torch.stack(intrinsics).unsqueeze(0), 'inputs':input_ids, 'env_id':idx, 'time_ids':[time_ids],'task_type':[0]}
+-                            
+-                        input_dict = dict_to_cuda(input_dict, self.device)
+-                        
+-                        for key, value in input_dict.items():
+-                            if key in ['images', 'depths', 'poses', 'intrinsics']:
+-                                input_dict[key] = input_dict[key].to(torch.bfloat16)
+-                        
+-                        outputs = self.model.generate(**input_dict, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True, return_dict_in_generate=True, past_key_values=past_key_values)
+-                        
+-                        output_ids = outputs.sequences
+-                        past_key_values = outputs.past_key_values
+-                        llm_outputs = self.tokenizer.batch_decode(output_ids, skip_special_tokens=False)[0].strip()
+-                        print(llm_outputs, flush=True)
+-                        action_seq = self.parse_actions(llm_outputs)
+-                        print('actions', action_seq, flush=True)
+-                        if len(action_seq) == 0: ## if generated llm without Specific values
+-                            action_seq = [0]
+-                    action = action_seq.pop(0)
+-                    
+-                    observations = env.step(action)
+-                    step_id += 1
+-                    if step_id % self.num_frames == 0:
+-                        self.model.reset_for_env(idx)
+-                        output_ids = None
+-                        past_key_values = None
+-                        time_ids = []
+-                        
+-                process_bar.update(1)
+-                # episode_id += 1
+-                metrics = env.get_metrics()
+-                if self.save_video:
+-                    images_to_video(
+-                        vis_frames, os.path.join(self.output_path, f'vis_{self.epoch}'), f'{scene_id}_{episode_id}', fps=6, quality=9
+-                    )
+-                vis_frames.clear()
+-                sucs.append(metrics['success'])
+-                spls.append(metrics['spl'])
+-                oss.append(metrics['oracle_success'])
+-                ones.append(metrics['distance_to_goal'])
+-                print(f"scene_episode {scene_id}_{episode_id} success: {metrics['success']}, spl: {metrics['spl']}, os: {metrics['oracle_success']}, ne: {metrics['distance_to_goal']}")
+-                result = {
+-                    "scene_id": scene_id,
+-                    "episode_id": episode_id,
+-                    "success": metrics["success"],
+-                    "spl": metrics["spl"],
+-                    "os": metrics['oracle_success'],
+-                    "ne": metrics["distance_to_goal"],
+-                    "steps": step_id,
+-                    "episode_instruction": episode_instruction
+-                }
+-                
+-                with open(os.path.join(self.output_path, f'result.json'), 'a') as f:
+-                    f.write(json.dumps(result) + "\n")
++                past_key_values = None
++                time_ids = []
++                mirror = {'slot': (0, {}), 'output_ids': None, 'past_key_values': None}
+ 
+-        env.close()
+-        return torch.tensor(sucs).to(self.device), torch.tensor(spls).to(self.device), torch.tensor(oss).to(self.device), torch.tensor(ones).to(self.device), torch.tensor(len(sucs)).to(self.device)     
++
++        metrics = env.get_metrics()
++        self.lookback.landed(trajectory[-1]['position'], metrics['distance_to_goal'])
++        max_steps = self.config.habitat.environment.max_episode_steps
++        if executed_actions and executed_actions[-1] == 0:
++            reason = 'invalid_output_stop' if invalid_output_count else 'stop'
++        elif step_id >= max_steps:
++            reason = 'max_episode_steps'
++        else:
++            reason = 'environment_episode_over'
++        if self.video_writer is not None:
++            self._write_video(observations, metrics, episode_instruction, step_id,
++                              f"{reason}; success={metrics['success']}")
++            self.video_writer.close()
++            self.video_writer = None
++        path_length = sum(float(np.linalg.norm(np.array(b['position']) - np.array(a['position'])))
++                          for a, b in zip(trajectory, trajectory[1:]))
++        scalar_metrics = {name: float(value) for name, value in metrics.items()
++                          if isinstance(value, (int, float, np.number))}
++        return dict(self.active_episode, status='completed', metrics=scalar_metrics,
++                    steps=step_id, actions=executed_actions, trajectory=trajectory,
++                    termination_reason=reason, path_length=path_length,
++                    inference_seconds=inference_seconds, inference_calls=inference_calls,
++                    timing_scope='CUDA-synchronized model.generate wall time; no warmup excluded',
++                    invalid_output_count=invalid_output_count, memory_probe=memory_record,
++                    prompt_arm={'arm': prompt_arm, 'injected_calls': arm_calls},
++                    stop_gate=self.stop_gate.end_episode(), lookback=self.lookback.end_episode(),
++                    recovery=recovery.end_episode(), warmup=warm.config(), ensemble=ensemble.end_episode(),
++                    video_path=str(video_path) if video_path else None)
+ 
+     def parse_actions(self, output):
+         action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
+@@ -501,6 +1108,36 @@ def eval():
+     parser.add_argument("--model_max_length", type=int, default=4096,
+                         help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
+     
++    parser.add_argument('--manifest', required=True, help='Project manifest; local engineering addition')
++    parser.add_argument('--seed', type=int, default=20260915,
++                        help='Base seed for stable SHA256 episode seeding; local addition')
++    parser.add_argument('--memory_mode', choices=sorted(memory_probe.MODES), default=memory_probe.DEFAULT_MODE,
++                        help='Memory-slot intervention (G1 diagnostic); uniform is the upstream rule; local addition')
++    parser.add_argument('--memory_seed', type=int, default=0,
++                        help='Extra seed for the shuffle control; recorded for every mode; local addition')
++    parser.add_argument('--prompt_arm', choices=sorted(prompt_arms.ARMS), default=prompt_arms.DEFAULT_ARM,
++                        help='Text arm (ADR 0002): fixed text at scheduled decision calls; none is upstream; local addition')
++    parser.add_argument('--stop_gate', choices=stop_gate.MODES, default=stop_gate.DEFAULT_MODE,
++                        help='Stop verification gate (SV record); none is upstream; local addition')
++    parser.add_argument('--gate_variant', choices=stop_gate.VARIANTS, default='checklist', help='local addition')
++    parser.add_argument('--gate_suppress_steps', type=int, default=8, help='local addition')
++    parser.add_argument('--gate_max_rejections', type=int, default=2, help='local addition')
++    parser.add_argument('--gate_tau', type=float, default=0.95, help='local addition')
++    parser.add_argument('--gate_unresolved', choices=stop_gate.UNRESOLVED_POLICIES, default='reject',
++                        help='local addition')
++    parser.add_argument('--verifier_socket', default=None, help='Stop-verifier service socket; local addition')
++    parser.add_argument('--lookback', choices=lookback.MODES, default=lookback.DEFAULT_MODE,
++                        help='Look-back stopping (SV2 record); local addition')
++    parser.add_argument('--lookback_distance', type=float, default=1.0, help='local addition')
++    parser.add_argument('--lookback_threshold', type=float, default=0.2, help='local addition')
++    parser.add_argument('--lookback_window', type=float, default=2.0, help='local addition')
++    parser.add_argument('--recovery', choices=collision_recovery.MODES, default=collision_recovery.DEFAULT_MODE,
++                        help='Collision recovery (SV2 record); none is upstream; local addition')
++    parser.add_argument('--recovery_blocked', type=int, default=4, help='local addition')
++    parser.add_argument('--warmup', choices=warmup.MODES, default=warmup.DEFAULT_MODE,
++                        help='Turn in place before the first decision (SV2 record); none is upstream; local addition')
++    parser.add_argument('--ensemble', choices=mirror_ensemble.MODES, default=mirror_ensemble.DEFAULT_MODE,
++                        help='Ask every decision again in a mirrored world (SV2 record); none is upstream; local addition')
+     parser.add_argument('--world_size', default=1, type=int,
+                         help='number of distributed processes')
+     parser.add_argument('--rank', default=0, type=int,
+@@ -513,8 +1150,40 @@ def eval():
+                         help='device to use for training / testing')
+     
+     args = parser.parse_args()
++    original_print = builtins.print
+     init_distributed_mode(args)
++    builtins.print = original_print  # torchrun already provides independent per-rank logs.
++    # run_eval.sh --launcher procs starts one process per rank with no process group:
++    # several ranks may share a GPU (NCCL rejects that) and evaluation uses no collectives.
++    if 'VLN_RANK' in os.environ:
++        args.shard_rank, args.shard_world = int(os.environ['VLN_RANK']), int(os.environ['VLN_WORLD_SIZE'])
++    else:
++        args.shard_rank, args.shard_world = get_rank(), get_world_size()
+     local_rank = args.local_rank
++    sim_ids = [int(value) for value in os.environ.get('VLN_SIM_GPU_IDS', str(local_rank)).split(',')]
++    args.sim_gpu_id = sim_ids[local_rank] if len(sim_ids) > 1 else sim_ids[0]
++    if not torch.cuda.is_available():
++        raise RuntimeError('CUDA unavailable')
++    # Resolve official Hydra defaults and verify paths before loading any weights.
++    runtime_config = get_habitat_config(args.habitat_config_path)
++    root = Path(os.environ['VLN_PROJECT_ROOT'])
++    configured_data = Path(str(runtime_config.habitat.dataset.data_path).format(split=args.eval_split)).resolve()
++    if args.eval_split not in ('val_unseen', 'val_seen'):  # val_seen: stop-verifier development only
++        raise ValueError(f'Unsupported split {args.eval_split}')
++    required_data = (root / f'data/datasets/r2r/{args.eval_split}/{args.eval_split}.json.gz').resolve()
++    if configured_data != required_data:
++        raise ValueError(f'Derived config points to unexpected annotations: {configured_data}')
++    if Path(runtime_config.habitat.dataset.scenes_dir).resolve() != (root / 'data/scene_datasets').resolve():
++        raise ValueError('Derived config has an unexpected scenes_dir')
++    from eval_support import read_records
++    metadata = json.loads((Path(args.output_path) / 'run_metadata.json').read_text())
++    _, manifest_keys = load_manifest(args.manifest)
++    prior, _ = read_records(args.output_path, metadata['config_fingerprint'], manifest_keys)
++    args.previous_attempts = {row['episode_key'] for row in prior}
++    random.seed(args.seed)
++    np.random.seed(args.seed)
++    torch.manual_seed(args.seed)
++    torch.cuda.manual_seed_all(args.seed)
+ 
+     tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
+                                                         model_max_length=args.model_max_length,
+@@ -538,7 +1207,7 @@ def eval():
+ def evaluate(model, tokenizer, args):
+     model.eval()
+     
+-    world_size = get_world_size()
++    world_size = args.shard_world
+     model.reset(world_size)
+     evaluator = VLNEvaluator(
+         config_path=args.habitat_config_path,
+@@ -550,35 +1219,23 @@ def evaluate(model, tokenizer, args):
+         epoch=0,
+         args=args
+     )
+-    sucs, spls, oss, ones, ep_num = evaluator.eval_action(get_rank()) 
+-    ep_num_all = [torch.zeros_like(ep_num) for _ in range(world_size)]
+-    dist.all_gather(ep_num_all, ep_num)
+-    sucs_all = [torch.zeros(ep_num_all[i], dtype=sucs.dtype).to(sucs.device) for i in range(world_size)]
+-    spls_all = [torch.zeros(ep_num_all[i], dtype=spls.dtype).to(spls.device) for i in range(world_size)]
+-    oss_all = [torch.zeros(ep_num_all[i], dtype=oss.dtype).to(oss.device) for i in range(world_size)]
+-    ones_all = [torch.zeros(ep_num_all[i], dtype=ones.dtype).to(ones.device) for i in range(world_size)]
+-    dist.barrier()
+-    dist.all_gather(sucs_all, sucs)
+-    dist.all_gather(spls_all, spls)
+-    dist.all_gather(oss_all, oss)
+-    dist.all_gather(ones_all, ones)
+-    dist.barrier()
+-    sucs_all = torch.cat(sucs_all, dim=0)
+-    spls_all = torch.cat(spls_all, dim=0)
+-    oss_all = torch.cat(oss_all, dim=0)
+-    ones_all = torch.cat(ones_all, dim=0)
+-    result_all = {
+-                    "sucs_all": (sum(sucs_all)/len(sucs_all)).item(),
+-                    "spls_all": (sum(spls_all)/len(spls_all)).item(),
+-                    "oss_all": (sum(oss_all)/len(oss_all)).item(),
+-                    "ones_all": (sum(ones_all)/len(ones_all)).item(),
+-                    'length': len(sucs_all)
+-                }
+-    
+-    print(result_all)
+-    if get_rank() == 0:
+-        with open(os.path.join(args.output_path, f'result.json'), 'a') as f:
+-            f.write(json.dumps(result_all))
++    evaluator.eval_action(args.shard_rank)
++    # No metrics collectives: unequal/recovered rank workloads finish independently.
++    # The supervisor invokes summarize_results.py only after torchrun has exited.
++    if dist.is_available() and dist.is_initialized():
++        dist.destroy_process_group()
+ 
+ if __name__ == "__main__":
+-    eval()
++    try:
++        eval()
++    except Exception as exc:
++        # Startup/import failures are also retained by torchrun's rank stderr.
++        output = next((sys.argv[i + 1] for i, value in enumerate(sys.argv[:-1])
++                       if value == '--output_path'), None)
++        if output:
++            rank = os.environ.get('VLN_RANK', os.environ.get('RANK', '0'))
++            atomic_json(Path(output) / f"rank_{rank}_error.json",
++                        {'status': 'technical_error', 'scope': 'rank_process',
++                         'error_type': error_type(exc), 'error_message': str(exc),
++                         'traceback': traceback.format_exc(), 'timestamp': utc_now()})
++        raise

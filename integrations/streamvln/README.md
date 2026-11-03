@@ -158,7 +158,8 @@ a leftover `text_config`, its model has 28); v12 stopped there with a `TypeError
 world's prompts those of the evaluation without the ensemble: upstream names each call's image with a phrase
 drawn from the random stream seeded per episode, and in v12 and v13 the mirrored call took a draw of its own, so
 from the second call on the usual world got other phrases. The mirrored call now takes the usual call's phrase
-and leaves the stream as it was.
+and leaves the stream as it was. Patch v15 adds the memory mode `oracle_distinct` (CVPR memory study): as `oracle`, but
+no slot may hold a uniform frame, so the picked frames always differ from the standard ones; the other modes are unchanged.
 
 ## Text Arms (ADR 0002)
 

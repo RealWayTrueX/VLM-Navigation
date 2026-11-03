@@ -2,7 +2,7 @@
 
 English | [简体中文](cvpr_memory_runbook.zh-CN.md)
 
-This runbook is for a team member who runs the cluster jobs of the CVPR 2027 memory study ("What Does a Video-LLM Navigator Read from Its Memory?") under their own accounts. Everything is downloaded and built in your own folders; nothing is read from other members' folders. Work on branch `hpc-madar` and pull before every step; new steps are added here as their code lands. Results go back to Fangming, who records them. The paper deadline is 16 November (AoE), so the full runs of step 5 should finish by about 8 November.
+This runbook is for a team member who runs the cluster jobs of the CVPR 2027 memory study ("What Does a Video-LLM Navigator Read from Its Memory?") under their own accounts. Part A (steps 3–6) runs the second navigator, LightNav-0; part B (steps 7–9) runs StreamVLN. Everything is downloaded and built in your own folders; nothing is read from other members' folders. Work on branch `hpc-madar` and pull before every step; new steps are added here as their code lands. Results go back to Fangming, who records them. The paper deadline is 16 November (AoE), so the full runs of steps 5 and 8 should finish by about 8 November.
 
 What the paper still needs, and the state of each part:
 
@@ -10,9 +10,9 @@ What the paper still needs, and the state of each part:
 | --- | --- | --- |
 | StreamVLN memory ladder, all nine conditions on the H200 | done (HPC record, M1–M3) | summary in `doc/analysis/g1_h200_ladder.json` |
 | Second navigator: LightNav-0 under seven memory conditions | steps 1–6 below | **ready to run** ([protocol](experiments/2026-11-03_lightnav_memory.md)) |
-| StreamVLN: True-route pick that must choose different frames | one full run | code to come |
-| StreamVLN: hidden-state probe under Removed | one run with state dumps | code to come |
-| StreamVLN: training with the memory block randomly removed | two LoRA trainings, tests on one third | code to come |
+| StreamVLN: True-route pick that must choose different frames | steps 7–9 (part B) | **ready to run** ([protocol](experiments/2026-11-03_streamvln_memory_additions.md)) |
+| StreamVLN: hidden-state probe under Removed | steps 7–9 (part B), same runs | **ready to run** |
+| StreamVLN: training with the memory block randomly removed | two LoRA trainings and their tests | not run before the deadline (future work) |
 
 ## 1. What you need
 
@@ -49,7 +49,7 @@ sub() { sbatch --account=$ACCOUNT --partition=gpu --gres=gpu:1 --cpus-per-task=4
 
 Submit every job from the root of this clone: the job script finds the memory code there. Do not commit or push from the cluster unless agreed with Fangming.
 
-## 3. Build the runtime (once, about an hour)
+## 3. Part A: build the LightNav-0 runtime (once, about an hour)
 
 ```bash
 bash integrations/lightnav/setup_runtime.sh 2>&1 | tee $LOGS/setup_runtime.log
@@ -57,7 +57,7 @@ bash integrations/lightnav/setup_runtime.sh 2>&1 | tee $LOGS/setup_runtime.log
 
 On the login node, with internet access. It checks that the 11 houses are in `VLN_SCENES_DIR`, clones LightNav-0 at the pinned commit and makes the patched copy `repo-mem`, builds both environments, downloads the checkpoint at the pinned revision, and fetches the official R2R-CE v1-3 episodes, which must match this project's by SHA-256. It succeeds when the log ends with `1839 episodes` and `done`. If Google Drive refuses the automatic download, put `R2R_VLNCE_v1-3.zip` from the VLN-CE data page into `$LIGHTNAV_ROOT/data/archives/` by hand and run the script again.
 
-## 4. Smoke test (about 30 minutes)
+## 4. Part A: smoke test (about 30 minutes)
 
 Every condition on the first 10 episodes of shard 0:
 
@@ -75,7 +75,7 @@ python3 scripts/analyze_lightnav_memory.py --baseline nocache=$LIGHTNAV_OUTPUTS/
 
 Send the printed table and each job's run time (`sacct -j JOBID -o JobID,Elapsed,NodeList`). Ten episodes say nothing about the conditions; the smoke test only shows that every path runs and how long an episode takes without the cache.
 
-## 5. Full runs
+## 5. Part A: full runs
 
 Seven conditions, nine shards each (63 jobs). `standard` is LightNav-0 unchanged, with its cache: it shows that your runtime reproduces the LN-R record, and what dropping the cache changes.
 
@@ -98,7 +98,7 @@ Never repeat a shard because of its result. Each condition is complete when its 
 for m in standard nocache removed current black shuffle reverse; do printf '%-8s ' $m; cat $LIGHTNAV_OUTPUTS/full_$m/shard_*/results.jsonl | wc -l; done
 ```
 
-## 6. Analysis, and what to send back
+## 6. Part A: analysis, and what to send back
 
 ```bash
 runs=(); for m in removed current black shuffle reverse; do runs+=(--run $m=$LIGHTNAV_OUTPUTS/full_$m); done
@@ -109,7 +109,76 @@ python3 scripts/analyze_lightnav_memory.py --baseline nocache=$LIGHTNAV_OUTPUTS/
 
 Send `lightnav_memory_report.json`, `lightnav_memory_table.md` and the job list (`sacct -u $USER -S 2026-11-03 -o JobID,JobName%30,State,Elapsed,NodeList`). Both files hold aggregates only. Keep the outputs themselves on the cluster; do not commit them.
 
-## 7. Rules
+## 7. Part B: build the StreamVLN runtime (once, a few hours)
+
+Part B runs the paper's main navigator, StreamVLN ([protocol](experiments/2026-11-03_streamvln_memory_additions.md)); it can run in parallel with part A. In your clone, create `.local/paths.env` (git-ignored) and replace the placeholders:
+
+```bash
+export VLN_RUNTIME_ROOT=/your/folder/vln-runtime
+export VLN_ENV_PREFIX="$VLN_RUNTIME_ROOT/envs/streamvln"
+export VLN_STREAMVLN_ROOT="$VLN_RUNTIME_ROOT/src/StreamVLN"
+export VLN_MAMBA_EXE=/path/to/micromamba
+export MAMBA_ROOT_PREFIX=/your/folder/micromamba
+export VLN_SLURM_ACCOUNT=your-project-account
+export VLN_SLURM_EXCLUDE=gpu-0912-03,gpu-0912-04,gpu-0913-01
+# The system libstdc++ is older than the environment's; without this, Habitat fails with "GLIBCXX_3.4.30 not found".
+case ":${LD_PRELOAD:-}:" in
+  *":$VLN_ENV_PREFIX/lib/libstdc++.so.6:"*) ;;
+  *) export LD_PRELOAD="$VLN_ENV_PREFIX/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}" ;;
+esac
+```
+
+Then, on the login node, as the [reproduction guide](reproduce_final_system.md) (step 1) and `integrations/streamvln/README.md` describe:
+
+```bash
+source scripts/activate.sh
+mkdir -p "$VLN_RUNTIME_ROOT/data" && ln -s "$VLN_SCENES_DIR" "$VLN_RUNTIME_ROOT/data/scene_datasets"   # your Matterport3D copy
+python scripts/bootstrap_legacy.py
+bash integrations/streamvln/scripts/setup_env.sh
+source scripts/activate.sh
+python integrations/streamvln/scripts/prepare_data.py
+python integrations/streamvln/scripts/prepare_weights.py
+bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 01:00:00 -- --stage 20 --run-id check20 --procs-per-gpu 3
+```
+
+The last line is a check: 20 episodes must complete without a technical error (`cat $VLN_RUNTIME_ROOT/outputs/check20/rank_*.jsonl | grep -c '"completed"'` gives 20). Its scores mean nothing.
+
+## 8. Part B: full runs
+
+```bash
+export VLN_HIDDEN_STATE_LAYERS=28   # records the hidden state the probe reads; decoding is unchanged
+bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 06:00:00 -- --stage full --run-id cvpr_uniform --procs-per-gpu 3
+bash scripts/submit_legacy_slurm.sh --gpus-per-job 2 --cpus-per-gpu 12 --time 12:00:00 -- --stage full --run-id cvpr_none --procs-per-gpu 3 --memory-mode none
+unset VLN_HIDDEN_STATE_LAYERS
+bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 06:00:00 -- --stage full --run-id cvpr_oracle_distinct --procs-per-gpu 3 --memory-mode oracle_distinct
+```
+
+`cvpr_uniform` and `cvpr_oracle_distinct` take about 4 hours on one H200, `cvpr_none` about 8 hours on two (most of its episodes walk to the step limit). A job that ends before its episodes are done is submitted again with the same command and `--resume` added after `--` (for `cvpr_uniform` and `cvpr_none`, export `VLN_HIDDEN_STATE_LAYERS=28` first). Never repeat a run because of its result. Each run is complete when it holds 1,839 completed episodes:
+
+```bash
+for r in cvpr_uniform cvpr_none cvpr_oracle_distinct; do printf '%-22s ' $r; cat $VLN_RUNTIME_ROOT/outputs/$r/rank_*.jsonl | grep -c '"completed"'; done
+```
+
+## 9. Part B: analyses, and what to send back
+
+On the login node, in the activated environment; `export_probe_gate.py` needs scikit-learn (`pip install scikit-learn` into the environment if it is missing).
+
+```bash
+source scripts/activate.sh
+O=$VLN_RUNTIME_ROOT/outputs; A=$WORK/cvpr_analysis; mkdir -p $A
+python scripts/analyze_memory_probe.py --baseline-run $O/cvpr_uniform --probe-run $O/cvpr_oracle_distinct --output-dir $A/oracle_distinct
+python scripts/analyze_memory_probe.py --baseline-run $O/cvpr_uniform --probe-run $O/cvpr_none --output-dir $A/none
+python scripts/summarize_memory_ladder.py $A/oracle_distinct/report.json $A/none/report.json --output $A/streamvln_additions.json | tee $A/streamvln_additions.md
+python scripts/probe_geometry.py --own-outcomes --probe-run $O/cvpr_uniform --data-root $VLN_RUNTIME_ROOT/data --output $A/geometry_uniform.json
+python scripts/probe_geometry.py --own-outcomes --probe-run $O/cvpr_none --data-root $VLN_RUNTIME_ROOT/data --output $A/geometry_none.json
+python scripts/export_probe_gate.py --geometry $A/geometry_uniform.json --output $A/probe_uniform_l28.npz
+python scripts/probe_memory_transfer.py --probe $A/probe_uniform_l28.npz --condition standard=$A/geometry_uniform.json \
+  --condition removed=$A/geometry_none.json --output $A/probe_memory_transfer.json
+```
+
+Send `streamvln_additions.json`, `streamvln_additions.md`, `probe_memory_transfer.json`, `probe_uniform_l28.json` (the per-house probe report), the job list, and the per-episode results of `cvpr_uniform` (`$O/cvpr_uniform/rank_*.jsonl`), so that its episodes can be checked against the earlier H200 baseline. Keep everything else on the cluster.
+
+## 10. Rules
 
 - Do not change code on the cluster; changes go through this repository.
 - The protocol is fixed in the record: no condition is added, dropped or repeated because of its results.

@@ -1,5 +1,5 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..c8f78a8 100644
+index d0e8499..7fee48d 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
 @@ -8,6 +8,25 @@ import copy
@@ -45,7 +45,7 @@ index d0e8499..c8f78a8 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +204,787 @@ class VLNEvaluator:
+@@ -184,200 +204,794 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -237,6 +237,13 @@ index d0e8499..c8f78a8 100644
 +        elif mode == 'oracle':
 +            states = trajectory[:session_start]
 +            indices, extra = memory_probe.oracle_indices(
++                session_start, len(uniform), [s['position'] for s in states],
++                [memory_probe.yaw_from_rotation_wxyz(s['rotation_wxyz']) for s in states],
++                episode.reference_path, uniform)
++            extra['uniform_overlap'] = len(set(indices) & set(uniform))
++        elif mode == 'oracle_distinct':
++            states = trajectory[:session_start]
++            indices, extra = memory_probe.distinct_oracle_indices(
 +                session_start, len(uniform), [s['position'] for s in states],
 +                [memory_probe.yaw_from_rotation_wxyz(s['rotation_wxyz']) for s in states],
 +                episode.reference_path, uniform)
@@ -1020,7 +1027,7 @@ index d0e8499..c8f78a8 100644
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +1108,36 @@ def eval():
+@@ -501,6 +1115,36 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -1057,7 +1064,7 @@ index d0e8499..c8f78a8 100644
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +1150,40 @@ def eval():
+@@ -513,8 +1157,40 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -1098,7 +1105,7 @@ index d0e8499..c8f78a8 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +1207,7 @@ def eval():
+@@ -538,7 +1214,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -1107,7 +1114,7 @@ index d0e8499..c8f78a8 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +1219,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +1226,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )
