@@ -16,7 +16,12 @@
 
 ## 1. 需要什么
 
+全程使用你自己的集群账号和 GitHub 账号：`--account` 用你自己的项目账号，克隆、输出和日志都放在你自己的文件夹里。
+共享的运行环境只读，从不写入。
+
 - 能向 `gpu` 分区提交作业的集群账号，以及 `--account` 用的项目账号名。
+- 这个 GitHub 私有仓库的访问权限（组员都有；其他人请仓库所有者邀请），以及在集群登录节点上克隆它的方式：
+  在你的 GitHub 账号里添加 SSH 密钥，或者用 `gh auth login` 或个人访问令牌走 HTTPS。
 - Fangming 单独发给你的四个值（不写进仓库）：`LIGHTNAV_ROOT`，LN-R 记录的 LightNav-0 运行环境（固定版本的仓库、打过补丁的副本 `repo-mem`、两个环境、检查点、数据文件夹）；`VLN_SCENES_DIR`，场景数据集；`LNR_OUTPUTS`，LN-R 运行的输出；以及要排除的故障 GPU 节点。
 - 对前三个有读权限。用下面的命令检查：
 
@@ -25,13 +30,15 @@ ls "$LIGHTNAV_ROOT"/repo-mem/src/lightnav/inference/samples.py "$LIGHTNAV_ROOT"/
    "$LIGHTNAV_ROOT"/checkpoints/LightNav-0/eval_config.json "$VLN_SCENES_DIR"/mp3d "$LNR_OUTPUTS"/shard_0/results.jsonl
 ```
 
-如果其中任何一个读不了，先自己搭运行环境（第 7 节）。
+如果其中任何一个读不了，请 Fangming 给你的集群用户开这些文件夹的读权限；这是最快的办法，而且没有 Matterport3D
+许可就无法重建场景数据。只有做不到时，才自己搭运行环境（第 7 节）。
 
 ## 2. 代码和变量
 
 ```bash
-git clone https://github.com/RealWayTrueX/VLM-Navigation.git && cd VLM-Navigation   # 私有仓库
-git switch hpc-madar && git pull
+cd /path/to/a/folder/of/yours      # 在集群登录节点上；不要放在 LIGHTNAV_ROOT 里面
+git clone -b hpc-madar git@github.com:RealWayTrueX/VLM-Navigation.git   # 私有仓库；也可用 https://github.com/RealWayTrueX/VLM-Navigation.git
+cd VLM-Navigation && git pull     # 手册的每一步之前都再 pull 一次
 python3 -m unittest tests.test_lightnav_memory_conditions tests.test_analyze_lightnav_memory   # 11 个测试，OK
 ```
 
@@ -51,7 +58,8 @@ sub() { sbatch --account=$ACCOUNT --partition=gpu --gres=gpu:1 --cpus-per-task=4
   --job-name=lnm-$4-$2 --output=$LOGS/lnm-$4-$2-%j.out --export=ALL integrations/lightnav/slurm/memory_part.sbatch $1 $2 $3 $4 $5; }
 ```
 
-在仓库根目录提交：作业脚本从那里找记忆条件的代码。它从不往 `LIGHTNAV_ROOT` 里写东西。
+每个作业都在这份克隆的根目录提交：作业脚本从那里找记忆条件的代码。它从不往 `LIGHTNAV_ROOT` 里写东西。
+除非和 Fangming 商量好，不要在集群上提交（commit）或推送（push）。
 
 ## 3. 冒烟测试（约 30 分钟）
 

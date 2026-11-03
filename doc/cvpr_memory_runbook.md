@@ -16,7 +16,13 @@ What the paper still needs, and the state of each part:
 
 ## 1. What you need
 
+You work under your own cluster account and your own GitHub account throughout: your own `--account`, and your own
+folders for the clone, the outputs and the logs. The shared runtime is only read, never written.
+
 - A cluster account that can submit to the `gpu` partition, and your project account name for `--account`.
+- Access to this private GitHub repository (team members have it; anyone else asks its owner for an invitation), and a way to
+  clone it on the cluster's login node: an SSH key added to your GitHub account, or `gh auth login` or a personal access
+  token for HTTPS.
 - Four values that Fangming sends separately (they are not written in this repository): `LIGHTNAV_ROOT`, the LightNav-0 runtime of the LN-R record (the pinned repository, the patched copy `repo-mem`, two environments, the checkpoint, the data folder); `VLN_SCENES_DIR`, the scene datasets; `LNR_OUTPUTS`, the outputs of the LN-R run; and the faulty GPU nodes to exclude.
 - Read access to the first three. Check it with:
 
@@ -25,13 +31,16 @@ ls "$LIGHTNAV_ROOT"/repo-mem/src/lightnav/inference/samples.py "$LIGHTNAV_ROOT"/
    "$LIGHTNAV_ROOT"/checkpoints/LightNav-0/eval_config.json "$VLN_SCENES_DIR"/mp3d "$LNR_OUTPUTS"/shard_0/results.jsonl
 ```
 
-If any of them cannot be read, build your own runtime first (section 7).
+If any of them cannot be read, ask Fangming to give your cluster user read access to those folders; this is the fastest
+way, and the scenes cannot be rebuilt without the Matterport3D licence. Only if that is not possible, build your own
+runtime (section 7).
 
 ## 2. Code and variables
 
 ```bash
-git clone https://github.com/RealWayTrueX/VLM-Navigation.git && cd VLM-Navigation   # private repository
-git switch hpc-madar && git pull
+cd /path/to/a/folder/of/yours      # on the cluster's login node; never inside LIGHTNAV_ROOT
+git clone -b hpc-madar git@github.com:RealWayTrueX/VLM-Navigation.git   # private repository; or https://github.com/RealWayTrueX/VLM-Navigation.git
+cd VLM-Navigation && git pull     # pull again before every step of this runbook
 python3 -m unittest tests.test_lightnav_memory_conditions tests.test_analyze_lightnav_memory   # 11 tests, OK
 ```
 
@@ -51,7 +60,8 @@ sub() { sbatch --account=$ACCOUNT --partition=gpu --gres=gpu:1 --cpus-per-task=4
   --job-name=lnm-$4-$2 --output=$LOGS/lnm-$4-$2-%j.out --export=ALL integrations/lightnav/slurm/memory_part.sbatch $1 $2 $3 $4 $5; }
 ```
 
-Submit from the repository root: the job script finds the memory code there. It never writes into `LIGHTNAV_ROOT`.
+Submit every job from the root of this clone: the job script finds the memory code there. It never writes into
+`LIGHTNAV_ROOT`. Do not commit or push from the cluster unless agreed with Fangming.
 
 ## 3. Smoke test (about 30 minutes)
 
