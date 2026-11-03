@@ -30,7 +30,7 @@
 
 **现在在哪。** G1 还剩 3 个格式/顺序对照（`black`、`shuffle` seed 1、`reverse`）没跑，跑完后才合并到 `main`。论文叙事已经确定为"机制 + 训练无关修复"：STOP 是记忆最脆弱的下游，下一步做 G3/B2（冻结策略上的 STOP 核验器）。
 
-**三个分支。** `main`（基线、失败分析与记忆优化综述，稳定）、`online-debug`（G1，未完成）、`LangMap-Integration`（LangMap 接入，草稿）。
+**分支。** `main`（基线、失败分析、记忆优化综述、ADR 0002、LangMap 接入与本记忆文件，稳定）和 `online-debug`（G1，未完成，唯一未合并的工作分支）；`LangMap-Integration` 已于 2026-10-25 经 PR #4 合并进 `main`。
 
 ## 2. 这个项目在做什么（白话版）
 
@@ -103,7 +103,7 @@ flowchart LR
 | 角色 | 谁 / 什么 | 说明 |
 | --- | --- | --- |
 | 项目负责人 | Xin（GitHub `RealWayTrueX`） | 所有基线、失败分析、G1 提交；用中文沟通 |
-| LangMap 接入 | Boyce Yi（`LangMap-Integration` 分支提交者） | 在 HPC 上跑验收；实现与整理由 Codex agent 完成 |
+| LangMap 接入 | Boyce Yi（GitHub `Yiozolm`，`LangMap-Integration` 分支提交者，PR #4） | 在 HPC 上跑验收；实现与整理由 Codex agent 完成 |
 | 早期工程 agent | 文档里称"工程协作代理" | 2026-09-16 做了模块化拆分 |
 | 服务器 agent | 按 `doc/overview/*.html` 第 7 节的指令操作 | 负责跑 G1 全量、发布分析 |
 | 本次 | Claude（项目线程"项目背景与共享记忆"） | 写这份文件 |
@@ -131,10 +131,11 @@ flowchart LR
 | 2026-10-12 | 全量 `none`、`oracle`、`foreign` 完成；发现 STOP 坍塌；协议修订（新增 4 个格式保持对照、STOP 终点、判读规则 R1–R6）；第一版总览页 | [G1 实验记录](https://github.com/RealWayTrueX/VLM-Navigation/blob/online-debug/doc/experiments/2026-10-10_g1_memory_probe.zh-CN.md) 的"修订 2026-10-12" |
 | 2026-10-13 | 全量 `current` 完成（用 GPU 空闲守护脚本续跑） | 同上 |
 | 2026-10-14 | 全量 `shuffle` seed 0 完成（06:40–12:54 UTC，6.2 h）；总览页重写 | 共享文件夹 `doc/overview/2026-10-14_*`（未提交） |
-| 2026-10-15 | LangMap 读取器、原生 backend、公开场景 GPU 验收；修复跨分支 CI 历史扫描 | [LangMap 验收记录](https://github.com/RealWayTrueX/VLM-Navigation/blob/LangMap-Integration/doc/experiments/2026-10-15_langmap_public_acceptance.zh-CN.md) |
+| 2026-10-15 | LangMap 读取器、原生 backend、公开场景 GPU 验收；修复跨分支 CI 历史扫描 | [LangMap 验收记录](experiments/2026-10-15_langmap_public_acceptance.zh-CN.md) |
 | 2026-10-22 | 仓库绑定到 Claude 项目；写这份记忆文件（PR #1） | 本文 |
 | 2026-10-22 | 线程"记忆优化方法深度调研"核实 Xin 列出的十篇记忆论文，写成记忆优化文献综述（17 条 gap、8 个双 4090 候选方案、HPC 阶段 LoRA 方案），合并到 `main`（PR #2，合并提交 `2050eab`）；是否放开"提示词模板不变"的约束的决定见 2026-10-25 行 | `doc/research/memory_survey.zh-CN.md`、`doc/research/notes/` |
-| 2026-10-25 | Xin 决定放开"提示词模板不变"的约束，记为 ADR 0002：改提示词的干预作为单独报告的一族实验臂，固定提示词臂（记忆槽、外部闸门）仍承担论文主张；综述 7.2 节日程把文本臂 1（ReInsVLN reminder-only 同机复现）提前到第 1–2 周 | [ADR 0002](https://github.com/RealWayTrueX/VLM-Navigation/pull/3)（PR #3，待合并）、[综述 6.2 节](research/memory_survey.zh-CN.md) |
+| 2026-10-25 | Xin 决定放开"提示词模板不变"的约束，记为 ADR 0002：改提示词的干预作为单独报告的一族实验臂，固定提示词臂（记忆槽、外部闸门）仍承担论文主张；综述 7.2 节日程把文本臂 1（ReInsVLN reminder-only 同机复现）提前到第 1–2 周 | [ADR 0002](decisions/0002-prompt-template-relaxed.zh-CN.md)（PR #3）、[综述 6.2 节](research/memory_survey.zh-CN.md) |
+| 2026-10-25 | 三个 PR 同日合并进 `main`：PR #3（ADR 0002 与综述更新，`67e6c4b`）、PR #4（`LangMap-Integration` 全部内容，`44d6257`）、PR #1（本记忆文件与视频白名单，`5af700e`）；`online-debug` 成为唯一未合并的工作分支 | [ADR 0002](decisions/0002-prompt-template-relaxed.zh-CN.md)、[LangMap 验收记录](experiments/2026-10-15_langmap_public_acceptance.zh-CN.md)、本文件 |
 
 ## 5. 代码地图
 
@@ -178,7 +179,7 @@ tests/                         unittest（CI 在 Python 3.9 和 3.12 上跑）
 doc/                           所有团队文档，中英双语
 ```
 
-LangMap 分支另有 `integrations/langmap/`、`src/vln_robot/backends/langmap_habitat.py` + `_langmap_worker.py`、`src/vln_robot/datasets/langmap.py`、`scripts/check_langmap.py` 等。
+LangMap 接入（PR #4 合并后已在 `main`）另有 `integrations/langmap/`、`src/vln_robot/backends/langmap_habitat.py` + `_langmap_worker.py`、`src/vln_robot/datasets/langmap.py`、`scripts/check_langmap.py` 等。
 
 ### 5.2 两条入口，为什么要分开
 
@@ -364,7 +365,7 @@ STOP 终点（共同主终点）：
 - **P2 可选（回合内记忆模式自洽性 STOP 门）**：策略发 STOP 时，换一个分布内记忆（recent 或 shuffle）重跑一次，两次都 STOP 才接受。不用 oracle、不跨回合。
 - **明确不做**：在 val_unseen 上跨回合累积记忆/规则（11 个场景、平均每场景 167 回合，跑几集后 unseen 就不再 unseen）；测试时 LoRA；侧车 VLM 自评成败驱动更新。
 
-### 6.6 LangMap 接入（2026-10-15，`LangMap-Integration` 分支）
+### 6.6 LangMap 接入（2026-10-15，`LangMap-Integration` 分支；2026-10-25 经 PR #4 合并进 `main`）
 
 **LangMap 是什么。** 一个细粒度语言导航基准（官方发布 `bo-miao/LangMap`，锁定代码提交 `3f2cd6e`、数据版本 `b6683a3`），用 HM3D-Sem 的 36 个验证场景，目标分四个层级：object 1,460、room 2,289、region 2,687、instance 2,878，共 9,420 个任务减去官方排除的 106 个 = **9,314 个单目标任务**；另有 720 个多目标序列（只计数、不加载）。它为 proposal 提供"细粒度目标评估"的第二个基准。
 
@@ -457,17 +458,17 @@ STOP 终点（共同主终点）：
 
 ### 8.5 分支策略
 
-截至 2026-10-22 各分支的最新提交：
+截至 2026-10-25 各分支的状态：
 
 | 分支 | 最新提交 | 内容 | 状态 |
 | --- | --- | --- | --- |
-| `main` | `2050eab`（10-22） | 框架、正式 R2R 基线、804 失败分析、双语看板；PR #2 合入的记忆优化文献综述 `doc/research/` | 稳定 |
+| `main` | `5af700e`（10-25） | 框架、正式 R2R 基线、804 失败分析、双语看板；记忆优化文献综述 `doc/research/`（PR #2）；ADR 0002（PR #3）；LangMap 接入（PR #4）；本记忆文件（PR #1） | 稳定 |
 | `online-debug` | `c312f83`（10-14） | G1 记忆反事实诊断的代码、报告与演示视频；`black`、`shuffle` seed 1、`reverse` 尚未跑 | 进行中，未合并 |
-| `LangMap-Integration` | `eddfd3d`（10-15） | LangMap 读取器、原生 Habitat 0.1.7 worker、H200 公开场景验收 LM-I1、CI 视频白名单修复 | 草稿，未合并 |
-| `claude/project-thread-xlgb2b` | PR #1 | 本文件（项目记忆与交接手册）及移植的视频白名单修复 | 待 Xin 审阅合并 |
+| `LangMap-Integration` | `eddfd3d`（10-15） | LangMap 读取器、原生 Habitat 0.1.7 worker、H200 公开场景验收 LM-I1、CI 视频白名单修复 | 已于 10-25 经 PR #4 合并进 `main` |
+| `claude/project-thread-xlgb2b` | `0f319a6`（10-25） | 本文件（项目记忆与交接手册）及移植的视频白名单修复 | 已于 10-25 经 PR #1 合并进 `main`；后续更新走新 PR |
 
 - `main` 只收完成并审阅的工作；G1 全部 8 个模式完成前不合并 `online-debug`。
-- `LangMap-Integration` 基于 `main`，与 `online-debug` 独立；两边的 CI 历史扫描共享视频白名单。
+- `LangMap-Integration` 已合并；后续 LangMap 工作从 `main` 开新分支。CI 历史扫描的视频白名单已在 `main` 上，基于 `main` 的新分支不再需要移植。
 - PR 用 `.github/PULL_REQUEST_TEMPLATE.md` 的三段：改动与动机、验证、文档与公开范围。
 
 ## 9. 下一步（按顺序，可直接执行）
@@ -539,7 +540,7 @@ bash scripts/run_legacy.sh --stage full --run-id <id> --gpus 0,1 [--memory-mode 
 python integrations/streamvln/tests/memory_probe_harness.py --upstream "$VLN_STREAMVLN_ROOT"   # 不用 GPU 验证补丁
 ```
 
-**HPC（LangMap）：** 见 LangMap 分支的 `integrations/langmap/RUNTIME.zh-CN.md`；核心是 `PYTHONPATH=src python -m vln_robot validate --config configs/examples/langmap_public_scripted.json` 然后 `sbatch integrations/langmap/slurm/public_scripted.slurm`。
+**HPC（LangMap）：** 见 [integrations/langmap/RUNTIME.zh-CN.md](../integrations/langmap/RUNTIME.zh-CN.md)；核心是 `PYTHONPATH=src python -m vln_robot validate --config configs/examples/langmap_public_scripted.json` 然后 `sbatch integrations/langmap/slurm/public_scripted.slurm`。
 
 ## 12. 术语表
 
@@ -622,9 +623,9 @@ n = 20 时 SR 的区间宽约 ±20 个百分点。全量跑完后，oracle 和 f
 | 记忆优化文献综述（PR #2，10-22） | [research/README.zh-CN.md](research/README.zh-CN.md)、`research/memory_survey.zh-CN.md`、笔记 `research/notes/` |
 | 最新总览页（10-14） | 共享文件夹 `doc/overview/2026-10-14_project_overview.html`（未提交）；10-12 版在 online-debug |
 | StreamVLN 接入说明 | [integrations/streamvln/README.zh-CN.md](../integrations/streamvln/README.zh-CN.md) |
-| LangMap 全部 | `integrations/langmap/`、`doc/workstreams/langmap_integration/`、`doc/experiments/2026-10-15_*`（LangMap-Integration） |
+| LangMap 全部 | [integrations/langmap/README.zh-CN.md](../integrations/langmap/README.zh-CN.md)、`doc/workstreams/langmap_integration/`、[LangMap 验收记录](experiments/2026-10-15_langmap_public_acceptance.zh-CN.md)（PR #4 合并后均在 `main`） |
 | 协作与公开边界 | [collaboration.zh-CN.md](collaboration.zh-CN.md)、[CONTRIBUTING.md](../CONTRIBUTING.md)、[SECURITY.md](../SECURITY.md) |
-| 设计决策 | [decisions/0001-components-and-publication.zh-CN.md](decisions/0001-components-and-publication.zh-CN.md)；ADR 0002（放开提示词约束）在 [PR #3](https://github.com/RealWayTrueX/VLM-Navigation/pull/3)，合并后为 `decisions/0002-prompt-template-relaxed.zh-CN.md` |
+| 设计决策 | [decisions/0001-components-and-publication.zh-CN.md](decisions/0001-components-and-publication.zh-CN.md)、[decisions/0002-prompt-template-relaxed.zh-CN.md](decisions/0002-prompt-template-relaxed.zh-CN.md)（ADR 0002，放开提示词约束，PR #3） |
 
 ## 15. 协作环境备注
 
@@ -639,3 +640,4 @@ n = 20 时 SR 的区间宽约 ±20 个百分点。全量跑完后，oracle 和 f
 - 2026-10-22 · Claude（项目线程"记忆优化方法深度调研"）· 分支 `claude/project-thread-e4qhkx` · 六条线并行核实 Xin 列出的十篇记忆论文并上下追引（6 篇被误述或半误述：DecoVLN 的"纠错"是训练期纠正微调、MemoryVLN 真名/机制/venue 都对不上、ESceme 无 CVPR 2023 记录等），发现 ReInsVLN（arXiv 2610.26545）是文献中唯一在冻结 StreamVLN 全量 val_unseen 上的训练无关包装（靠改提示词，自家对照 +2.34 pp 且 CI 含零）；写成 `doc/research/memory_survey.zh-CN.md`（含 17 条 gap、8 个双 4090 候选方案排序、HPC 三臂 LoRA 方案）与 `doc/research/notes/`，同步到共享文件夹并开 PR。没有运行任何实验。待 Xin 决断：是否放开"提示词模板不变"的约束（综述第 6.2 节）。 PR #2 已于 2026-10-22 合并到 `main`（合并提交 2050eab）。
 - 2026-10-25 · Claude（项目线程"记忆优化方法深度调研"）· 分支 `claude/project-thread-e4qhkx` · Xin 决定放开"提示词模板不变"的约束（原话："放开该约束"）。写成 ADR 0002（中英）并更新综述第 1、6、6.2、7.1、7.2 节（文本臂 1 提前到第 1–2 周的策略 GPU 空闲时段），开 PR #3，共享文件夹同步。工作设计按综述的选项 B；若 Xin 指定选项 C，需新 ADR。没有运行任何实验。
 - 2026-10-25 · Claude（项目线程"项目背景与共享记忆"）· 分支 `claude/project-thread-xlgb2b` · 按调研线程的请求把 ADR 0002 记入第 4 节时间线、第 8.3 节实验协议、第 14 节文件索引和本日志。ADR 0002 的链接暂指向 PR #3；PR #3 合并进 `main` 后可改为相对链接 `decisions/0002-prompt-template-relaxed.zh-CN.md`。没有运行任何实验。
+- 2026-10-25 · Claude（项目线程"项目背景与共享记忆"）· PR #1 由 Xin 合并进 `main`（`5af700e`），同日 PR #3（ADR 0002）与 PR #4（LangMap-Integration）也已合并。本次把 ADR 0002 与 LangMap 的链接改为相对链接、更新第 1 节与第 8.5 节的分支状态、补时间线行；共享文件夹副本同步。没有运行任何实验。下一步仍见第 9 节。
