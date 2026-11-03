@@ -1,0 +1,39 @@
+diff --git a/src/lightnav/inference/samples.py b/src/lightnav/inference/samples.py
+index fe898f2..54508c9 100644
+--- a/src/lightnav/inference/samples.py
++++ b/src/lightnav/inference/samples.py
+@@ -7,6 +7,7 @@ for the consumer.
+ 
+ from __future__ import annotations
+ 
++import os
+ from typing import TYPE_CHECKING
+ 
+ import torch
+@@ -50,7 +51,15 @@ def _build_slowfast_eval_sample(
+     if getattr(bundle, "action_method", "flat") == "rvq":
+         template = to_rvq_prompt(template)
+     total = int(video_tensor.shape[0])
+-    segments = slowfast_video_segments(video_tensor, total - 1, total, bundle.slowfast_tiers)
++    # Memory study (VLM-Navigation, integrations/lightnav): LIGHTNAV_MEMORY_MODE changes what fills the memory.
++    memory_mode = os.environ.get("LIGHTNAV_MEMORY_MODE", "standard")
++    if memory_mode == "standard":
++        segments = slowfast_video_segments(video_tensor, total - 1, total, bundle.slowfast_tiers)
++    else:
++        from memory_conditions import build_segments
++
++        segments = build_segments(video_tensor, total - 1, total, bundle.slowfast_tiers, memory_mode,
++                                  instruction, int(os.environ.get("LIGHTNAV_MEMORY_SEED", "0")))
+     user_message = template.format(
+         task=instruction,
+         videos=build_video_block(len(segments)),
+@@ -64,7 +73,8 @@ def _build_slowfast_eval_sample(
+         ],
+         "video_fps": bundle.video_fps,
+         "slowfast_abs_frame_indices": True,
+-        "_allow_vit_cache": True,
++        # The ViT cache is keyed by frame index, so it only holds for unchanged frames.
++        "_allow_vit_cache": memory_mode == "standard",
+         "_skip_normalize": True,
+     }
+ 
