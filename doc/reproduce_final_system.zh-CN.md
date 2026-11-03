@@ -2,23 +2,23 @@
 
 [English](reproduce_final_system.md) | 简体中文
 
-本页面向想把课程报告和代码对照检查的读者。它说明报告的每一部分在本仓库的什么位置，并给出生成最终系统的命令。所有内容都在 `hpc-madar` 分支上。
+本页面向想把课程报告和代码对照检查的读者。它说明报告及其补充材料（S1–S4 节，即最终系统之外的部分）的每一部分在本仓库的什么位置，并给出生成最终系统的命令。所有内容都在 `hpc-madar` 分支上。
 
 ## 报告各部分对应的位置
 
 | 报告内容 | 代码 | 实验记录（`doc/experiments/`） |
 | --- | --- | --- |
 | 基线与 GPU 集群（第 4.1 节，附录 A） | `integrations/streamvln/`、`scripts/run_legacy.sh`、`scripts/submit_legacy_slurm.sh` | `2026-09-16_r2r_baseline.zh-CN.md`、`2026-10-27_hpc_madar_streamvln.zh-CN.md` |
-| 微调（第 3.3 节，附录 D） | `integrations/streamvln/training/`、`scripts/submit_dl.sh`、`integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.zh-CN.md`、`2026-11-01_dagger_round2.zh-CN.md`、`2026-11-02_dagger_continue.zh-CN.md`、`2026-11-02_dagger_further.zh-CN.md` |
-| 探针停止门控（第 3.4 节，附录 C） | `integrations/streamvln/scripts/stop_gate.py`、`scripts/probe_geometry.py`、`scripts/probe_lookback.py`、`scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
+| 微调（第 3.3 节，附录 C） | `integrations/streamvln/training/`、`scripts/submit_dl.sh`、`integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.zh-CN.md`、`2026-11-01_dagger_round2.zh-CN.md`、`2026-11-02_dagger_continue.zh-CN.md`、`2026-11-02_dagger_further.zh-CN.md` |
+| 探针停止门控（第 3.4 节，附录 B） | `integrations/streamvln/scripts/stop_gate.py`、`scripts/probe_geometry.py`、`scripts/probe_lookback.py`、`scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
 | 碰撞恢复（第 3.5 节） | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
 | 镜像集成（第 3.6 节） | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
-| 提案的验证器（第 3.7、4.5 节，附录 B） | `integrations/streamvln/scripts/verifier_server.py`、`verifier_prompts.py`、`verifier_protocol.py`、`scripts/submit_verifier_slurm.sh`、`scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.zh-CN.md` |
-| 指令提醒（第 4.2 节，附录 B） | `scripts/analyze_text_arm.py` 和 `run_eval.sh` 的 `--prompt-arm` 选项 | `2026-10-27_hpc_madar_streamvln.zh-CN.md`（M4） |
+| 提案的验证器（第 3.7、4.5 节，补充材料 S1） | `integrations/streamvln/scripts/verifier_server.py`、`verifier_prompts.py`、`verifier_protocol.py`、`scripts/submit_verifier_slurm.sh`、`scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.zh-CN.md` |
+| 指令提醒（第 4.2 节，补充材料 S1） | `scripts/analyze_text_arm.py` 和 `run_eval.sh` 的 `--prompt-arm` 选项 | `2026-10-27_hpc_madar_streamvln.zh-CN.md`（M4） |
 | 所有比较的统计 | `scripts/compare_systems.py`、`scripts/analyze_probe_gate.py` | |
-| 记忆实验（附录 E） | `scripts/analyze_memory_probe.py` 和 `run_eval.sh` 的 `--memory-mode` 选项 | `2026-10-10_g1_memory_probe.zh-CN.md`、`2026-10-27_hpc_madar_streamvln.zh-CN.md` |
-| 失败分析（附录 F） | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.zh-CN.md`、`2026-09-17_failure_case_review.zh-CN.md` |
-| LangMap（附录 G） | `integrations/langmap/` | `2026-10-15_langmap_public_acceptance.zh-CN.md` |
+| 记忆实验（补充材料 S2） | `scripts/analyze_memory_probe.py` 和 `run_eval.sh` 的 `--memory-mode` 选项 | `2026-10-10_g1_memory_probe.zh-CN.md`、`2026-10-27_hpc_madar_streamvln.zh-CN.md` |
+| 失败分析（补充材料 S3） | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.zh-CN.md`、`2026-09-17_failure_case_review.zh-CN.md` |
+| LangMap（补充材料 S4） | `integrations/langmap/` | `2026-10-15_langmap_public_acceptance.zh-CN.md` |
 
 评测程序对 StreamVLN 的修改是一个补丁，`integrations/streamvln/patches/streamvln.patch`，打在 `integrations/streamvln/upstream.lock.json` 固定的上游提交上。每份记录都写明运行了什么、按什么顺序、结果如何，包括失败的部分。
 
@@ -71,7 +71,7 @@ DAgger 轨迹约需 11 个 GPU 小时，训练约需 7 到 8 个。训练作业�
 
 ## 第 4 步：探针
 
-单独运行微调后的导航模型，并记录探针要读取的隐藏状态。无效回复会让进程在该回合之后结束（附录 D），所以要把没跑到的回合重跑一次：
+单独运行微调后的导航模型，并记录探针要读取的隐藏状态。无效回复会让进程在该回合之后结束（附录 C），所以要把没跑到的回合重跑一次：
 
 ```bash
 export VLN_MODEL_DIR=$VLN_DL_ROOT/models/streamvln_v1_3_dl

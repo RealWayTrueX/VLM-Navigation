@@ -2,23 +2,23 @@
 
 English | [简体中文](reproduce_final_system.zh-CN.md)
 
-This page is for anyone who wants to check the course report against the code. It says where each part of the report lives in this repository and gives the commands that produce the final system. Everything is on the branch `hpc-madar`.
+This page is for anyone who wants to check the course report against the code. It says where each part of the report and of its supplement (Sections S1–S4, the parts outside the final system) lives in this repository and gives the commands that produce the final system. Everything is on the branch `hpc-madar`.
 
 ## Where each part of the report lives
 
 | Part of the report | Code | Experiment record (`doc/experiments/`) |
 | --- | --- | --- |
 | Baseline and GPU cluster (Section 4.1, Appendix A) | `integrations/streamvln/`, `scripts/run_legacy.sh`, `scripts/submit_legacy_slurm.sh` | `2026-09-16_r2r_baseline.md`, `2026-10-27_hpc_madar_streamvln.md` |
-| Fine-tuning (Section 3.3, Appendix D) | `integrations/streamvln/training/`, `scripts/submit_dl.sh`, `integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.md`, `2026-11-01_dagger_round2.md`, `2026-11-02_dagger_continue.md`, `2026-11-02_dagger_further.md` |
-| Probe stop gate (Section 3.4, Appendix C) | `integrations/streamvln/scripts/stop_gate.py`, `scripts/probe_geometry.py`, `scripts/probe_lookback.py`, `scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.md` |
+| Fine-tuning (Section 3.3, Appendix C) | `integrations/streamvln/training/`, `scripts/submit_dl.sh`, `integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.md`, `2026-11-01_dagger_round2.md`, `2026-11-02_dagger_continue.md`, `2026-11-02_dagger_further.md` |
+| Probe stop gate (Section 3.4, Appendix B) | `integrations/streamvln/scripts/stop_gate.py`, `scripts/probe_geometry.py`, `scripts/probe_lookback.py`, `scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.md` |
 | Collision recovery (Section 3.5) | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.md` |
 | Mirror ensemble (Section 3.6) | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.md` |
-| The proposal's verifier (Sections 3.7 and 4.5, Appendix B) | `integrations/streamvln/scripts/verifier_server.py`, `verifier_prompts.py`, `verifier_protocol.py`, `scripts/submit_verifier_slurm.sh`, `scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.md` |
-| Instruction reminder (Section 4.2, Appendix B) | `scripts/analyze_text_arm.py` and the `--prompt-arm` option of `run_eval.sh` | `2026-10-27_hpc_madar_streamvln.md` (M4) |
+| The proposal's verifier (Sections 3.7 and 4.5, Supplement S1) | `integrations/streamvln/scripts/verifier_server.py`, `verifier_prompts.py`, `verifier_protocol.py`, `scripts/submit_verifier_slurm.sh`, `scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.md` |
+| Instruction reminder (Section 4.2, Supplement S1) | `scripts/analyze_text_arm.py` and the `--prompt-arm` option of `run_eval.sh` | `2026-10-27_hpc_madar_streamvln.md` (M4) |
 | Statistics of every comparison | `scripts/compare_systems.py`, `scripts/analyze_probe_gate.py` | |
-| Memory study (Appendix E) | `scripts/analyze_memory_probe.py` and the `--memory-mode` option of `run_eval.sh` | `2026-10-10_g1_memory_probe.md`, `2026-10-27_hpc_madar_streamvln.md` |
-| Failure analysis (Appendix F) | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.md`, `2026-09-17_failure_case_review.md` |
-| LangMap (Appendix G) | `integrations/langmap/` | `2026-10-15_langmap_public_acceptance.md` |
+| Memory study (Supplement S2) | `scripts/analyze_memory_probe.py` and the `--memory-mode` option of `run_eval.sh` | `2026-10-10_g1_memory_probe.md`, `2026-10-27_hpc_madar_streamvln.md` |
+| Failure analysis (Supplement S3) | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.md`, `2026-09-17_failure_case_review.md` |
+| LangMap (Supplement S4) | `integrations/langmap/` | `2026-10-15_langmap_public_acceptance.md` |
 
 The evaluator's changes to StreamVLN are one patch, `integrations/streamvln/patches/streamvln.patch`, applied to the upstream commit pinned in `integrations/streamvln/upstream.lock.json`. Each record states what ran, in what order and with what result, including what failed.
 
@@ -71,7 +71,7 @@ The DAgger drives take about 11 GPU-hours and the training about 7 to 8. A train
 
 ## Step 4: the probe
 
-Run the fine-tuned navigator alone, recording the hidden states the probe reads. A reply that is not valid ends the run's process after that episode (Appendix D), so run the episodes left undone again:
+Run the fine-tuned navigator alone, recording the hidden states the probe reads. A reply that is not valid ends the run's process after that episode (Appendix C), so run the episodes left undone again:
 
 ```bash
 export VLN_MODEL_DIR=$VLN_DL_ROOT/models/streamvln_v1_3_dl
