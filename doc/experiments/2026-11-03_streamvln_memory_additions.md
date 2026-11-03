@@ -37,7 +37,7 @@ The StreamVLN runtime as in [the reproduction guide](../reproduce_final_system.m
 
 | Time (2026-11-03) | Step | Record |
 | --- | --- | --- |
-| 23:30 | Patch v15 written: one branch in the evaluator's memory selection, regenerated from upstream `e48f6ff` with v14 applied (the regenerated v14 equals the stored one byte for byte); 297 unit tests pass | `integrations/streamvln/patches/streamvln.patch`, `patches/previous/streamvln.v14.patch` |
+| 21:20 | Patch v15 written: one branch in the evaluator's memory selection, regenerated from upstream `e48f6ff` with v14 applied (the regenerated v14 equals the stored one byte for byte); 297 unit tests pass | `integrations/streamvln/patches/streamvln.patch`, `patches/previous/streamvln.v14.patch` |
 
 ## Results
 

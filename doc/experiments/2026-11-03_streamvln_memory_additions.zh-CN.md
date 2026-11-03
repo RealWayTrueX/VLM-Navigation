@@ -37,7 +37,7 @@ StreamVLN 运行环境按[复现指南](../reproduce_final_system.zh-CN.md)第 1
 
 | 时间（2026-11-03） | 步骤 | 记录 |
 | --- | --- | --- |
-| 23:30 | 写好补丁 v15：在评测器的记忆选择里加一个分支，从上游 `e48f6ff` 加 v14 重新生成（重新生成的 v14 与仓库里存的逐字节相同）；297 个单元测试通过 | `integrations/streamvln/patches/streamvln.patch`、`patches/previous/streamvln.v14.patch` |
+| 21:20 | 写好补丁 v15：在评测器的记忆选择里加一个分支，从上游 `e48f6ff` 加 v14 重新生成（重新生成的 v14 与仓库里存的逐字节相同）；297 个单元测试通过 | `integrations/streamvln/patches/streamvln.patch`、`patches/previous/streamvln.v14.patch` |
 
 ## 结果
 
