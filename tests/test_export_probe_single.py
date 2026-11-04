@@ -19,7 +19,7 @@ class SingleProbeTest(unittest.TestCase):
         rng = np.random.default_rng(0)
         rows = []
         for n in range(60):                             # 360 calls: PCA keeps 256 components
-            house = ('seen1', 'seen2', 'seen3')[n % 3]
+            house = 'mp3d/{0}/{0}.glb'.format(('seen1', 'seen2', 'seen3')[n % 3])
             near = rng.random(6) < 0.4
             h = rng.normal(size=(6, 300)).astype(np.float32)
             h[:, 0] += 3.0 * near                       # feature 0 carries "within 3 m"
@@ -35,21 +35,27 @@ class SingleProbeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             geometry = self.geometry(tmp)
             self.assertEqual(epg.main(['--geometry', geometry, '--output', f'{tmp}/probe.npz',
-                                       '--single-for', 'unseenB,unseenA']), 0)
+                                       '--single-for', 'mp3d/unseenB/unseenB.glb,mp3d/unseenA/unseenA.glb']), 0)
             with np.load(f'{tmp}/probe.npz') as data:
-                self.assertEqual(list(data['houses']), ['unseenA', 'unseenB'])
+                self.assertEqual(list(data['houses']), ['mp3d/unseenA/unseenA.glb', 'mp3d/unseenB/unseenB.glb'])
                 self.assertTrue(np.array_equal(data['w'][0], data['w'][1]))
                 self.assertEqual(float(data['tau'][0]), float(data['tau'][1]))
                 self.assertEqual(int(data['layer']), 28)
             report = json.loads(Path(f'{tmp}/probe.json').read_text())
-            self.assertEqual(report['fitted_on_houses'], ['seen1', 'seen2', 'seen3'])
+            self.assertEqual(report['fitted_on_houses'], ['mp3d/seen{0}/seen{0}.glb'.format(i) for i in (1, 2, 3)])
             self.assertLess(report['fold_check_max_error'], 1e-4)
+
+    def test_targets_must_be_written_as_scene_ids_like_the_stop_gate_reads_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            geometry = self.geometry(tmp)
+            with self.assertRaises(SystemExit):
+                epg.main(['--geometry', geometry, '--output', f'{tmp}/probe.npz', '--single-for', 'unseenA'])
 
     def test_a_fitted_house_cannot_be_a_target(self):
         with tempfile.TemporaryDirectory() as tmp:
             geometry = self.geometry(tmp)
             with self.assertRaises(SystemExit):
-                epg.main(['--geometry', geometry, '--output', f'{tmp}/probe.npz', '--single-for', 'seen1'])
+                epg.main(['--geometry', geometry, '--output', f'{tmp}/probe.npz', '--single-for', 'mp3d/seen1/seen1.glb'])
 
 
 if __name__ == '__main__':

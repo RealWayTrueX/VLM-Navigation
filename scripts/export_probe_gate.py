@@ -64,8 +64,12 @@ def main(argv=None):
             e['h'] = {args.layer: data[f'layer{args.layer}'].astype(np.float32)}
     if args.single_for:
         targets = sorted(h for h in args.single_for.split(',') if h)
-        if set(targets) & {e['house'] for e in episodes}:
+        fitted = {e['house'] for e in episodes}
+        if set(targets) & fitted:
             parser.error('--single-for houses must not be among the fitted houses')
+        # The stop gate looks a probe up by the episode key's scene id (mp3d/<house>/<house>.glb), the form of 'house'.
+        if any(('/' in h) != ('/' in next(iter(fitted))) for h in targets):
+            parser.error('--single-for houses must be written like the fitted houses, e.g. ' + next(iter(fitted)))
         model = pl.fit(episodes, args.layer, [args.C])[args.C]
         w, b = fold(model)
         x, _ = pl.stack(episodes[:20], args.layer)
