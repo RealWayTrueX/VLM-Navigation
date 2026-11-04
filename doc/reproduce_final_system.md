@@ -2,15 +2,15 @@
 
 English | [简体中文](reproduce_final_system.zh-CN.md)
 
-This page is for anyone who wants to check the course report against the code. It says where each part of the report and of its supplement (Sections S1–S4, the parts outside the final system) lives in this repository and gives the commands that produce the final system. Everything is on the branch `hpc-madar`.
+This page is for anyone who wants to check the course report against the code. It says where each part of the report and of its supplement (Sections S1–S4, the parts outside the final system) lives in this repository and gives the commands that produce the final system, the navigator fine-tuned in three rounds, and that system with the three modules. Everything is on the branch `hpc-madar`.
 
 ## Where each part of the report lives
 
 | Part of the report | Code | Experiment record (`doc/experiments/`) |
 | --- | --- | --- |
 | Baseline and GPU cluster (Section 4.1, Appendix A) | `integrations/streamvln/`, `scripts/run_legacy.sh`, `scripts/submit_legacy_slurm.sh` | `2026-09-16_r2r_baseline.md`, `2026-10-27_hpc_madar_streamvln.md` |
-| Fine-tuning (Section 3.3, Appendix C) | `integrations/streamvln/training/`, `scripts/submit_dl.sh`, `integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.md`, `2026-11-01_dagger_round2.md`, `2026-11-02_dagger_continue.md`, `2026-11-02_dagger_further.md` |
-| Probe stop gate (Section 3.4, Appendix B) | `integrations/streamvln/scripts/stop_gate.py`, `scripts/probe_geometry.py`, `scripts/probe_lookback.py`, `scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.md` |
+| Fine-tuning, three rounds (Section 3.3, Appendix C) | `integrations/streamvln/training/` (third round: `adaptive_dagger.py`), `scripts/submit_dl.sh`, `integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.md`, `2026-11-01_dagger_round2.md`, `2026-11-02_dagger_continue.md`, `2026-11-02_dagger_further.md`, `2026-11-02_dagger_relabel.md` |
+| Probe stop gate (Section 3.4, Appendix B) | `integrations/streamvln/scripts/stop_gate.py`, `scripts/probe_geometry.py`, `scripts/probe_lookback.py`, `scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.md`, `2026-11-03_dl5_final_system.md` (the probe fitted on val-seen) |
 | Collision recovery (Section 3.5) | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.md` |
 | Mirror ensemble (Section 3.6) | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.md` |
 | The proposal's verifier (Sections 3.7 and 4.5, Supplement S1) | `integrations/streamvln/scripts/verifier_server.py`, `verifier_prompts.py`, `verifier_protocol.py`, `scripts/submit_verifier_slurm.sh`, `scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.md` |
@@ -53,9 +53,9 @@ bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 06:00:00 -- \
 
 This takes about 3 h 40 min on one H200 and gives SR 56.39 (56.28 on two RTX 4090 GPUs; published: 56.4).
 
-## Step 3: fine-tuning
+## Step 3: fine-tuning, three rounds
 
-See [`integrations/streamvln/training/README.md`](../integrations/streamvln/training/README.md) for the training environment and for why the runtime root's `src/StreamVLN` must be a clean upstream checkout. `VLN_DL_ROOT` in `.local/paths.env` is the folder for this round's data, and `$VLN_DL_ROOT/models/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3` links to the released checkpoint. `VLN_MODEL_DIR` is the model that drives the DAgger rollouts.
+See [`integrations/streamvln/training/README.md`](../integrations/streamvln/training/README.md) for the training environment and for why the runtime root's `src/StreamVLN` must be a clean upstream checkout. Each round has its own `VLN_DL_ROOT` in `.local/paths.env`, the folder for its data; its `models/StreamVLN_Video_qwen_1_5_r2r_rxr_envdrop_scalevln_v1_3` links to the model the round starts from, which is also `VLN_MODEL_DIR`, the model that drives the round's rollouts. The first round starts from the released checkpoint:
 
 ```bash
 python integrations/streamvln/training/select_train_episodes.py --archive R2R_VLNCE_v1-3.zip \
@@ -69,41 +69,57 @@ bash scripts/submit_dl.sh --time 09:00:00 --name train -- train 500 16 24
 
 The DAgger drives take about 11 GPU-hours and the training about 7 to 8. A training job that ends early is submitted again and resumes.
 
-## Step 4: the probe
-
-Run the fine-tuned navigator alone, recording the hidden states the probe reads. A reply that is not valid ends the run's process after that episode (Appendix C), so run the episodes left undone again:
+The second and third rounds start from the previous round's merged model. Each gets a new data root that links to the first round's expert drives and training environment, collects its rollouts with that model, and trains a further adapter on top of it; the training lists the DAgger parts by the first round's rule. The third round sets `VLN_DAGGER_ALPHA=0.6`, which switches the rollouts to the collector of `integrations/streamvln/training/adaptive_dagger.py`: the expert takes each decision with probability 1 − 0.6^(t/T), the expert's action is recorded at every visited state as the training label, and every rollout that ends within 0.5 m of the goal is kept.
 
 ```bash
-export VLN_MODEL_DIR=$VLN_DL_ROOT/models/streamvln_v1_3_dl
-export VLN_HIDDEN_STATE_LAYERS=28
+# round 2 (drives: record 2026-11-01_dagger_round2; training: record 2026-11-02_dagger_continue)
+export VLN_DL_ROOT=/path/to/round2 VLN_MODEL_DIR=/path/to/round1/models/streamvln_v1_3_dl
+bash scripts/submit_dl.sh --time 01:40:00 --name dagger_1 -- dagger 24 1 2 3   # repeat for every part
+bash scripts/submit_dl.sh --time 09:00:00 --name train -- train 500 16 24
+# round 3 (record 2026-11-02_dagger_relabel)
+export VLN_DL_ROOT=/path/to/round3 VLN_MODEL_DIR=/path/to/round2/models/streamvln_v1_3_dl VLN_DAGGER_ALPHA=0.6
+bash scripts/submit_dl.sh --time 02:00:00 --name dagger_1 -- dagger 24 1 2 3   # repeat for every part
+bash scripts/submit_dl.sh --time 09:00:00 --name train -- train 500 16 24
+```
+
+The third round's drives take about 44 GPU-hours and its training about 7.5.
+
+## Step 4: the final system
+
+The final system is the third round's navigator alone:
+
+```bash
+export VLN_MODEL_DIR=/path/to/round3/models/streamvln_v1_3_dl
 O=$VLN_RUNTIME_ROOT/outputs
-bash scripts/submit_verifier_slurm.sh --cpus 3 --time 06:00:00 --name nav -- \
-  --stage full --run-id nav --procs-per-gpu 3
-python scripts/subset_manifest.py --manifest "$VLN_RUNTIME_ROOT/configs/manifests/full.json" \
-  --unfinished-in "$O/nav" --except-error memory_session_misaligned --output nav_rest.json
-bash scripts/submit_verifier_slurm.sh --cpus 3 --time 01:00:00 --name nav_r1 -- \
-  --manifest nav_rest.json --run-id nav_r1 --procs-per-gpu 3
+bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 06:00:00 -- \
+  --stage full --run-id final --procs-per-gpu 3
 ```
 
-Then fit the probe of each house on the other ten houses. The second command needs scikit-learn and runs on the CPU:
+## Step 5: the final system with the three modules
+
+The modules' probe is fitted on the final navigator's runs in all 778 val-seen episodes, so on no test house, and written for each of the eleven val-unseen houses. The probe fit needs scikit-learn and runs on the CPU:
 
 ```bash
-python scripts/probe_geometry.py --own-outcomes --probe-run "$O/nav" --probe-run "$O/nav_r1" \
-  --data-root "$VLN_RUNTIME_ROOT/data" --output geometry.json
-python scripts/export_probe_gate.py --geometry geometry.json --output probe_gate_l28.npz
-```
-
-## Step 5: the final system
-
-```bash
-export VLN_PROBE_GATE=$PWD/probe_gate_l28.npz VLN_PROBE_GATE_HIGH=0.9
-bash scripts/submit_verifier_slurm.sh --cpus 3 --time 12:00:00 --name final -- \
-  --stage full --run-id final --procs-per-gpu 3 \
+python integrations/streamvln/scripts/prepare_sv_dev.py --data-root "$VLN_RUNTIME_ROOT/data" \
+  --manifest-dir "$VLN_RUNTIME_ROOT/configs/manifests" --scenes-out sv_scenes.txt
+python integrations/streamvln/scripts/prepare_sv2_dev.py --data-root "$VLN_RUNTIME_ROOT/data" \
+  --manifest-dir "$VLN_RUNTIME_ROOT/configs/manifests" --scenes-out sv2_scenes.txt   # all val-seen: sv2_dev.json
+export VLN_HIDDEN_STATE_LAYERS=28
+bash scripts/submit_verifier_slurm.sh --cpus 3 --time 03:00:00 --name seen -- \
+  --manifest "$VLN_RUNTIME_ROOT/configs/manifests/sv2_dev.json" --run-id seen --procs-per-gpu 3
+python scripts/probe_geometry.py --own-outcomes --probe-run "$O/seen" \
+  --data-root "$VLN_RUNTIME_ROOT/data" --output geometry_seen.json
+python scripts/export_probe_gate.py --geometry geometry_seen.json --output probe_gate_l28_seen.npz --single-for \
+  $(for h in 2azQ1b91cZZ 8194nk5LbLH EU6Fwq7SyZv QUCTc6BB5sX TbHJrupSAjP X7HyMhZNoso Z6MFQCViBuw oLBMNvg9in8 \
+    pLe4wQe7qrG x8F5xyUWy9e zsNo4HB9uLZ; do printf 'mp3d/%s/%s.glb,' $h $h; done)
+export VLN_PROBE_GATE=$PWD/probe_gate_l28_seen.npz VLN_PROBE_GATE_HIGH=0.9
+bash scripts/submit_verifier_slurm.sh --cpus 3 --time 12:00:00 --name final_modules -- \
+  --stage full --run-id final_modules --procs-per-gpu 3 \
   --stop-gate probe --gate-suppress-steps 16 --gate-max-rejections 1 \
   --recovery escape --recovery-blocked 4 --ensemble mirror
 ```
 
-This is about twice the navigator's computation, because of the mirror ensemble.
+This is about twice the navigator's computation, because of the mirror ensemble. The report's earlier systems ran the same modules on the released and on the first round's navigator, with one probe per house fitted on the other ten houses' val-unseen runs of that navigator (`export_probe_gate.py` without `--single-for`; record `2026-10-29_lookback_stopping`).
 
 ## Step 6: compare
 
@@ -111,13 +127,16 @@ This is about twice the navigator's computation, because of the mirror ensemble.
 python scripts/compare_systems.py --baseline-run "$O/baseline_full" \
   --a "$O/baseline_full" --b "$O/final" \
   --count-as-failure memory_session_misaligned --output final_vs_baseline.json
+python scripts/compare_systems.py --baseline-run "$O/baseline_full" \
+  --a "$O/final" --b "$O/final_modules" \
+  --count-as-failure memory_session_misaligned --output modules_vs_final.json
 ```
 
-The report's comparisons come from this script (systems of several runs) and from `scripts/analyze_probe_gate.py` (one system against a baseline). The report gives SR 62.26, SPL 53.08 and OSR 71.18 for the final system, and +5.87 points against the baseline.
+The report's comparisons come from this script (systems of several runs) and from `scripts/analyze_probe_gate.py` (one system against a baseline). The report gives SR 64.98, SPL 58.70 and OSR 72.87 for the final system (+8.59 points against the baseline), and SR 67.05 with the modules (+2.07 against the final system, CI [0.00, +4.03], not an improvement by the rule).
 
 ## Differences from the runs in the report
 
-The report's runs split the episodes into thirds and parts, so that each job fits a short slot of a busy queue (`scripts/subset_manifest.py --part I/K`); the records list the parts. Each intermediate model came from its own checkout and runtime root, so that queued jobs never saw changed code. Running everything from one checkout as above gives a different run fingerprint but uses the same logic.
+The report's runs split the episodes into thirds and parts, so that each job fits a short slot of a busy queue (`scripts/subset_manifest.py --part I/K`); the records list the parts. Each intermediate model came from its own checkout and runtime root, so that queued jobs never saw changed code. Running everything from one checkout as above gives a different run fingerprint but uses the same logic. In the run with the modules on the final navigator, six of nine parts ended at their time limit, and the 16 episodes no part had completed ran again with the same settings.
 
 ## Tests
 
