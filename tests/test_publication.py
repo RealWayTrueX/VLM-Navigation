@@ -63,6 +63,17 @@ class PublicationChecks(unittest.TestCase):
             self.assertIn('private_or_runtime_file', publication.inspect_blob('doc/demos/unreviewed.mp4', video))
             self.assertIn('private_or_runtime_file', publication.inspect_blob('doc/internal/reviewed.mp4', video))
 
+    def test_a_file_reviewed_in_several_versions_accepts_each_and_nothing_else(self):
+        name = 'doc/presentation/talk.pptx'
+        first = b'PK\x03\x04' + b'a' * publication.MAX_BYTES
+        second = b'PK\x03\x04' + b'b' * (publication.MAX_BYTES + 7)
+        entries = {name: [(len(first), hashlib.sha256(first).hexdigest()), (len(second), hashlib.sha256(second).hexdigest())]}
+        with patch.dict(publication.REVIEWED_VIDEOS, entries, clear=True):
+            self.assertEqual(publication.inspect_blob(name, first), [])
+            self.assertEqual(publication.inspect_blob(name, second), [])
+            self.assertIn('reviewed_video_content_mismatch', publication.inspect_blob(name, second[:-1] + b'c'))
+            self.assertEqual(publication.read_limit(name), len(second))
+
     def test_reviewed_video_candidates_check_full_bytes_in_each_scope(self):
         name = 'doc/demos/reviewed.mp4'
         video = b'\x00\x00\x00\x20ftypisom' + b'x' * publication.MAX_BYTES
