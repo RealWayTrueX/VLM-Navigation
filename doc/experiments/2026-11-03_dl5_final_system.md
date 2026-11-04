@@ -37,6 +37,10 @@ Checkout `VLM-Navigation-v14` (patch v14) with the DL5 model (`lora5/models/stre
 
 | Time (2026-11-03) | Step | Record |
 | --- | --- | --- |
+| 22:46 | Chain started (`lora5/tmp/dl5f_chain.sh`): DL5-S in three parts of 259, 260 and 259 val-seen episodes, each with a one-hour limit | jobs 1548535–1548537 |
+| 2026-11-04 07:36–08:20 | DL5-S ran after about nine hours in the queue (38 to 43 minutes per part): 778 of 778 episodes, no misalignment, no technical error. Geometry: 19,783 decision calls. DL5-P fitted on all of them (53 val-seen houses): τ 0.265; on its own val-seen stops it rejects 18 of 181 wrong stops (9.9%) and 11 of 570 correct ones (1.9%); in-sample AUROC 0.72 at the executed stop | probe export job 1550760; `lora5/analysis/dl5s_probe_geometry.json`, `probe_gate_l28_dl5_seen.json` |
+| 08:21–09:21 | First DL5-F attempt: a technical failure. The probe file named the val-unseen houses without their scene path, while the stop gate looks a probe up by the episode key's scene id (`mp3d/<house>/<house>.glb`), so all nine parts stopped at their first episode, with no result. The parts' preflight had not caught it, because it runs without the gate | jobs 1550761–1550769 (FAILED); outputs moved to `outputs/attempts/*_bare_house_ids` |
+| 09:45–09:47 | Chain 2 (`dl5f_chain2.sh`): the same fit written for the scene ids (`export_probe_gate.py --single-for` now refuses any other form; commit `33ac4d6`), checked before submission to cover all 11 val-unseen houses; DL5-F submitted again, with a one-hour limit per part (DL-F's parts took 39 to 47 minutes) | export job 1550803; probe sha256 `68353e6b692702c7…`; jobs 1550807–1550815 |
 
 ## Results
 
