@@ -59,6 +59,7 @@ REVIEWED_VIDEOS = {
     'doc/presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx': [
         (238875, 'f07f51279b468645b8e746611cbac781ba54dd277b44fb2c89b59ff78543b7b5'),
         (239255, '0f624efa4797d3c38c46397946e261b79156b0a3b8893074ddaae0ec1dc9c75d'),
+        (244379, '7efb1480562f876beeb31ee9e12d5810304a66a307ba9b50cbd0458a36fb1325'),
     ],
 }
 
