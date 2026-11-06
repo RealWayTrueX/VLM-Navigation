@@ -153,6 +153,8 @@ unset VLN_HIDDEN_STATE_LAYERS
 bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 06:00:00 -- --stage full --run-id cvpr_oracle_distinct --procs-per-gpu 3 --memory-mode oracle_distinct
 ```
 
+`cvpr_none` 需要 11 月 6 日对启动脚本的修复：每个 rank 都在设备 0 上渲染，也就是它唯一看得到的那块卡。用更早的代码时，第二块卡上的三个 rank 会在第一个回合就失败（`unable to find CUDA device 1`），运行停在 920 个回合。用 `--sim-gpu-ids 0,0` 启动的运行，续跑时加不加这个参数都可以。
+
 `cvpr_uniform` 和 `cvpr_oracle_distinct` 在一块 H200 上各约 4 小时，`cvpr_none` 在两块上约 8 小时（它的回合大多走到步数上限）。作业在跑完所有回合之前结束时，用同一条命令、在 `--` 后面加上 `--resume` 重新提交（`cvpr_uniform` 和 `cvpr_none` 要先再 export 一次 `VLN_HIDDEN_STATE_LAYERS=28`）。不要因为结果而重跑任何运行。每个运行有 1,839 个完成的回合时才算完整：
 
 ```bash

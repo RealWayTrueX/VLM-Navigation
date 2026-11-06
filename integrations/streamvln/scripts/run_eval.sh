@@ -20,11 +20,12 @@ MODE: uniform|none|recent|oracle|oracle_distinct|foreign|current|shuffle|reverse
 --prompt-arm other than none (prompt_arms.py) adds fixed text at scheduled decision
 calls; it is a text arm (ADR 0002), reported separately from the memory modes.
 --sim-gpu-ids supplies Habitat EGL device IDs (default rank-local IDs).
-Single-card CUDA_VISIBLE_DEVICES=1 maps Torch to cuda:0; EGL mapping must be measured.
+Single-card CUDA_VISIBLE_DEVICES=1 maps Torch to cuda:0, and EGL numbers that card 0 as well.
 --launcher procs (Slurm) starts one process per rank without a process group, so
 --procs-per-gpu ranks can share a GPU. Rank r uses entry r mod N of --gpus, where
-entries index the devices already visible to this script (e.g. Slurm's allocation),
-and --sim-gpu-ids gives one EGL device per --gpus entry (default: the same indices).
+entries index the devices already visible to this script (e.g. Slurm's allocation).
+Each rank's process sees only that GPU, as device 0, so its EGL device is 0 (any other
+ID fails at the rank's first episode with 'unable to find CUDA device').
 --renderer llvmpipe renders with Mesa's software rasterizer on this job's CPUs instead of
 the NVIDIA EGL driver (Hopper GPUs rasterize on very few units); the policy stays on the GPU.
 Its images differ from GPU rendering, so it is recorded in the fingerprint as its own condition.
@@ -163,15 +164,17 @@ fi
 split=$(python "$VLN_LEGACY_CODE_ROOT/scripts/eval_support.py" manifest-split --manifest "$manifest")
 workers=$(( ${#gpu_list[@]} * procs_per_gpu ))
 if [[ -z "$sim_gpu_ids" ]]; then
-  # torchrun: rank-local CUDA ordinals 0..N-1; procs: the --gpus entries themselves.
+  # torchrun: rank-local CUDA ordinals 0..N-1; procs: 0, the only device a rank's process sees.
   # llvmpipe: -1, so EGL takes its first (Mesa software) device instead of a CUDA device.
   if [[ $renderer == llvmpipe ]]; then sim_gpu_ids=$(printf -- '-1,%.0s' "${gpu_list[@]}"); sim_gpu_ids=${sim_gpu_ids%,}
-  elif [[ $launcher == torchrun ]]; then sim_gpu_ids=$(seq -s, 0 $(( ${#gpu_list[@]} - 1 ))); else sim_gpu_ids=$gpus; fi
+  elif [[ $launcher == torchrun ]]; then sim_gpu_ids=$(seq -s, 0 $(( ${#gpu_list[@]} - 1 )))
+  else sim_gpu_ids=$(printf -- '0,%.0s' "${gpu_list[@]}"); sim_gpu_ids=${sim_gpu_ids%,}; fi
 fi
 IFS=',' read -r -a sim_ids <<< "$sim_gpu_ids"
 sim_pattern='^[0-9]+(,[0-9]+)*$'
 [[ $renderer == gpu ]] || sim_pattern='^-1(,-1)*$'
 [[ ${#sim_ids[@]} == "${#gpu_list[@]}" && "$sim_gpu_ids" =~ $sim_pattern ]] || { echo '--sim-gpu-ids must give one integer per --gpus entry (-1 with --renderer llvmpipe)' >&2; exit 2; }
+[[ $launcher != procs || $renderer != gpu || "$sim_gpu_ids" =~ ^0(,0)*$ ]] || { echo '--launcher procs: each rank sees only its own GPU, as device 0, so --sim-gpu-ids must be 0 for every --gpus entry' >&2; exit 2; }
 # Devices already visible to this script (e.g. Slurm's allocation); procs entries index this list.
 IFS=',' read -r -a visible <<< "${CUDA_VISIBLE_DEVICES:-}"
 if [[ $launcher == procs && ${#visible[@]} -gt 0 ]]; then

@@ -153,6 +153,8 @@ unset VLN_HIDDEN_STATE_LAYERS
 bash scripts/submit_legacy_slurm.sh --cpus-per-gpu 12 --time 06:00:00 -- --stage full --run-id cvpr_oracle_distinct --procs-per-gpu 3 --memory-mode oracle_distinct
 ```
 
+`cvpr_none` needs the launcher fix of 6 November, by which every rank renders on device 0, the only GPU it sees; with an older checkout the three ranks on its second GPU fail at their first episode (`unable to find CUDA device 1`) and the run stops at 920 episodes. A run started with `--sim-gpu-ids 0,0` resumes with or without that flag.
+
 `cvpr_uniform` and `cvpr_oracle_distinct` take about 4 hours on one H200, `cvpr_none` about 8 hours on two (most of its episodes walk to the step limit). A job that ends before its episodes are done is submitted again with the same command and `--resume` added after `--` (for `cvpr_uniform` and `cvpr_none`, export `VLN_HIDDEN_STATE_LAYERS=28` first). Never repeat a run because of its result. Each run is complete when it holds 1,839 completed episodes:
 
 ```bash

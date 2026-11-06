@@ -38,6 +38,7 @@ The StreamVLN runtime as in [the reproduction guide](../reproduce_final_system.m
 | Time (2026-11-03) | Step | Record |
 | --- | --- | --- |
 | 21:20 | Patch v15 written: one branch in the evaluator's memory selection, regenerated from upstream `e48f6ff` with v14 applied (the regenerated v14 equals the stored one byte for byte); 297 unit tests pass | `integrations/streamvln/patches/streamvln.patch`, `patches/previous/streamvln.v14.patch` |
+| 2026-11-06 | Technical failure in the collaborator's first `cvpr_none` run (two GPUs, six ranks): the launcher gave the three ranks on the second GPU EGL device 1, but each rank sees only its own GPU, as device 0, so they failed at their first episode and the run stopped at the 920 episodes of the other three. The device enters the run's fingerprint, so the run could not be resumed with the right one; it was started again from the beginning under the same run id with `--sim-gpu-ids 0,0`, the partial output kept under another name. The launcher now gives every procs rank device 0 and refuses any other; 304 unit tests pass | collaborator's report; `integrations/streamvln/scripts/run_eval.sh`, `tests/test_benchmark_pipeline.py` |
 
 ## Results
 

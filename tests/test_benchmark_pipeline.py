@@ -279,7 +279,7 @@ elif len(sys.argv)>2 and sys.argv[2]=='prepare-run':
  (run/'run_metadata.json').write_text('{"synthetic":true}')
  (root/'prepare_args.json').write_text(json.dumps(sys.argv[3:]))
 elif sys.argv[1].endswith('streamvln_eval.py'):
- names=('__EGL_VENDOR_LIBRARY_FILENAMES','MESA_EXTENSION_OVERRIDE','LP_NUM_THREADS','VLN_SIM_GPU_IDS')
+ names=('__EGL_VENDOR_LIBRARY_FILENAMES','MESA_EXTENSION_OVERRIDE','LP_NUM_THREADS','VLN_SIM_GPU_IDS','CUDA_VISIBLE_DEVICES')
  (root/('eval_env_%s.json'%os.environ['VLN_RANK'])).write_text(json.dumps({n:os.environ.get(n) for n in names}))
 ''')
         fake_python.chmod(0o755)
@@ -311,7 +311,7 @@ elif sys.argv[1].endswith('streamvln_eval.py'):
         result=self.run_foreground()
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertEqual(self.rank_environment(0),{'__EGL_VENDOR_LIBRARY_FILENAMES':None,
-            'MESA_EXTENSION_OVERRIDE':None,'LP_NUM_THREADS':None,'VLN_SIM_GPU_IDS':'0'})
+            'MESA_EXTENSION_OVERRIDE':None,'LP_NUM_THREADS':None,'VLN_SIM_GPU_IDS':'0','CUDA_VISIBLE_DEVICES':'0'})
         prepare=json.loads((self.root/'prepare_args.json').read_text())
         self.assertEqual(prepare[prepare.index('--renderer')+1],'gpu')
         vendor=self.root/'50_mesa.json'
@@ -334,6 +334,24 @@ elif sys.argv[1].endswith('streamvln_eval.py'):
         prepare=json.loads((self.root/'prepare_args.json').read_text())
         self.assertEqual(prepare[prepare.index('--renderer')+1],'llvmpipe')
         self.assertEqual(prepare[prepare.index('--sim-gpu-ids')+1],'-1')
+
+    def test_procs_ranks_render_on_the_only_gpu_they_see(self):
+        # Two GPUs, three ranks each: every rank sees one card, which EGL numbers 0 (device 1 failed at startup).
+        result=self.run_foreground('--gpus','0,1','--procs-per-gpu','3')
+        self.assertEqual(result.returncode,0,result.stderr)
+        for rank in range(6):
+            environment=self.rank_environment(rank)
+            self.assertEqual(environment['CUDA_VISIBLE_DEVICES'],str(rank%2))
+            self.assertEqual(environment['VLN_SIM_GPU_IDS'],'0')
+        prepare=json.loads((self.root/'prepare_args.json').read_text())
+        self.assertEqual(prepare[prepare.index('--sim-gpu-ids')+1],'0,0')
+        wrong=self.run_foreground('--gpus','0,1','--sim-gpu-ids','0,1')
+        self.assertEqual(wrong.returncode,2)
+        self.assertIn('--sim-gpu-ids must be 0',wrong.stderr)
+        explicit=self.run_foreground('--gpus','0,1','--sim-gpu-ids','0,0','--procs-per-gpu','3','--resume')
+        self.assertEqual(explicit.returncode,0,explicit.stderr)
+        prepare=json.loads((self.root/'prepare_args.json').read_text())
+        self.assertEqual(prepare[prepare.index('--sim-gpu-ids')+1],'0,0')
 
     def test_default_launch_waits_for_detached_worker_and_retains_lock(self):
         started=time.monotonic()

@@ -38,6 +38,7 @@ StreamVLN 运行环境按[复现指南](../reproduce_final_system.zh-CN.md)第 1
 | 时间（2026-11-03） | 步骤 | 记录 |
 | --- | --- | --- |
 | 21:20 | 写好补丁 v15：在评测器的记忆选择里加一个分支，从上游 `e48f6ff` 加 v14 重新生成（重新生成的 v14 与仓库里存的逐字节相同）；297 个单元测试通过 | `integrations/streamvln/patches/streamvln.patch`、`patches/previous/streamvln.v14.patch` |
+| 2026-11-06 | 合作者第一次跑 `cvpr_none`（两块卡、六个 rank）出现技术故障：启动脚本给第二块卡上的三个 rank 指定了 EGL 设备 1，但每个 rank 只看得到自己那块卡，编号为 0，所以它们在第一个回合就失败了，运行停在另外三个 rank 的 920 个回合。渲染设备号算在运行指纹里，换成正确的设备号就不能续跑，所以用同一个 run id、加 `--sim-gpu-ids 0,0` 从头重跑，残缺的输出改名保留。启动脚本现在给每个 procs rank 都用设备 0，并拒绝其他值；304 个单元测试通过 | 合作者的报告；`integrations/streamvln/scripts/run_eval.sh`、`tests/test_benchmark_pipeline.py` |
 
 ## 结果
 
