@@ -1,0 +1,14 @@
+{
+ "episodes_followup": 1839,
+ "episodes_m3": 1839,
+ "in_both": 1839,
+ "identical": {
+  "success": 1839,
+  "spl": 1839,
+  "distance_to_goal": 1839,
+  "steps": 1839,
+  "actions": 1839
+ },
+ "sr_followup": 0.12234910277324633,
+ "sr_m3": 0.12234910277324633
+}

@@ -12,7 +12,7 @@
 | 第二个导航器：LightNav-0 在 7 个记忆条件下 | 下面第 1–6 步 | 11 月 7 日完成（[记录](experiments/2026-11-03_lightnav_memory.zh-CN.md)） |
 | StreamVLN：必须选不同帧的真实路线挑帧 | 第 7–9 步（B 部分） | 11 月 7 日完成（[记录](experiments/2026-11-03_streamvln_memory_additions.zh-CN.md)） |
 | StreamVLN：删除记忆下的隐藏状态探针 | 第 7–9 步（B 部分），同一批运行 | 11 月 7 日完成 |
-| StreamVLN：直接在删除记忆的运行上拟合探针 | 第 9b 步 | 11 月 7 日起由 Fangming 在自己的账号下运行；**你不用做** |
+| StreamVLN：直接在删除记忆的运行上拟合探针 | 第 9b 步 | 11 月 7 日已由 Fangming 在自己的账号下做完（AUROC 0.627；见[记录](experiments/2026-11-03_streamvln_memory_additions.zh-CN.md)最后一节）；**你不用做** |
 | StreamVLN：训练时随机去掉记忆块 | 两次 LoRA 训练及其测试 | 截稿前不做（列为后续工作） |
 
 ## 1. 需要什么
@@ -183,7 +183,7 @@ python scripts/probe_memory_transfer.py --probe $A/probe_uniform_l28.npz --condi
 
 ## 9b. B 部分：再做一项分析（11 月 7 日加）
 
-**11 月 7 日更新：** 这一步改由 Fangming 在自己的账号下运行（重新跑一次记录隐藏状态的删除记忆运行，再做下面的分析），你不用跑。命令留在这里备查。
+**11 月 7 日更新：** 这一步已由 Fangming 在自己的账号下做完（重新跑一次记录隐藏状态的删除记忆运行，再做下面的分析），你不用跑。命令留在这里备查。
 
 第 9 步的探针是在 `cvpr_uniform` 上拟合的，在 `cvpr_none` 下几乎读不到“已到达”的信号（AUROC 0.54）。这一步要回答：`cvpr_none` 下的隐藏状态是不是换了一个方向仍在编码“已到达”。做法是在 `cvpr_none` 自己的调用上拟合同样的探针，每个房子的探针用其余十个房子拟合（[方案](experiments/2026-11-03_streamvln_memory_additions.zh-CN.md)，最后一节）。不需要 GPU，也不需要新的运行，只用第 9 步已经写出的文件。`export_probe_gate.py` 会把 `cvpr_none` 的全部隐藏状态读进内存，大约是 `cvpr_uniform` 的五倍，所以作为 CPU 作业提交，不在登录节点上跑：
 

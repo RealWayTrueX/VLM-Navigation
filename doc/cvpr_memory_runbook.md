@@ -12,7 +12,7 @@ What the paper still needs, and the state of each part:
 | Second navigator: LightNav-0 under seven memory conditions | steps 1–6 below | done on 7 November ([record](experiments/2026-11-03_lightnav_memory.md)) |
 | StreamVLN: True-route pick that must choose different frames | steps 7–9 (part B) | done on 7 November ([record](experiments/2026-11-03_streamvln_memory_additions.md)) |
 | StreamVLN: hidden-state probe under Removed | steps 7–9 (part B), same runs | done on 7 November |
-| StreamVLN: a probe fitted under Removed itself | step 9b | being run under Fangming's account since 7 November; **nothing to do for you** |
+| StreamVLN: a probe fitted under Removed itself | step 9b | done under Fangming's account on 7 November (AUROC 0.627; [record](experiments/2026-11-03_streamvln_memory_additions.md), last section); **nothing to do for you** |
 | StreamVLN: training with the memory block randomly removed | two LoRA trainings and their tests | not run before the deadline (future work) |
 
 ## 1. What you need
@@ -183,7 +183,7 @@ Send `streamvln_additions.json`, `streamvln_additions.md`, `probe_memory_transfe
 
 ## 9b. Part B: one more analysis (added 7 November)
 
-**Update, 7 November:** this step is being run under Fangming's account (a new removed-memory run with hidden states and the analysis below), so you need not run it. The commands stay here for reference.
+**Update, 7 November:** this step was run under Fangming's account (a new removed-memory run with hidden states and the analysis below) and is complete; you need not run it. The commands stay here for reference.
 
 The probes of step 9 were fitted on `cvpr_uniform` and find almost no arrival signal under `cvpr_none` (AUROC 0.54). This step asks whether the hidden state under `cvpr_none` still encodes arrival in another direction: it fits the same probes on the calls of `cvpr_none` itself, each house's probe on the other ten houses ([protocol](experiments/2026-11-03_streamvln_memory_additions.md#follow-up-analysis-specified-on-2026-11-07), last section). It needs no GPU and no new run, only the files that step 9 wrote. `export_probe_gate.py` holds all hidden states of `cvpr_none` in memory, about five times those of `cvpr_uniform`, so it runs as a CPU job instead of on the login node:
 
