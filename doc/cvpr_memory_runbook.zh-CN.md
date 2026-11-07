@@ -2,16 +2,17 @@
 
 [English](cvpr_memory_runbook.md) | 简体中文
 
-这份手册写给用自己的账号在集群上运行 CVPR 2027 记忆研究（“What Does a Video-LLM Navigator Read from Its Memory?”）作业的组员。A 部分（第 3–6 步）运行第二个导航器 LightNav-0；B 部分（第 7–9 步）运行 StreamVLN。所有东西都在你自己的文件夹里下载和搭建，不读取其他组员文件夹里的任何东西。在 `hpc-madar` 分支上工作，每一步之前先 `git pull`；新步骤的代码写好后会补进这里。结果发回给 Fangming，由他记录。论文截稿是 11 月 16 日（AoE），所以第 5 步和第 8 步的全量运行最好在 11 月 8 日左右完成。
+这份手册写给用自己的账号在集群上运行 CVPR 2027 记忆研究（“What Does a Video-LLM Navigator Read from Its Memory?”）作业的组员。A 部分（第 3–6 步）运行第二个导航器 LightNav-0；B 部分（第 7–9b 步）运行 StreamVLN。所有东西都在你自己的文件夹里下载和搭建，不读取其他组员文件夹里的任何东西。在 `hpc-madar` 分支上工作，每一步之前先 `git pull`；新步骤的代码写好后会补进这里。结果发回给 Fangming，由他记录。论文截稿是 11 月 16 日（AoE），所以第 5 步和第 8 步的全量运行最好在 11 月 8 日左右完成。
 
 论文还缺什么，以及各部分的状态：
 
 | 部分 | 运行 | 状态 |
 | --- | --- | --- |
 | StreamVLN 记忆阶梯，H200 上全部 9 个条件 | 已完成（HPC 记录，M1–M3） | 汇总在 `doc/analysis/g1_h200_ladder.json` |
-| 第二个导航器：LightNav-0 在 7 个记忆条件下 | 下面第 1–6 步 | **可以开始**（[方案](experiments/2026-11-03_lightnav_memory.zh-CN.md)） |
-| StreamVLN：必须选不同帧的真实路线挑帧 | 第 7–9 步（B 部分） | **可以开始**（[方案](experiments/2026-11-03_streamvln_memory_additions.zh-CN.md)） |
-| StreamVLN：删除记忆下的隐藏状态探针 | 第 7–9 步（B 部分），同一批运行 | **可以开始** |
+| 第二个导航器：LightNav-0 在 7 个记忆条件下 | 下面第 1–6 步 | 11 月 7 日完成（[记录](experiments/2026-11-03_lightnav_memory.zh-CN.md)） |
+| StreamVLN：必须选不同帧的真实路线挑帧 | 第 7–9 步（B 部分） | 11 月 7 日完成（[记录](experiments/2026-11-03_streamvln_memory_additions.zh-CN.md)） |
+| StreamVLN：删除记忆下的隐藏状态探针 | 第 7–9 步（B 部分），同一批运行 | 11 月 7 日完成 |
+| StreamVLN：直接在删除记忆的运行上拟合探针 | 第 9b 步，只用 CPU | **可以开始** |
 | StreamVLN：训练时随机去掉记忆块 | 两次 LoRA 训练及其测试 | 截稿前不做（列为后续工作） |
 
 ## 1. 需要什么
@@ -179,6 +180,23 @@ python scripts/probe_memory_transfer.py --probe $A/probe_uniform_l28.npz --condi
 ```
 
 发回 `streamvln_additions.json`、`streamvln_additions.md`、`probe_memory_transfer.json`、`probe_uniform_l28.json`（各房子的探针报告）、作业清单，以及 `cvpr_uniform` 的逐回合结果（`$O/cvpr_uniform/rank_*.jsonl`），用来和之前的 H200 基线逐回合核对。其他东西都留在集群上。
+
+## 9b. B 部分：再做一项分析（11 月 7 日加）
+
+第 9 步的探针是在 `cvpr_uniform` 上拟合的，在 `cvpr_none` 下几乎读不到“已到达”的信号（AUROC 0.54）。这一步要回答：`cvpr_none` 下的隐藏状态是不是换了一个方向仍在编码“已到达”。做法是在 `cvpr_none` 自己的调用上拟合同样的探针，每个房子的探针用其余十个房子拟合（[方案](experiments/2026-11-03_streamvln_memory_additions.zh-CN.md)，最后一节）。不需要 GPU，也不需要新的运行，只用第 9 步已经写出的文件。`export_probe_gate.py` 会把 `cvpr_none` 的全部隐藏状态读进内存，大约是 `cvpr_uniform` 的五倍，所以作为 CPU 作业提交，不在登录节点上跑：
+
+```bash
+cd VLM-Navigation && git pull
+source scripts/activate.sh
+A=$WORK/cvpr_analysis
+sbatch --account=$VLN_SLURM_ACCOUNT --partition=prod --cpus-per-task=32 --mem=128G --time=02:00:00 \
+  --job-name=probe-none --output=$A/probe_none_%j.log --wrap "
+python scripts/export_probe_gate.py --geometry $A/geometry_none.json --output $A/probe_none_l28.npz &&
+python scripts/probe_memory_transfer.py --probe $A/probe_none_l28.npz --condition removed=$A/geometry_none.json \
+  --condition standard=$A/geometry_uniform.json --output $A/probe_none_transfer.json"
+```
+
+作业应该远不到一小时，日志在 `$A/probe_none_<作业号>.log`。发回 `probe_none_transfer.json` 和 `probe_none_l28.json`（各房子的探针报告）；两个文件都只含汇总数字。
 
 ## 10. 规则
 

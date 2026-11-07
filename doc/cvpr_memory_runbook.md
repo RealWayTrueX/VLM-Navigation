@@ -2,16 +2,17 @@
 
 English | [简体中文](cvpr_memory_runbook.zh-CN.md)
 
-This runbook is for a team member who runs the cluster jobs of the CVPR 2027 memory study ("What Does a Video-LLM Navigator Read from Its Memory?") under their own accounts. Part A (steps 3–6) runs the second navigator, LightNav-0; part B (steps 7–9) runs StreamVLN. Everything is downloaded and built in your own folders; nothing is read from other members' folders. Work on branch `hpc-madar` and pull before every step; new steps are added here as their code lands. Results go back to Fangming, who records them. The paper deadline is 16 November (AoE), so the full runs of steps 5 and 8 should finish by about 8 November.
+This runbook is for a team member who runs the cluster jobs of the CVPR 2027 memory study ("What Does a Video-LLM Navigator Read from Its Memory?") under their own accounts. Part A (steps 3–6) runs the second navigator, LightNav-0; part B (steps 7–9b) runs StreamVLN. Everything is downloaded and built in your own folders; nothing is read from other members' folders. Work on branch `hpc-madar` and pull before every step; new steps are added here as their code lands. Results go back to Fangming, who records them. The paper deadline is 16 November (AoE), so the full runs of steps 5 and 8 should finish by about 8 November.
 
 What the paper still needs, and the state of each part:
 
 | Part | Runs | State |
 | --- | --- | --- |
 | StreamVLN memory ladder, all nine conditions on the H200 | done (HPC record, M1–M3) | summary in `doc/analysis/g1_h200_ladder.json` |
-| Second navigator: LightNav-0 under seven memory conditions | steps 1–6 below | **ready to run** ([protocol](experiments/2026-11-03_lightnav_memory.md)) |
-| StreamVLN: True-route pick that must choose different frames | steps 7–9 (part B) | **ready to run** ([protocol](experiments/2026-11-03_streamvln_memory_additions.md)) |
-| StreamVLN: hidden-state probe under Removed | steps 7–9 (part B), same runs | **ready to run** |
+| Second navigator: LightNav-0 under seven memory conditions | steps 1–6 below | done on 7 November ([record](experiments/2026-11-03_lightnav_memory.md)) |
+| StreamVLN: True-route pick that must choose different frames | steps 7–9 (part B) | done on 7 November ([record](experiments/2026-11-03_streamvln_memory_additions.md)) |
+| StreamVLN: hidden-state probe under Removed | steps 7–9 (part B), same runs | done on 7 November |
+| StreamVLN: a probe fitted under Removed itself | step 9b, CPU only | **ready to run** |
 | StreamVLN: training with the memory block randomly removed | two LoRA trainings and their tests | not run before the deadline (future work) |
 
 ## 1. What you need
@@ -179,6 +180,23 @@ python scripts/probe_memory_transfer.py --probe $A/probe_uniform_l28.npz --condi
 ```
 
 Send `streamvln_additions.json`, `streamvln_additions.md`, `probe_memory_transfer.json`, `probe_uniform_l28.json` (the per-house probe report), the job list, and the per-episode results of `cvpr_uniform` (`$O/cvpr_uniform/rank_*.jsonl`), so that its episodes can be checked against the earlier H200 baseline. Keep everything else on the cluster.
+
+## 9b. Part B: one more analysis (added 7 November)
+
+The probes of step 9 were fitted on `cvpr_uniform` and find almost no arrival signal under `cvpr_none` (AUROC 0.54). This step asks whether the hidden state under `cvpr_none` still encodes arrival in another direction: it fits the same probes on the calls of `cvpr_none` itself, each house's probe on the other ten houses ([protocol](experiments/2026-11-03_streamvln_memory_additions.md#follow-up-analysis-specified-on-2026-11-07), last section). It needs no GPU and no new run, only the files that step 9 wrote. `export_probe_gate.py` holds all hidden states of `cvpr_none` in memory, about five times those of `cvpr_uniform`, so it runs as a CPU job instead of on the login node:
+
+```bash
+cd VLM-Navigation && git pull
+source scripts/activate.sh
+A=$WORK/cvpr_analysis
+sbatch --account=$VLN_SLURM_ACCOUNT --partition=prod --cpus-per-task=32 --mem=128G --time=02:00:00 \
+  --job-name=probe-none --output=$A/probe_none_%j.log --wrap "
+python scripts/export_probe_gate.py --geometry $A/geometry_none.json --output $A/probe_none_l28.npz &&
+python scripts/probe_memory_transfer.py --probe $A/probe_none_l28.npz --condition removed=$A/geometry_none.json \
+  --condition standard=$A/geometry_uniform.json --output $A/probe_none_transfer.json"
+```
+
+The job should take well under an hour; its log is `$A/probe_none_<job id>.log`. Send `probe_none_transfer.json` and `probe_none_l28.json` (the per-house report); both hold aggregates only.
 
 ## 10. Rules
 
