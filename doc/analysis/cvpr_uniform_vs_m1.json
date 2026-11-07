@@ -1,0 +1,15 @@
+{
+ "note": "Per-episode check of the collaborator's cvpr_uniform run (MA-U) against HPC-M1 (hpc_m1_uniform_full), R2R-CE val-unseen, released StreamVLN checkpoint, both on NVIDIA H200. Counts of episodes whose field is identical; actions compared as the full action sequence.",
+ "episodes_m1": 1839,
+ "episodes_ma_u": 1839,
+ "episodes_in_both": 1839,
+ "identical": {
+  "success": 1839,
+  "spl": 1839,
+  "distance_to_goal": 1839,
+  "steps": 1839,
+  "actions": 1839,
+  "seed": 1839,
+  "termination_reason": 1839
+ }
+}

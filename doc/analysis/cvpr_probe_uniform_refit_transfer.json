@@ -1,0 +1,59 @@
+{
+ "probe": "probe_uniform_l28.npz",
+ "layer": 28,
+ "goal_radius_m": 3.0,
+ "conditions": {
+  "standard": {
+   "episodes": 1839,
+   "calls": 40475,
+   "calls_within_3m": 5250,
+   "auroc_within_3m": 0.9008435918753591,
+   "auroc_within_3m_per_house": {
+    "mp3d/2azQ1b91cZZ/2azQ1b91cZZ.glb": 0.8719555360176007,
+    "mp3d/8194nk5LbLH/8194nk5LbLH.glb": 0.9467722717829646,
+    "mp3d/EU6Fwq7SyZv/EU6Fwq7SyZv.glb": 0.8776843360810505,
+    "mp3d/QUCTc6BB5sX/QUCTc6BB5sX.glb": 0.9307596781431472,
+    "mp3d/TbHJrupSAjP/TbHJrupSAjP.glb": 0.8710385302549277,
+    "mp3d/X7HyMhZNoso/X7HyMhZNoso.glb": 0.9334693179597421,
+    "mp3d/Z6MFQCViBuw/Z6MFQCViBuw.glb": 0.9144615775112634,
+    "mp3d/oLBMNvg9in8/oLBMNvg9in8.glb": 0.9228228260797021,
+    "mp3d/pLe4wQe7qrG/pLe4wQe7qrG.glb": 0.8325281803542673,
+    "mp3d/x8F5xyUWy9e/x8F5xyUWy9e.glb": 0.8455743582981889,
+    "mp3d/zsNo4HB9uLZ/zsNo4HB9uLZ.glb": 0.9192667027327109
+   },
+   "mean_p_within_3m": 0.4488046922432653,
+   "mean_p_outside_3m": 0.07891178535344515,
+   "limit_episodes_that_were_within_3m": 3,
+   "their_calls_within_3m": 341,
+   "share_of_those_calls_scored_above_half": 0.05278592375366569,
+   "stops": 1751,
+   "auroc_correct_vs_wrong_stop": 0.7148300014316238
+  },
+  "removed": {
+   "episodes": 1839,
+   "calls": 195382,
+   "calls_within_3m": 37157,
+   "auroc_within_3m": 0.53608581919138,
+   "auroc_within_3m_per_house": {
+    "mp3d/2azQ1b91cZZ/2azQ1b91cZZ.glb": 0.5570960678124598,
+    "mp3d/8194nk5LbLH/8194nk5LbLH.glb": 0.38921718601037975,
+    "mp3d/EU6Fwq7SyZv/EU6Fwq7SyZv.glb": 0.5145109887028072,
+    "mp3d/QUCTc6BB5sX/QUCTc6BB5sX.glb": 0.5659729381545494,
+    "mp3d/TbHJrupSAjP/TbHJrupSAjP.glb": 0.517321991459934,
+    "mp3d/X7HyMhZNoso/X7HyMhZNoso.glb": 0.5659457116002724,
+    "mp3d/Z6MFQCViBuw/Z6MFQCViBuw.glb": 0.5250075475783056,
+    "mp3d/oLBMNvg9in8/oLBMNvg9in8.glb": 0.5661126021963767,
+    "mp3d/pLe4wQe7qrG/pLe4wQe7qrG.glb": 0.5533785767582943,
+    "mp3d/x8F5xyUWy9e/x8F5xyUWy9e.glb": 0.4751104921989766,
+    "mp3d/zsNo4HB9uLZ/zsNo4HB9uLZ.glb": 0.5457616687115567
+   },
+   "mean_p_within_3m": 0.04275804032362441,
+   "mean_p_outside_3m": 0.02522514921278616,
+   "limit_episodes_that_were_within_3m": 1002,
+   "their_calls_within_3m": 31829,
+   "share_of_those_calls_scored_above_half": 0.011279022275283546,
+   "stops": 461,
+   "auroc_correct_vs_wrong_stop": 0.6107532956685499
+  }
+ }
+}

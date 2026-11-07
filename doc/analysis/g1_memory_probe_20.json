@@ -1,0 +1,1492 @@
+{
+  "schema_version": 1,
+  "generated_utc": "2026-10-10T19:31:51.534531+00:00",
+  "memory_start_action": 32,
+  "resamples": 2000,
+  "seed": 20261010,
+  "baseline": {
+    "run_id": "r2r_smoke20_20260916",
+    "episodes": 20,
+    "config_fingerprint": "be182beca43e94747705d9c460a63418d094822c15397d06d0d072d1befaa7e7",
+    "technical_error_attempts": 0
+  },
+  "probes": [
+    {
+      "run_id": "g1_20_none",
+      "mode": "none",
+      "description": "Memory removed: no memory frames and no memory sentence; each 32-step session starts from the instruction and current view only.",
+      "uses_reference_path": false,
+      "config_fingerprint": "b46f8b89c933ad33c6c26aa3c98c7e741254e5624d010a6147b5f8565f8dba0b",
+      "technical_error_attempts": 0,
+      "protocol_differences": [],
+      "summary": {
+        "episodes": 20,
+        "scenes": 11,
+        "metrics": {
+          "success": {
+            "baseline": 0.35,
+            "probe": 0.15,
+            "paired": {
+              "delta": -0.2,
+              "ci95": [
+                -0.5,
+                0.1
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": -0.2,
+              "ci95": [
+                -0.35,
+                -0.05
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "spl": {
+            "baseline": 0.28056877819660325,
+            "probe": 0.07928779914347149,
+            "paired": {
+              "delta": -0.20128097905313175,
+              "ci95": [
+                -0.41185704525912936,
+                -0.002204960033148466
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": -0.20128097905313175,
+              "ci95": [
+                -0.28421938334974733,
+                -0.11131811583301834
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "oracle_success": {
+            "baseline": 0.45,
+            "probe": 0.75,
+            "paired": {
+              "delta": 0.3,
+              "ci95": [
+                0.1,
+                0.5
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": 0.3,
+              "ci95": [
+                0.14982142857142858,
+                0.42857142857142855
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "distance": {
+            "baseline": 7.541808013617993,
+            "probe": 7.6421448439359665,
+            "paired": {
+              "delta": 0.1003368303179741,
+              "ci95": [
+                -2.447125423550606,
+                2.586730985641479
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": 0.1003368303179741,
+              "ci95": [
+                -1.8373536848838066,
+                2.3066113249655986
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          }
+        },
+        "success_flips": {
+          "gained": 3,
+          "lost": 7,
+          "mcnemar_exact_p": 0.34375
+        },
+        "memory_exposed": {
+          "definition": "baseline executed more than 32 actions, so memory entered the model",
+          "episodes": 20,
+          "success_baseline": 0.35,
+          "success_probe": 0.15,
+          "success_delta": {
+            "delta": -0.2,
+            "ci95": [
+              -0.5,
+              0.1
+            ],
+            "resampling": "episodes",
+            "resamples": 2000
+          },
+          "success_flips": {
+            "gained": 3,
+            "lost": 7,
+            "mcnemar_exact_p": 0.34375
+          },
+          "identical_action_sequences": 0,
+          "identical_fraction": 0.0,
+          "first_divergence_after_memory": {
+            "episodes": 20,
+            "median_actions": 0.0,
+            "within_first_chunk_0_3": 19,
+            "actions_4_31": 1,
+            "actions_32_plus": 0
+          }
+        },
+        "determinism_check": {
+          "rule": "actions before index 32 cannot depend on memory and must match",
+          "prefix_mismatches": 0,
+          "unexposed_episodes": 0,
+          "unexposed_mismatches": 0
+        },
+        "category_counts": {
+          "baseline": {
+            "success": 7,
+            "stop_never_entered_far": 9,
+            "limit_never_entered": 1,
+            "stop_after_entering": 2,
+            "stop_never_entered_near": 1
+          },
+          "probe": {
+            "limit_after_entering": 11,
+            "limit_never_entered": 4,
+            "success": 3,
+            "stop_after_entering": 1,
+            "stop_never_entered_far": 1
+          }
+        },
+        "category_transitions": {
+          "success": {
+            "success": 0,
+            "stop_after_entering": 1,
+            "limit_after_entering": 6,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "stop_after_entering": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 2,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "limit_after_entering": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "stop_never_entered_near": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 1,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "stop_never_entered_far": {
+            "success": 3,
+            "stop_after_entering": 0,
+            "limit_after_entering": 2,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 1,
+            "limit_never_entered": 3
+          },
+          "limit_never_entered": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 1
+          }
+        },
+        "per_scene": {
+          "2azQ1b91cZZ": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.0
+          },
+          "8194nk5LbLH": {
+            "episodes": 1,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.0
+          },
+          "EU6Fwq7SyZv": {
+            "episodes": 2,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.0
+          },
+          "QUCTc6BB5sX": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.0
+          },
+          "TbHJrupSAjP": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.0
+          },
+          "X7HyMhZNoso": {
+            "episodes": 2,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.0
+          },
+          "Z6MFQCViBuw": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.0
+          },
+          "oLBMNvg9in8": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          },
+          "pLe4wQe7qrG": {
+            "episodes": 1,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.0
+          },
+          "x8F5xyUWy9e": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          },
+          "zsNo4HB9uLZ": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          }
+        },
+        "resources": {
+          "elapsed_seconds": {
+            "baseline": 30.004808739898728,
+            "probe": 128.5246590919036
+          },
+          "inference_seconds": {
+            "baseline": 5.989234766596928,
+            "probe": 23.496858424396486
+          },
+          "inference_calls": {
+            "baseline": 23.85,
+            "probe": 105.6
+          },
+          "peak_gpu_allocated_bytes_max": {
+            "baseline": 18792180736,
+            "probe": 16677642240
+          }
+        }
+      },
+      "memory_statistics": {
+        "episodes_with_record": 20,
+        "sessions": 250,
+        "sessions_per_episode_mean": 12.5
+      },
+      "cases": [
+        {
+          "scene": "2azQ1b91cZZ",
+          "episode_id": "1460",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 33,
+          "steps_baseline": 56,
+          "steps_probe": 500
+        },
+        {
+          "scene": "X7HyMhZNoso",
+          "episode_id": "858",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "limit_never_entered",
+          "first_divergence_action": 33,
+          "steps_baseline": 40,
+          "steps_probe": 500
+        },
+        {
+          "scene": "x8F5xyUWy9e",
+          "episode_id": "1726",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 97,
+          "steps_probe": 93
+        },
+        {
+          "scene": "oLBMNvg9in8",
+          "episode_id": "1687",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 63,
+          "steps_probe": 159
+        },
+        {
+          "scene": "zsNo4HB9uLZ",
+          "episode_id": "367",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "success",
+          "first_divergence_action": 32,
+          "steps_baseline": 46,
+          "steps_probe": 160
+        },
+        {
+          "scene": "Z6MFQCViBuw",
+          "episode_id": "1002",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 36,
+          "steps_baseline": 170,
+          "steps_probe": 500
+        },
+        {
+          "scene": "QUCTc6BB5sX",
+          "episode_id": "433",
+          "exposed": true,
+          "category_baseline": "limit_never_entered",
+          "category_probe": "limit_never_entered",
+          "first_divergence_action": 32,
+          "steps_baseline": 500,
+          "steps_probe": 500
+        },
+        {
+          "scene": "EU6Fwq7SyZv",
+          "episode_id": "1243",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "limit_never_entered",
+          "first_divergence_action": 32,
+          "steps_baseline": 71,
+          "steps_probe": 500
+        },
+        {
+          "scene": "TbHJrupSAjP",
+          "episode_id": "1408",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "stop_after_entering",
+          "first_divergence_action": 33,
+          "steps_baseline": 62,
+          "steps_probe": 160
+        },
+        {
+          "scene": "pLe4wQe7qrG",
+          "episode_id": "650",
+          "exposed": true,
+          "category_baseline": "stop_after_entering",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 119,
+          "steps_probe": 500
+        },
+        {
+          "scene": "8194nk5LbLH",
+          "episode_id": "730",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "limit_never_entered",
+          "first_divergence_action": 32,
+          "steps_baseline": 66,
+          "steps_probe": 500
+        },
+        {
+          "scene": "2azQ1b91cZZ",
+          "episode_id": "495",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_near",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 45,
+          "steps_probe": 500
+        },
+        {
+          "scene": "X7HyMhZNoso",
+          "episode_id": "47",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 114,
+          "steps_probe": 500
+        },
+        {
+          "scene": "x8F5xyUWy9e",
+          "episode_id": "555",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 34,
+          "steps_probe": 500
+        },
+        {
+          "scene": "oLBMNvg9in8",
+          "episode_id": "1736",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 55,
+          "steps_probe": 500
+        },
+        {
+          "scene": "zsNo4HB9uLZ",
+          "episode_id": "53",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 83,
+          "steps_probe": 500
+        },
+        {
+          "scene": "Z6MFQCViBuw",
+          "episode_id": "1590",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 35,
+          "steps_baseline": 36,
+          "steps_probe": 372
+        },
+        {
+          "scene": "QUCTc6BB5sX",
+          "episode_id": "1421",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 102,
+          "steps_probe": 500
+        },
+        {
+          "scene": "EU6Fwq7SyZv",
+          "episode_id": "211",
+          "exposed": true,
+          "category_baseline": "stop_after_entering",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 55,
+          "steps_probe": 500
+        },
+        {
+          "scene": "TbHJrupSAjP",
+          "episode_id": "1121",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "limit_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 65,
+          "steps_probe": 500
+        }
+      ]
+    },
+    {
+      "run_id": "g1_20_oracle",
+      "mode": "oracle",
+      "description": "Own earlier observations chosen with the ground-truth reference path: for each route node, the frame within 2 m whose heading best matches the route direction; remaining slots filled from the uniform frames. Diagnostic upper bound only.",
+      "uses_reference_path": true,
+      "config_fingerprint": "757f13440e08ff4e9baffdde259b72987383104c1d1f7475cfa51f67a9349d4a",
+      "technical_error_attempts": 0,
+      "protocol_differences": [],
+      "summary": {
+        "episodes": 20,
+        "scenes": 11,
+        "metrics": {
+          "success": {
+            "baseline": 0.35,
+            "probe": 0.5,
+            "paired": {
+              "delta": 0.15,
+              "ci95": [
+                -0.05,
+                0.35
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": 0.15,
+              "ci95": [
+                -0.05,
+                0.3684210526315789
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "spl": {
+            "baseline": 0.28056877819660325,
+            "probe": 0.40439611777331763,
+            "paired": {
+              "delta": 0.1238273395767143,
+              "ci95": [
+                -0.04387330159126094,
+                0.2998948061747626
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": 0.1238273395767143,
+              "ci95": [
+                -0.04288662141933158,
+                0.301995481718119
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "oracle_success": {
+            "baseline": 0.45,
+            "probe": 0.6,
+            "paired": {
+              "delta": 0.15,
+              "ci95": [
+                0.0,
+                0.3
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": 0.15,
+              "ci95": [
+                0.04431818181818188,
+                0.29426470588235215
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "distance": {
+            "baseline": 7.541808013617993,
+            "probe": 6.7188526198267935,
+            "paired": {
+              "delta": -0.8229553937911988,
+              "ci95": [
+                -2.5432515072077515,
+                0.7623579127714032
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": -0.8229553937911988,
+              "ci95": [
+                -2.387399834184484,
+                0.6383871315366454
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          }
+        },
+        "success_flips": {
+          "gained": 4,
+          "lost": 1,
+          "mcnemar_exact_p": 0.375
+        },
+        "memory_exposed": {
+          "definition": "baseline executed more than 32 actions, so memory entered the model",
+          "episodes": 20,
+          "success_baseline": 0.35,
+          "success_probe": 0.5,
+          "success_delta": {
+            "delta": 0.15,
+            "ci95": [
+              -0.05,
+              0.35
+            ],
+            "resampling": "episodes",
+            "resamples": 2000
+          },
+          "success_flips": {
+            "gained": 4,
+            "lost": 1,
+            "mcnemar_exact_p": 0.375
+          },
+          "identical_action_sequences": 6,
+          "identical_fraction": 0.3,
+          "first_divergence_after_memory": {
+            "episodes": 14,
+            "median_actions": 2.5,
+            "within_first_chunk_0_3": 8,
+            "actions_4_31": 5,
+            "actions_32_plus": 1
+          }
+        },
+        "determinism_check": {
+          "rule": "actions before index 32 cannot depend on memory and must match",
+          "prefix_mismatches": 0,
+          "unexposed_episodes": 0,
+          "unexposed_mismatches": 0
+        },
+        "category_counts": {
+          "baseline": {
+            "success": 7,
+            "stop_never_entered_far": 9,
+            "limit_never_entered": 1,
+            "stop_after_entering": 2,
+            "stop_never_entered_near": 1
+          },
+          "probe": {
+            "success": 10,
+            "stop_never_entered_far": 7,
+            "limit_never_entered": 1,
+            "stop_after_entering": 2
+          }
+        },
+        "category_transitions": {
+          "success": {
+            "success": 6,
+            "stop_after_entering": 1,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "stop_after_entering": {
+            "success": 1,
+            "stop_after_entering": 1,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "limit_after_entering": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "stop_never_entered_near": {
+            "success": 1,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "stop_never_entered_far": {
+            "success": 2,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 7,
+            "limit_never_entered": 0
+          },
+          "limit_never_entered": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 1
+          }
+        },
+        "per_scene": {
+          "2azQ1b91cZZ": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 1.0
+          },
+          "8194nk5LbLH": {
+            "episodes": 1,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.0
+          },
+          "EU6Fwq7SyZv": {
+            "episodes": 2,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.0
+          },
+          "QUCTc6BB5sX": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.0
+          },
+          "TbHJrupSAjP": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          },
+          "X7HyMhZNoso": {
+            "episodes": 2,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.5
+          },
+          "Z6MFQCViBuw": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          },
+          "oLBMNvg9in8": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          },
+          "pLe4wQe7qrG": {
+            "episodes": 1,
+            "sr_baseline": 0.0,
+            "sr_probe": 1.0
+          },
+          "x8F5xyUWy9e": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 1.0
+          },
+          "zsNo4HB9uLZ": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          }
+        },
+        "resources": {
+          "elapsed_seconds": {
+            "baseline": 30.004808739898728,
+            "probe": 28.876731186005053
+          },
+          "inference_seconds": {
+            "baseline": 5.989234766596928,
+            "probe": 5.86020926713245
+          },
+          "inference_calls": {
+            "baseline": 23.85,
+            "probe": 23.35
+          },
+          "peak_gpu_allocated_bytes_max": {
+            "baseline": 18792180736,
+            "probe": 18791052288
+          }
+        }
+      },
+      "memory_statistics": {
+        "episodes_with_record": 20,
+        "sessions": 49,
+        "sessions_per_episode_mean": 2.45,
+        "oracle_anchor_count_mean": 2.3469387755102042,
+        "oracle_sessions_without_anchor": 0,
+        "oracle_uniform_overlap_mean": 6.224489795918367
+      },
+      "cases": [
+        {
+          "scene": "2azQ1b91cZZ",
+          "episode_id": "1460",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 56,
+          "steps_probe": 64
+        },
+        {
+          "scene": "X7HyMhZNoso",
+          "episode_id": "858",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": null,
+          "steps_baseline": 40,
+          "steps_probe": 40
+        },
+        {
+          "scene": "x8F5xyUWy9e",
+          "episode_id": "1726",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "success",
+          "first_divergence_action": 50,
+          "steps_baseline": 97,
+          "steps_probe": 81
+        },
+        {
+          "scene": "oLBMNvg9in8",
+          "episode_id": "1687",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 35,
+          "steps_baseline": 63,
+          "steps_probe": 69
+        },
+        {
+          "scene": "zsNo4HB9uLZ",
+          "episode_id": "367",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 32,
+          "steps_baseline": 46,
+          "steps_probe": 56
+        },
+        {
+          "scene": "Z6MFQCViBuw",
+          "episode_id": "1002",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 36,
+          "steps_baseline": 170,
+          "steps_probe": 170
+        },
+        {
+          "scene": "QUCTc6BB5sX",
+          "episode_id": "433",
+          "exposed": true,
+          "category_baseline": "limit_never_entered",
+          "category_probe": "limit_never_entered",
+          "first_divergence_action": 166,
+          "steps_baseline": 500,
+          "steps_probe": 500
+        },
+        {
+          "scene": "EU6Fwq7SyZv",
+          "episode_id": "1243",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": null,
+          "steps_baseline": 71,
+          "steps_probe": 71
+        },
+        {
+          "scene": "TbHJrupSAjP",
+          "episode_id": "1408",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 62,
+          "steps_probe": 66
+        },
+        {
+          "scene": "pLe4wQe7qrG",
+          "episode_id": "650",
+          "exposed": true,
+          "category_baseline": "stop_after_entering",
+          "category_probe": "success",
+          "first_divergence_action": 44,
+          "steps_baseline": 119,
+          "steps_probe": 68
+        },
+        {
+          "scene": "8194nk5LbLH",
+          "episode_id": "730",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": null,
+          "steps_baseline": 66,
+          "steps_probe": 66
+        },
+        {
+          "scene": "2azQ1b91cZZ",
+          "episode_id": "495",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_near",
+          "category_probe": "success",
+          "first_divergence_action": 32,
+          "steps_baseline": 45,
+          "steps_probe": 57
+        },
+        {
+          "scene": "X7HyMhZNoso",
+          "episode_id": "47",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 114,
+          "steps_probe": 74
+        },
+        {
+          "scene": "x8F5xyUWy9e",
+          "episode_id": "555",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": null,
+          "steps_baseline": 34,
+          "steps_probe": 34
+        },
+        {
+          "scene": "oLBMNvg9in8",
+          "episode_id": "1736",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 38,
+          "steps_baseline": 55,
+          "steps_probe": 55
+        },
+        {
+          "scene": "zsNo4HB9uLZ",
+          "episode_id": "53",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 45,
+          "steps_baseline": 83,
+          "steps_probe": 85
+        },
+        {
+          "scene": "Z6MFQCViBuw",
+          "episode_id": "1590",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": null,
+          "steps_baseline": 36,
+          "steps_probe": 36
+        },
+        {
+          "scene": "QUCTc6BB5sX",
+          "episode_id": "1421",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "stop_after_entering",
+          "first_divergence_action": 32,
+          "steps_baseline": 102,
+          "steps_probe": 105
+        },
+        {
+          "scene": "EU6Fwq7SyZv",
+          "episode_id": "211",
+          "exposed": true,
+          "category_baseline": "stop_after_entering",
+          "category_probe": "stop_after_entering",
+          "first_divergence_action": null,
+          "steps_baseline": 55,
+          "steps_probe": 55
+        },
+        {
+          "scene": "TbHJrupSAjP",
+          "episode_id": "1121",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 34,
+          "steps_baseline": 65,
+          "steps_probe": 88
+        }
+      ]
+    },
+    {
+      "run_id": "g1_20_foreign",
+      "mode": "foreign",
+      "description": "RGB of the 8 memory slots replaced by views rendered along the reference path of a different episode in the same scene (different route, goal at least 3 m away). Geometry tensors are the own uniform frames; the pinned encoder ignores them.",
+      "uses_reference_path": true,
+      "config_fingerprint": "a57693afacad0106f426236731a8fe58d6449fdb0f6079294cda0febced14947",
+      "technical_error_attempts": 0,
+      "protocol_differences": [],
+      "summary": {
+        "episodes": 20,
+        "scenes": 11,
+        "metrics": {
+          "success": {
+            "baseline": 0.35,
+            "probe": 0.35,
+            "paired": {
+              "delta": 0.0,
+              "ci95": [
+                -0.25,
+                0.25
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": 0.0,
+              "ci95": [
+                -0.23809523809523808,
+                0.25
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "spl": {
+            "baseline": 0.28056877819660325,
+            "probe": 0.31254243838446444,
+            "paired": {
+              "delta": 0.03197366018786115,
+              "ci95": [
+                -0.19157554069827437,
+                0.2554106896105758
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": 0.03197366018786115,
+              "ci95": [
+                -0.1785362677548794,
+                0.26502044728638885
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "oracle_success": {
+            "baseline": 0.45,
+            "probe": 0.35,
+            "paired": {
+              "delta": -0.1,
+              "ci95": [
+                -0.3,
+                0.1
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": -0.1,
+              "ci95": [
+                -0.2777777777777778,
+                0.1
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          },
+          "distance": {
+            "baseline": 7.541808013617993,
+            "probe": 8.354008027911187,
+            "paired": {
+              "delta": 0.8122000142931938,
+              "ci95": [
+                -0.582669790647924,
+                2.357177712507546
+              ],
+              "resampling": "episodes",
+              "resamples": 2000
+            },
+            "paired_scene_clusters": {
+              "delta": 0.8122000142931938,
+              "ci95": [
+                -0.2842107265016862,
+                2.01290760131968
+              ],
+              "resampling": "scene clusters",
+              "resamples": 2000
+            }
+          }
+        },
+        "success_flips": {
+          "gained": 3,
+          "lost": 3,
+          "mcnemar_exact_p": 1.0
+        },
+        "memory_exposed": {
+          "definition": "baseline executed more than 32 actions, so memory entered the model",
+          "episodes": 20,
+          "success_baseline": 0.35,
+          "success_probe": 0.35,
+          "success_delta": {
+            "delta": 0.0,
+            "ci95": [
+              -0.25,
+              0.25
+            ],
+            "resampling": "episodes",
+            "resamples": 2000
+          },
+          "success_flips": {
+            "gained": 3,
+            "lost": 3,
+            "mcnemar_exact_p": 1.0
+          },
+          "identical_action_sequences": 0,
+          "identical_fraction": 0.0,
+          "first_divergence_after_memory": {
+            "episodes": 20,
+            "median_actions": 1.0,
+            "within_first_chunk_0_3": 17,
+            "actions_4_31": 3,
+            "actions_32_plus": 0
+          }
+        },
+        "determinism_check": {
+          "rule": "actions before index 32 cannot depend on memory and must match",
+          "prefix_mismatches": 0,
+          "unexposed_episodes": 0,
+          "unexposed_mismatches": 0
+        },
+        "category_counts": {
+          "baseline": {
+            "success": 7,
+            "stop_never_entered_far": 9,
+            "limit_never_entered": 1,
+            "stop_after_entering": 2,
+            "stop_never_entered_near": 1
+          },
+          "probe": {
+            "success": 7,
+            "stop_never_entered_far": 12,
+            "limit_never_entered": 1
+          }
+        },
+        "category_transitions": {
+          "success": {
+            "success": 4,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 3,
+            "limit_never_entered": 0
+          },
+          "stop_after_entering": {
+            "success": 2,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "limit_after_entering": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "stop_never_entered_near": {
+            "success": 1,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 0,
+            "limit_never_entered": 0
+          },
+          "stop_never_entered_far": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 8,
+            "limit_never_entered": 1
+          },
+          "limit_never_entered": {
+            "success": 0,
+            "stop_after_entering": 0,
+            "limit_after_entering": 0,
+            "stop_never_entered_near": 0,
+            "stop_never_entered_far": 1,
+            "limit_never_entered": 0
+          }
+        },
+        "per_scene": {
+          "2azQ1b91cZZ": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 1.0
+          },
+          "8194nk5LbLH": {
+            "episodes": 1,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.0
+          },
+          "EU6Fwq7SyZv": {
+            "episodes": 2,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.5
+          },
+          "QUCTc6BB5sX": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.0
+          },
+          "TbHJrupSAjP": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.0
+          },
+          "X7HyMhZNoso": {
+            "episodes": 2,
+            "sr_baseline": 0.0,
+            "sr_probe": 0.0
+          },
+          "Z6MFQCViBuw": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          },
+          "oLBMNvg9in8": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          },
+          "pLe4wQe7qrG": {
+            "episodes": 1,
+            "sr_baseline": 0.0,
+            "sr_probe": 1.0
+          },
+          "x8F5xyUWy9e": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.5
+          },
+          "zsNo4HB9uLZ": {
+            "episodes": 2,
+            "sr_baseline": 0.5,
+            "sr_probe": 0.0
+          }
+        },
+        "resources": {
+          "elapsed_seconds": {
+            "baseline": 30.004808739898728,
+            "probe": 25.76066448390484
+          },
+          "inference_seconds": {
+            "baseline": 5.989234766596928,
+            "probe": 5.117347259545932
+          },
+          "inference_calls": {
+            "baseline": 23.85,
+            "probe": 20.4
+          },
+          "peak_gpu_allocated_bytes_max": {
+            "baseline": 18792180736,
+            "probe": 18792180736
+          }
+        }
+      },
+      "memory_statistics": {
+        "episodes_with_record": 20,
+        "sessions": 42,
+        "sessions_per_episode_mean": 2.1,
+        "foreign_pose_restore_max_abs_error": 0.0,
+        "foreign_render_seconds_mean": 0.08784976683673448,
+        "foreign_distinct_donors": 20
+      },
+      "cases": [
+        {
+          "scene": "2azQ1b91cZZ",
+          "episode_id": "1460",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 56,
+          "steps_probe": 48
+        },
+        {
+          "scene": "X7HyMhZNoso",
+          "episode_id": "858",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 33,
+          "steps_baseline": 40,
+          "steps_probe": 42
+        },
+        {
+          "scene": "x8F5xyUWy9e",
+          "episode_id": "1726",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 32,
+          "steps_baseline": 97,
+          "steps_probe": 56
+        },
+        {
+          "scene": "oLBMNvg9in8",
+          "episode_id": "1687",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 35,
+          "steps_baseline": 63,
+          "steps_probe": 70
+        },
+        {
+          "scene": "zsNo4HB9uLZ",
+          "episode_id": "367",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 32,
+          "steps_baseline": 46,
+          "steps_probe": 38
+        },
+        {
+          "scene": "Z6MFQCViBuw",
+          "episode_id": "1002",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 36,
+          "steps_baseline": 170,
+          "steps_probe": 75
+        },
+        {
+          "scene": "QUCTc6BB5sX",
+          "episode_id": "433",
+          "exposed": true,
+          "category_baseline": "limit_never_entered",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 33,
+          "steps_baseline": 500,
+          "steps_probe": 34
+        },
+        {
+          "scene": "EU6Fwq7SyZv",
+          "episode_id": "1243",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 32,
+          "steps_baseline": 71,
+          "steps_probe": 96
+        },
+        {
+          "scene": "TbHJrupSAjP",
+          "episode_id": "1408",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 33,
+          "steps_baseline": 62,
+          "steps_probe": 136
+        },
+        {
+          "scene": "pLe4wQe7qrG",
+          "episode_id": "650",
+          "exposed": true,
+          "category_baseline": "stop_after_entering",
+          "category_probe": "success",
+          "first_divergence_action": 42,
+          "steps_baseline": 119,
+          "steps_probe": 45
+        },
+        {
+          "scene": "8194nk5LbLH",
+          "episode_id": "730",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "limit_never_entered",
+          "first_divergence_action": 34,
+          "steps_baseline": 66,
+          "steps_probe": 500
+        },
+        {
+          "scene": "2azQ1b91cZZ",
+          "episode_id": "495",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_near",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 45,
+          "steps_probe": 58
+        },
+        {
+          "scene": "X7HyMhZNoso",
+          "episode_id": "47",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 33,
+          "steps_baseline": 114,
+          "steps_probe": 123
+        },
+        {
+          "scene": "x8F5xyUWy9e",
+          "episode_id": "555",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 34,
+          "steps_probe": 35
+        },
+        {
+          "scene": "oLBMNvg9in8",
+          "episode_id": "1736",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "success",
+          "first_divergence_action": 33,
+          "steps_baseline": 55,
+          "steps_probe": 53
+        },
+        {
+          "scene": "zsNo4HB9uLZ",
+          "episode_id": "53",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 32,
+          "steps_baseline": 83,
+          "steps_probe": 35
+        },
+        {
+          "scene": "Z6MFQCViBuw",
+          "episode_id": "1590",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 35,
+          "steps_baseline": 36,
+          "steps_probe": 40
+        },
+        {
+          "scene": "QUCTc6BB5sX",
+          "episode_id": "1421",
+          "exposed": true,
+          "category_baseline": "success",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 33,
+          "steps_baseline": 102,
+          "steps_probe": 37
+        },
+        {
+          "scene": "EU6Fwq7SyZv",
+          "episode_id": "211",
+          "exposed": true,
+          "category_baseline": "stop_after_entering",
+          "category_probe": "success",
+          "first_divergence_action": 43,
+          "steps_baseline": 55,
+          "steps_probe": 44
+        },
+        {
+          "scene": "TbHJrupSAjP",
+          "episode_id": "1121",
+          "exposed": true,
+          "category_baseline": "stop_never_entered_far",
+          "category_probe": "stop_never_entered_far",
+          "first_divergence_action": 32,
+          "steps_baseline": 65,
+          "steps_probe": 44
+        }
+      ]
+    }
+  ],
+  "scope": "Aggregates and compact case rows only; instructions, trajectories and runtime paths remain in private runtime storage."
+}

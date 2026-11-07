@@ -1,0 +1,90 @@
+{
+ "baseline": {
+  "sr": 0.5638934203371397,
+  "spl": 0.5013676220900362,
+  "osr": 0.6383904295812942,
+  "ne_m": 4.9190259403865655,
+  "never_stop": 0.0478520935290919,
+  "limit_hits": 88,
+  "sr_among_stoppers": 0.5922330097087378,
+  "forced_stop_sr": 0.5655247417074497,
+  "stops": 1751,
+  "wrong_stop_near_goal": 134,
+  "near_goal_no_stop": 3,
+  "median_actions": 60,
+  "seconds_per_episode": 21.86978140783566,
+  "run_id": "cvpr_uniform",
+  "episodes": 1839,
+  "label": "Standard"
+ },
+ "conditions": [
+  {
+   "sr": 0.5497553017944535,
+   "spl": 0.4860762823859681,
+   "osr": 0.6427406199021207,
+   "ne_m": 5.000624692922862,
+   "never_stop": 0.0478520935290919,
+   "limit_hits": 88,
+   "sr_among_stoppers": 0.577384351798972,
+   "forced_stop_sr": 0.5524741707449701,
+   "stops": 1751,
+   "wrong_stop_near_goal": 166,
+   "near_goal_no_stop": 5,
+   "median_actions": 60,
+   "seconds_per_episode": 22.220478765364525,
+   "source": "oracle_distinct",
+   "run_id": "cvpr_oracle_distinct",
+   "mode": "oracle_distinct",
+   "label": "True-route pick (distinct)",
+   "uses_reference_path": true,
+   "delta_sr": -0.014138118542686243,
+   "ci_episodes": [
+    -0.029907558455682437,
+    0.002175095160413268
+   ],
+   "ci_houses": [
+    -0.028490143369175627,
+    0.0007023854901213196
+   ],
+   "gained": 102,
+   "lost": 128,
+   "mcnemar_p": 0.09904965736781343,
+   "prefix_mismatches": 0,
+   "technical_error_attempts": 0
+  },
+  {
+   "sr": 0.12234910277324633,
+   "spl": 0.06730862198373139,
+   "osr": 0.7553017944535073,
+   "ne_m": 7.145497006910097,
+   "never_stop": 0.7493202827623708,
+   "limit_hits": 1378,
+   "sr_among_stoppers": 0.4880694143167028,
+   "forced_stop_sr": 0.2653616095704187,
+   "stops": 461,
+   "wrong_stop_near_goal": 161,
+   "near_goal_no_stop": 1003,
+   "median_actions": 500,
+   "seconds_per_episode": 93.91100981417368,
+   "source": "none",
+   "run_id": "cvpr_none",
+   "mode": "none",
+   "label": "Removed",
+   "uses_reference_path": false,
+   "delta_sr": -0.4415443175638934,
+   "ci_episodes": [
+    -0.466557911908646,
+    -0.4159869494290375
+   ],
+   "ci_houses": [
+    -0.48595659586938134,
+    -0.4051652330564214
+   ],
+   "gained": 59,
+   "lost": 871,
+   "mcnemar_p": 3.5948404755482704e-186,
+   "prefix_mismatches": 0,
+   "technical_error_attempts": 0
+  }
+ ]
+}

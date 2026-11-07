@@ -224,10 +224,25 @@ class SourceProtocol(unittest.TestCase):
                      'get_axis_align_matrix', 'xyz_yaw_to_tf_matrix', 'get_intrinsic_matrix'):
             self.assertEqual(ast.dump(old_methods[name]), ast.dump(new_methods[name]), name)
         def generation_calls(tree):
-            return [ast.dump(node) for node in ast.walk(tree) if isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute) and node.func.attr == 'generate']
+            calls = []
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'generate':
+                    # Patch v4 also returns the raw logits (decision log-probabilities); greedy decoding is
+                    # unchanged, which the HPC-M0 run with VLN_DECISION_LOGPROBS=0 checks on real episodes.
+                    # Patch v6 adds **gate_generation, which is empty unless the stop gate masks STOP.
+                    node = copy.deepcopy(node)
+                    node.keywords = [keyword for keyword in node.keywords if keyword.arg != 'output_logits' and not (
+                        keyword.arg is None and getattr(keyword.value, 'id', None) == 'gate_generation')]
+                    calls.append(ast.dump(node))
+            return calls
         self.assertEqual(generation_calls(old), generation_calls(new))
-        self.assertNotIn('all_gather', (repo / 'streamvln/streamvln_eval.py').read_text())
+        source = (repo / 'streamvln/streamvln_eval.py').read_text()
+        self.assertNotIn('all_gather', source)
+        if 'gate_generation' in source:
+            self.assertIn("gate_generation = {'bad_words_ids': [self.action_token_ids['STOP']]} if stop_masked else {}",
+                          source)
+            self.assertIn('return self.active and step < self.masked_until',
+                          (Path(__file__).resolve().parents[1] / 'scripts/stop_gate.py').read_text())
 
 
 if __name__ == '__main__':

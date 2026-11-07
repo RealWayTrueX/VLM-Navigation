@@ -1,0 +1,631 @@
+diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
+index d0e8499..7a8a1db 100644
+--- a/streamvln/streamvln_eval.py
++++ b/streamvln/streamvln_eval.py
+@@ -8,6 +8,16 @@ import copy
+ import json
+ import random
+ import argparse
++import builtins
++import time
++import traceback
++from pathlib import Path
++import imageio.v2 as imageio
++from PIL import ImageDraw
++import textwrap
++
++from eval_support import (append_jsonl, atomic_json, completed_keys, episode_key,
++                          stable_seed, load_manifest, valid_completed, error_type, utc_now, fingerprint, scene_grouped_keys)
+ import itertools
+ import quaternion
+ import transformers
+@@ -52,7 +62,7 @@ class VLNEvaluator:
+         args: argparse.Namespace = None,
+     ):
+         self.args = args
+-        self.device = torch.device('cuda')
++        self.device = torch.device('cuda', args.local_rank)
+         self.split = split
+         self.env_num = env_num
+         self.save_video = args.save_video
+@@ -66,6 +76,7 @@ class VLNEvaluator:
+         with habitat.config.read_write(self.config):
+             # self.config.habitat.task.measurements.success.success_distance=3.0
+             self.config.habitat.dataset.split = self.split
++            self.config.habitat.simulator.habitat_sim_v0.gpu_device_id = args.sim_gpu_id
+             self.config.habitat.task.measurements.update(
+                 {
+                     "top_down_map": TopDownMapMeasurementConfig(
+@@ -184,200 +195,309 @@ class VLNEvaluator:
+         )
+         return transformation_matrix
+ 
++    def _episode_identity(self, episode):
++        return {'scene_id': episode.scene_id, 'episode_id': str(episode.episode_id),
++                'instruction_id': getattr(episode.instruction, 'instruction_id', None)}
++
++    def _record_identity(self):
++        return {key: self.active_episode[key] for key in
++                ('run_id', 'config_fingerprint', 'episode_key', 'scene_id',
++                 'episode_id', 'instruction_id', 'seed', 'rank')}
++
++    @staticmethod
++    def _agent_state(env):
++        state = env.sim.get_agent_state()
++        return {'position': state.position.tolist(),
++                'rotation_wxyz': quaternion.as_float_array(state.rotation).tolist()}
++
++    def _write_video(self, observations, metrics, instruction, step, action):
++        frame = observations_to_image({'rgb': observations['rgb']}, metrics)
++        canvas = Image.fromarray(frame)
++        draw = ImageDraw.Draw(canvas)
++        lines = textwrap.wrap(instruction, width=100)
++        caption = '\n'.join(lines + [f'Step {step} | {action} | playback 6 fps (not real time)'])
++        draw.rectangle((0, 0, canvas.width, 16 * (len(lines) + 2)), fill='black')
++        draw.multiline_text((5, 5), caption, fill='white', spacing=3)
++        self.video_writer.append_data(np.asarray(canvas))
++
+     def config_env(self) -> Env:
+-        env = Env(config=self.config)
+-        # env.episodes = env.episodes[0:1]
+-        return env
++        dataset = habitat.make_dataset(self.config.habitat.dataset.type,
++                                       config=self.config.habitat.dataset)
++        by_key = {}
++        for episode in dataset.episodes:
++            key = episode_key(self._episode_identity(episode))
++            if key in by_key:
++                raise ValueError(f'Duplicate dataset episode key: {key}')
++            by_key[key] = episode
++        missing = set(self.manifest_keys) - set(by_key)
++        if missing:
++            raise ValueError(f'Manifest episodes absent from loaded Habitat dataset: {sorted(missing)}')
++        # Partition before Env construction so this rank never opens another
++        # rank's scene just to initialize the environment.
++        pending_keys = [key for key in self.rank_keys if key not in self.done_keys]
++        self.execution_keys = scene_grouped_keys(pending_keys)
++        # Group this rank's remaining workload for scene reuse. The original
++        # manifest/rank membership and the per-key seed protocol are unchanged.
++        atomic_json(Path(self.output_path) / f'rank_{get_rank()}_execution.json', {
++            'rank': get_rank(), 'timestamp': utc_now(),
++            'config_fingerprint': self.signature,
++            'order_protocol': 'canonical_scene_sorted_then_stable_manifest_order',
++            'assigned_manifest_keys': self.rank_keys,
++            'pending_manifest_keys': pending_keys,
++            'planned_execution_keys': self.execution_keys})
++        dataset.episodes = [by_key[key] for key in self.execution_keys]
++        if not dataset.episodes:
++            return None
++        return Env(config=self.config, dataset=dataset)
+ 
+     def eval_action(self, idx) -> None:
++        metadata = json.loads((Path(self.output_path) / 'run_metadata.json').read_text())
++        self.run_id = metadata['run_id']
++        self.signature = metadata['config_fingerprint']
++        manifest, self.manifest_keys = load_manifest(self.args.manifest)
++        self.rank_keys = self.manifest_keys[idx::self.env_num]
++        self.done_keys = completed_keys(self.output_path, self.signature, self.manifest_keys)
++        self.record_path = Path(self.output_path) / f'rank_{idx}.jsonl'
++        self.trace_path = Path(self.output_path) / f'trace_rank_{idx}.jsonl'
++        self.video_writer = None
++        started = time.perf_counter()
+         env = self.config_env()
+-        scene_episode_dict = {}
+-        for episode in env.episodes:
+-            if episode.scene_id not in scene_episode_dict:
+-                scene_episode_dict[episode.scene_id] = []
+-            scene_episode_dict[episode.scene_id].append(episode)
+-
+-        intrinsic_matrix = self.get_intrinsic_matrix(self.config.habitat.simulator.agents.main_agent.sim_sensors.rgb_sensor)
+-        sucs, spls, oss, ones = [], [], [], []
+-        done_res = []
+-        if os.path.exists(os.path.join(self.output_path, f'result.json')):
+-            with open(os.path.join(self.output_path, f'result.json'),'r') as f:
+-                for line in f.readlines():
+-                    res = json.loads(line)
+-                    done_res.append([res["scene_id"], res["episode_id"], res["episode_instruction"]])
+-                    if get_rank() == 0:
+-                        sucs.append(res['success'])
+-                        spls.append(res['spl'])
+-                        oss.append(res['os'])
+-                        ones.append(res['ne'])
+-        for scene in sorted(scene_episode_dict.keys()):
+-            episodes = scene_episode_dict[scene]
+-            scene_id = scene.split('/')[-2]
+-            print(f"scene_id = {scene_id}")
+-            # episode_id = 0
+-            process_bar = tqdm.tqdm(range(len(episodes[idx::self.env_num])), desc=f"scene {scene_id}")
+-            for episode in episodes[idx::self.env_num]:
+-                episode_instruction = episode.instruction.instruction_text if 'objectnav' not in self.config_path else episode.object_category
+-                print("episode start",episode_instruction)
+-                episode_id = episode.episode_id
+-                if [scene_id, episode_id, episode_instruction] in done_res:
+-                    continue
++        atomic_json(Path(self.output_path) / f'rank_{idx}_runtime.json', {
++            'rank': idx, 'torch_device': str(self.device),
++            'cuda_visible_devices': os.environ.get('CUDA_VISIBLE_DEVICES'),
++            'habitat_gpu_device_id': self.args.sim_gpu_id,
++            'simulator_actual_renderer': 'must be checked in Habitat EGL startup log; configured ID alone is not proof',
++            'environment_initialization_seconds': time.perf_counter() - started,
++            'assigned_episodes': len(self.rank_keys),
++            'planned_execution_keys': self.execution_keys,
++            'skipped_valid_completed': sum(key in self.done_keys for key in self.rank_keys),
++            'resolved_config': OmegaConf.to_container(self.config, resolve=True)})
++        if env is None:
++            return
++        intrinsic_matrix = self.get_intrinsic_matrix(self.sim_sensors_config.rgb_sensor)
++        try:
++            for episode in tqdm.tqdm(list(env.episodes), desc=f'rank {idx}'):
++                episode_instruction = episode.instruction.instruction_text
++                identity = self._episode_identity(episode)
++                key = episode_key(identity)
++                seed = stable_seed(self.args.seed, key)
++                self.active_episode = dict(identity, episode_key=key, run_id=self.run_id,
++                    config_fingerprint=self.signature, dataset=manifest['dataset'],
++                    split=manifest['split'], rank=idx, seed=seed,
++                    episode_instruction=episode_instruction, timestamp=utc_now(),
++                    steps=0, actions=[], trajectory=[], save_video=self.save_video,
++                    rerun=key in self.args.previous_attempts)
++                append_jsonl(self.record_path, dict(self.active_episode, status='started'))
++                episode_started = time.perf_counter()
++                try:
++                    random.seed(seed)
++                    np.random.seed(seed)
++                    torch.manual_seed(seed)
++                    torch.cuda.manual_seed_all(seed)
++                    env.seed(seed)
++                    torch.cuda.reset_peak_memory_stats(self.device)
++                    self.model.reset_for_env(idx)
++                    env.current_episode = episode
++                    observations = env.reset()
++                    reset_seconds = time.perf_counter() - episode_started
++                    result = self._eval_episode(env, episode, idx, observations, intrinsic_matrix)
++                    result['reset_seconds'] = reset_seconds
++                    result['elapsed_seconds'] = time.perf_counter() - episode_started
++                    result['peak_gpu_allocated_bytes'] = torch.cuda.max_memory_allocated(self.device)
++                    result['peak_gpu_reserved_bytes'] = torch.cuda.max_memory_reserved(self.device)
++                    result['timestamp'] = utc_now()
++                    if not valid_completed(result, self.signature):
++                        raise ValueError('Episode ended but required metrics/trace are incomplete or non-finite')
++                    append_jsonl(self.record_path, result)
++                except Exception as exc:
++                    append_jsonl(self.record_path, dict(self.active_episode,
++                        status='technical_error', error_type=error_type(exc),
++                        error_message=str(exc), traceback=traceback.format_exc(),
++                        elapsed_seconds=time.perf_counter() - episode_started,
++                        timestamp=utc_now(), rerun_required=True))
++                    # Fail fast: a damaged CUDA/simulator process is not reused.
++                    raise
++                finally:
++                    if self.video_writer is not None:
++                        self.video_writer.close()
++                        self.video_writer = None
++        finally:
++            env.close()
++
++    def _eval_episode(self, env, episode, idx, observations, intrinsic_matrix):
++        episode_instruction = episode.instruction.instruction_text
++        video_path = None
++        if self.save_video:
++            video_dir = Path(self.output_path) / 'videos'
++            video_dir.mkdir(exist_ok=True)
++            video_path = video_dir / (fingerprint(self.active_episode['episode_key']) + '.mp4')
++            self.video_writer = imageio.get_writer(str(video_path), fps=6, codec='libx264', quality=9)
++        step_id = 0
++        initial_height = env.sim.get_agent_state().position[1]
++        trajectory = [self._agent_state(env)]
++        executed_actions = []
++        invalid_output_count = 0
++        inference_seconds = 0.0
++        inference_calls = 0
++        self.active_episode.update(trajectory=trajectory, actions=executed_actions)
++
++        rgb_list = []
++        depth_list = []
++        pose_list = []
++        intrinsic_list = []
++        time_ids = []
++        action_seq = []
++        past_key_values = None
++        output_ids = None
++        while not env.episode_over:
++            self.model.eval()
++            time_ids.append(step_id)
++            rgb = observations["rgb"]
++            depth = observations["depth"]
++            x, y = observations["gps"]
++            camera_yaw = observations["compass"][0]
++            depth = filter_depth(depth.reshape(depth.shape[:2]), blur_type=None)
++            depth = depth * (self._max_depth - self._min_depth) + self._min_depth
++            depth = depth * 1000
++
++            agent_state = env.sim.get_agent_state()
++            height = agent_state.position[1] - initial_height # Habitat GPS makes west negative, so flip y
++            camera_position = np.array([x, -y, self._camera_height + height])
++            robot_xy = camera_position[:2]
++            tf_camera_to_episodic = self.xyz_yaw_to_tf_matrix(camera_position, camera_yaw)
++
++            rotation = agent_state.rotation
++            translation = agent_state.position
++            rotation_matrix = quaternion.as_rotation_matrix(rotation)
++            transformation_matrix = np.eye(4)
++            transformation_matrix[:3, :3] = rotation_matrix
++            transformation_matrix[:3, 3] = translation
++
++            image = Image.fromarray(rgb).convert('RGB')
++            image_size = image.size
++            # image = self.image_processor.preprocess(images=image, do_rescale=True, do_normalize=True, return_tensors='pt')['pixel_values'][0]
++            image = self.image_processor.preprocess(images=image, return_tensors='pt')['pixel_values'][0]
++            depth_image, resize_shape = self.preprocess_depth_image(Image.fromarray(depth.astype(np.uint16), mode='I;16'), do_depth_scale=True)
++
++            intrinsic = self.preprocess_instrinsic(intrinsic_matrix, image_size, resize_shape)
++            intrinsic = torch.from_numpy(intrinsic).float()
++
++            rgb_list.append(image)
++            depth_list.append(torch.from_numpy(depth_image).float())
++            pose_list.append(torch.from_numpy(tf_camera_to_episodic) @ self.get_axis_align_matrix())
++            intrinsic_list.append(intrinsic)
++
++            info = env.get_metrics()
++            # import ipdb; ipdb.set_trace()
++            if len(action_seq) == 0:
++                if output_ids is None:
++                    sources = copy.deepcopy(self.conversation)
++                    sources[0]["value"] = sources[0]["value"].replace(' Where should you go next to stay on track?', f' Please devise an action sequence to follow the instruction which may include turning left or right by a certain degree, moving forward by a certain distance or stopping once the task is complete.')
++                    if step_id != 0 :
++                        sources[0]["value"] += f' These are your historical observations {DEFAULT_MEMORY_TOKEN}.'
++                    sources[0]["value"] = sources[0]["value"].replace(DEFAULT_VIDEO_TOKEN+'\n', '')
++                    sources[0]["value"] = sources[0]["value"].replace('<instruction>.', episode.instruction.instruction_text)
++                    add_system = True
++                    print(step_id, sources[0]["value"])
++                else:
++                    sources = [{"from": "human", "value": ""}, {"from": "gpt", "value": ""}]
++                    add_system = False
++
++                input_ids, conversations = self.preprocess_qwen([sources], self.tokenizer, True, add_system=add_system)
++                if output_ids is not None:
++                    input_ids = torch.cat([output_ids,input_ids.to(output_ids.device)], dim=1)
++
++                images = rgb_list[-1:]
++                depths = depth_list[-1:]
++                poses = pose_list[-1:]
++                intrinsics = intrinsic_list[-1:]
++                # import ipdb; ipdb.set_trace()
++                if step_id != 0 and step_id % self.num_frames == 0:
++                    if self.num_history is None:
++                        history_ids = slice(0, time_ids[0], self.num_future_steps)
++                    else:
++                        history_ids = slice(0, time_ids[0], (time_ids[0] // self.num_history))
++                    images = rgb_list[history_ids] + images
++                    depths = depth_list[history_ids] + depths
++                    poses = pose_list[history_ids] + poses
++                    intrinsics = intrinsic_list[history_ids] + intrinsics
++
++                input_dict = {'images':torch.stack(images).unsqueeze(0), 'depths':torch.stack(depths).unsqueeze(0), \
++                                'poses':torch.stack(poses).unsqueeze(0), 'intrinsics':torch.stack(intrinsics).unsqueeze(0), 'inputs':input_ids, 'env_id':idx, 'time_ids':[time_ids],'task_type':[0]}
++
++                input_dict = dict_to_cuda(input_dict, self.device)
++
++                for key, value in input_dict.items():
++                    if key in ['images', 'depths', 'poses', 'intrinsics']:
++                        input_dict[key] = input_dict[key].to(torch.bfloat16)
++
++                torch.cuda.synchronize(self.device)
++                inference_started = time.perf_counter()
++                with torch.inference_mode():
++                    outputs = self.model.generate(**input_dict, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True, return_dict_in_generate=True, past_key_values=past_key_values)
++                torch.cuda.synchronize(self.device)
++                call_seconds = time.perf_counter() - inference_started
++                inference_seconds += call_seconds
++                inference_calls += 1
++
++                output_ids = outputs.sequences
++                past_key_values = outputs.past_key_values
++                llm_outputs = self.tokenizer.batch_decode(output_ids, skip_special_tokens=False)[0].strip()
++                print(llm_outputs, flush=True)
++                action_seq = self.parse_actions(llm_outputs)
++                print('actions', action_seq, flush=True)
++                invalid_output = len(action_seq) == 0
++                append_jsonl(self.trace_path, dict(self._record_identity(),
++                    status='generation', step=step_id, raw_text=llm_outputs,
++                    parsed_actions=list(action_seq), invalid_output=invalid_output,
++                    inference_seconds=call_seconds, input_conversations=conversations))
++                if len(action_seq) == 0: ## preserve the official invalid-output STOP policy
++                    invalid_output_count += 1
++                    action_seq = [0]
++            action = action_seq.pop(0)
++            # Display frames never enter the model and are not retained in RAM.
++            if self.video_writer is not None:
++                self._write_video(observations, info, episode_instruction, step_id,
++                                  {0: 'STOP', 1: 'MOVE FORWARD', 2: 'TURN LEFT', 3: 'TURN RIGHT'}[action])
++
++            observations = env.step(action)
++            executed_actions.append(int(action))
++            trajectory.append(self._agent_state(env))
++            step_id += 1
++            self.active_episode['steps'] = step_id
++            append_jsonl(self.trace_path, dict(self._record_identity(), status='action',
++                step=step_id, action=int(action), agent_state=trajectory[-1]))
++            if step_id % self.num_frames == 0:
+                 self.model.reset_for_env(idx)
+-                env.current_episode = episode
+-                observations = env.reset()
+-                os.makedirs(os.path.join(self.output_path, f'check_sim_{self.epoch}'), exist_ok=True)
+-                Image.fromarray(observations['rgb']).save(os.path.join(self.output_path, f'check_sim_{self.epoch}', f'rgb_{idx}.jpg'))
+-                
+-                vis_frames = []
+-                step_id = 0
+-                
+-                if self.save_video:
+-                    os.makedirs(os.path.join(self.output_path, f'vis_{self.epoch}', f'{scene_id}_{episode_id}'), exist_ok=True)
+-                initial_height = env.sim.get_agent_state().position[1]
+-
+-                rgb_list = []
+-                depth_list = []
+-                depth_images_list = []
+-                pose_list = []
+-                intrinsic_list = []
+-                time_ids = []
+-                action_seq = []
+-                past_key_values = None
+                 output_ids = None
+-                while not env.episode_over:
+-                    self.model.eval()
+-                    time_ids.append(step_id)
+-                    rgb = observations["rgb"]
+-                    depth = observations["depth"]
+-                    x, y = observations["gps"]
+-                    camera_yaw = observations["compass"][0]
+-                    depth = filter_depth(depth.reshape(depth.shape[:2]), blur_type=None)
+-                    depth = depth * (self._max_depth - self._min_depth) + self._min_depth
+-                    depth = depth * 1000
+-
+-                    agent_state = env.sim.get_agent_state()
+-                    height = agent_state.position[1] - initial_height # Habitat GPS makes west negative, so flip y
+-                    camera_position = np.array([x, -y, self._camera_height + height])
+-                    robot_xy = camera_position[:2]
+-                    tf_camera_to_episodic = self.xyz_yaw_to_tf_matrix(camera_position, camera_yaw)
+-                    
+-                    rotation = agent_state.rotation
+-                    translation = agent_state.position
+-                    rotation_matrix = quaternion.as_rotation_matrix(rotation)
+-                    transformation_matrix = np.eye(4)
+-                    transformation_matrix[:3, :3] = rotation_matrix
+-                    transformation_matrix[:3, 3] = translation
+-                    
+-                    image = Image.fromarray(rgb).convert('RGB')
+-                    image_size = image.size
+-                    # image = self.image_processor.preprocess(images=image, do_rescale=True, do_normalize=True, return_tensors='pt')['pixel_values'][0]
+-                    image = self.image_processor.preprocess(images=image, return_tensors='pt')['pixel_values'][0]
+-                    depth_image, resize_shape = self.preprocess_depth_image(Image.fromarray(depth.astype(np.uint16), mode='I;16'), do_depth_scale=True)
+-                    
+-                    intrinsic = self.preprocess_instrinsic(intrinsic_matrix, image_size, resize_shape)
+-                    intrinsic = torch.from_numpy(intrinsic).float()
+-    
+-                    rgb_list.append(image)
+-                    depth_list.append(torch.from_numpy(depth_image).float())
+-                    pose_list.append(torch.from_numpy(tf_camera_to_episodic) @ self.get_axis_align_matrix())
+-                    intrinsic_list.append(intrinsic)
+-                    
+-                    info = env.get_metrics()
+-                    if info['top_down_map'] is not None:
+-                        frame = observations_to_image({'rgb':observations['rgb']}, info)
+-                        vis_frames.append(frame)
+-                    # import ipdb; ipdb.set_trace()
+-                    if len(action_seq) == 0:
+-                        if output_ids is None:
+-                            sources = copy.deepcopy(self.conversation)
+-                            sources[0]["value"] = sources[0]["value"].replace(' Where should you go next to stay on track?', f' Please devise an action sequence to follow the instruction which may include turning left or right by a certain degree, moving forward by a certain distance or stopping once the task is complete.')
+-                            if step_id != 0 :
+-                                sources[0]["value"] += f' These are your historical observations {DEFAULT_MEMORY_TOKEN}.'
+-                            sources[0]["value"] = sources[0]["value"].replace(DEFAULT_VIDEO_TOKEN+'\n', '')
+-                            sources[0]["value"] = sources[0]["value"].replace('<instruction>.', episode.instruction.instruction_text)
+-                            add_system = True
+-                            print(step_id, sources[0]["value"])
+-                        else:
+-                            sources = [{"from": "human", "value": ""}, {"from": "gpt", "value": ""}]
+-                            add_system = False
+-                            
+-                        input_ids, conversations = self.preprocess_qwen([sources], self.tokenizer, True, add_system=add_system)
+-                        if output_ids is not None:
+-                            input_ids = torch.cat([output_ids,input_ids.to(output_ids.device)], dim=1)
+-
+-                        images = rgb_list[-1:]
+-                        depths = depth_list[-1:]
+-                        poses = pose_list[-1:]
+-                        intrinsics = intrinsic_list[-1:]
+-                        # import ipdb; ipdb.set_trace()
+-                        if step_id != 0 and step_id % self.num_frames == 0:
+-                            if self.num_history is None:
+-                                history_ids = slice(0, time_ids[0], self.num_future_steps)
+-                            else:
+-                                history_ids = slice(0, time_ids[0], (time_ids[0] // self.num_history))
+-                            images = rgb_list[history_ids] + images
+-                            depths = depth_list[history_ids] + depths
+-                            poses = pose_list[history_ids] + poses
+-                            intrinsics = intrinsic_list[history_ids] + intrinsics
+-                                
+-                        input_dict = {'images':torch.stack(images).unsqueeze(0), 'depths':torch.stack(depths).unsqueeze(0), \
+-                                        'poses':torch.stack(poses).unsqueeze(0), 'intrinsics':torch.stack(intrinsics).unsqueeze(0), 'inputs':input_ids, 'env_id':idx, 'time_ids':[time_ids],'task_type':[0]}
+-                            
+-                        input_dict = dict_to_cuda(input_dict, self.device)
+-                        
+-                        for key, value in input_dict.items():
+-                            if key in ['images', 'depths', 'poses', 'intrinsics']:
+-                                input_dict[key] = input_dict[key].to(torch.bfloat16)
+-                        
+-                        outputs = self.model.generate(**input_dict, do_sample=False, num_beams=1, max_new_tokens=10000, use_cache=True, return_dict_in_generate=True, past_key_values=past_key_values)
+-                        
+-                        output_ids = outputs.sequences
+-                        past_key_values = outputs.past_key_values
+-                        llm_outputs = self.tokenizer.batch_decode(output_ids, skip_special_tokens=False)[0].strip()
+-                        print(llm_outputs, flush=True)
+-                        action_seq = self.parse_actions(llm_outputs)
+-                        print('actions', action_seq, flush=True)
+-                        if len(action_seq) == 0: ## if generated llm without Specific values
+-                            action_seq = [0]
+-                    action = action_seq.pop(0)
+-                    
+-                    observations = env.step(action)
+-                    step_id += 1
+-                    if step_id % self.num_frames == 0:
+-                        self.model.reset_for_env(idx)
+-                        output_ids = None
+-                        past_key_values = None
+-                        time_ids = []
+-                        
+-                process_bar.update(1)
+-                # episode_id += 1
+-                metrics = env.get_metrics()
+-                if self.save_video:
+-                    images_to_video(
+-                        vis_frames, os.path.join(self.output_path, f'vis_{self.epoch}'), f'{scene_id}_{episode_id}', fps=6, quality=9
+-                    )
+-                vis_frames.clear()
+-                sucs.append(metrics['success'])
+-                spls.append(metrics['spl'])
+-                oss.append(metrics['oracle_success'])
+-                ones.append(metrics['distance_to_goal'])
+-                print(f"scene_episode {scene_id}_{episode_id} success: {metrics['success']}, spl: {metrics['spl']}, os: {metrics['oracle_success']}, ne: {metrics['distance_to_goal']}")
+-                result = {
+-                    "scene_id": scene_id,
+-                    "episode_id": episode_id,
+-                    "success": metrics["success"],
+-                    "spl": metrics["spl"],
+-                    "os": metrics['oracle_success'],
+-                    "ne": metrics["distance_to_goal"],
+-                    "steps": step_id,
+-                    "episode_instruction": episode_instruction
+-                }
+-                
+-                with open(os.path.join(self.output_path, f'result.json'), 'a') as f:
+-                    f.write(json.dumps(result) + "\n")
++                past_key_values = None
++                time_ids = []
++
+ 
+-        env.close()
+-        return torch.tensor(sucs).to(self.device), torch.tensor(spls).to(self.device), torch.tensor(oss).to(self.device), torch.tensor(ones).to(self.device), torch.tensor(len(sucs)).to(self.device)     
++        metrics = env.get_metrics()
++        max_steps = self.config.habitat.environment.max_episode_steps
++        if executed_actions and executed_actions[-1] == 0:
++            reason = 'invalid_output_stop' if invalid_output_count else 'stop'
++        elif step_id >= max_steps:
++            reason = 'max_episode_steps'
++        else:
++            reason = 'environment_episode_over'
++        if self.video_writer is not None:
++            self._write_video(observations, metrics, episode_instruction, step_id,
++                              f"{reason}; success={metrics['success']}")
++            self.video_writer.close()
++            self.video_writer = None
++        path_length = sum(float(np.linalg.norm(np.array(b['position']) - np.array(a['position'])))
++                          for a, b in zip(trajectory, trajectory[1:]))
++        scalar_metrics = {name: float(value) for name, value in metrics.items()
++                          if isinstance(value, (int, float, np.number))}
++        return dict(self.active_episode, status='completed', metrics=scalar_metrics,
++                    steps=step_id, actions=executed_actions, trajectory=trajectory,
++                    termination_reason=reason, path_length=path_length,
++                    inference_seconds=inference_seconds, inference_calls=inference_calls,
++                    timing_scope='CUDA-synchronized model.generate wall time; no warmup excluded',
++                    invalid_output_count=invalid_output_count,
++                    video_path=str(video_path) if video_path else None)
+ 
+     def parse_actions(self, output):
+         action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
+@@ -501,6 +621,9 @@ def eval():
+     parser.add_argument("--model_max_length", type=int, default=4096,
+                         help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
+     
++    parser.add_argument('--manifest', required=True, help='Project manifest; local engineering addition')
++    parser.add_argument('--seed', type=int, default=20260915,
++                        help='Base seed for stable SHA256 episode seeding; local addition')
+     parser.add_argument('--world_size', default=1, type=int,
+                         help='number of distributed processes')
+     parser.add_argument('--rank', default=0, type=int,
+@@ -513,8 +636,32 @@ def eval():
+                         help='device to use for training / testing')
+     
+     args = parser.parse_args()
++    original_print = builtins.print
+     init_distributed_mode(args)
++    builtins.print = original_print  # torchrun already provides independent per-rank logs.
+     local_rank = args.local_rank
++    sim_ids = [int(value) for value in os.environ.get('VLN_SIM_GPU_IDS', str(local_rank)).split(',')]
++    args.sim_gpu_id = sim_ids[local_rank] if len(sim_ids) > 1 else sim_ids[0]
++    if not torch.cuda.is_available():
++        raise RuntimeError('CUDA unavailable')
++    # Resolve official Hydra defaults and verify paths before loading any weights.
++    runtime_config = get_habitat_config(args.habitat_config_path)
++    root = Path(os.environ['VLN_PROJECT_ROOT'])
++    configured_data = Path(str(runtime_config.habitat.dataset.data_path).format(split=args.eval_split)).resolve()
++    required_data = (root / 'data/datasets/r2r/val_unseen/val_unseen.json.gz').resolve()
++    if configured_data != required_data:
++        raise ValueError(f'Derived config points to unexpected annotations: {configured_data}')
++    if Path(runtime_config.habitat.dataset.scenes_dir).resolve() != (root / 'data/scene_datasets').resolve():
++        raise ValueError('Derived config has an unexpected scenes_dir')
++    from eval_support import read_records
++    metadata = json.loads((Path(args.output_path) / 'run_metadata.json').read_text())
++    _, manifest_keys = load_manifest(args.manifest)
++    prior, _ = read_records(args.output_path, metadata['config_fingerprint'], manifest_keys)
++    args.previous_attempts = {row['episode_key'] for row in prior}
++    random.seed(args.seed)
++    np.random.seed(args.seed)
++    torch.manual_seed(args.seed)
++    torch.cuda.manual_seed_all(args.seed)
+ 
+     tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
+                                                         model_max_length=args.model_max_length,
+@@ -550,35 +697,22 @@ def evaluate(model, tokenizer, args):
+         epoch=0,
+         args=args
+     )
+-    sucs, spls, oss, ones, ep_num = evaluator.eval_action(get_rank()) 
+-    ep_num_all = [torch.zeros_like(ep_num) for _ in range(world_size)]
+-    dist.all_gather(ep_num_all, ep_num)
+-    sucs_all = [torch.zeros(ep_num_all[i], dtype=sucs.dtype).to(sucs.device) for i in range(world_size)]
+-    spls_all = [torch.zeros(ep_num_all[i], dtype=spls.dtype).to(spls.device) for i in range(world_size)]
+-    oss_all = [torch.zeros(ep_num_all[i], dtype=oss.dtype).to(oss.device) for i in range(world_size)]
+-    ones_all = [torch.zeros(ep_num_all[i], dtype=ones.dtype).to(ones.device) for i in range(world_size)]
+-    dist.barrier()
+-    dist.all_gather(sucs_all, sucs)
+-    dist.all_gather(spls_all, spls)
+-    dist.all_gather(oss_all, oss)
+-    dist.all_gather(ones_all, ones)
+-    dist.barrier()
+-    sucs_all = torch.cat(sucs_all, dim=0)
+-    spls_all = torch.cat(spls_all, dim=0)
+-    oss_all = torch.cat(oss_all, dim=0)
+-    ones_all = torch.cat(ones_all, dim=0)
+-    result_all = {
+-                    "sucs_all": (sum(sucs_all)/len(sucs_all)).item(),
+-                    "spls_all": (sum(spls_all)/len(spls_all)).item(),
+-                    "oss_all": (sum(oss_all)/len(oss_all)).item(),
+-                    "ones_all": (sum(ones_all)/len(ones_all)).item(),
+-                    'length': len(sucs_all)
+-                }
+-    
+-    print(result_all)
+-    if get_rank() == 0:
+-        with open(os.path.join(args.output_path, f'result.json'), 'a') as f:
+-            f.write(json.dumps(result_all))
++    evaluator.eval_action(get_rank())
++    # No metrics collectives: unequal/recovered rank workloads finish independently.
++    # The supervisor invokes summarize_results.py only after torchrun has exited.
++    if dist.is_available() and dist.is_initialized():
++        dist.destroy_process_group()
+ 
+ if __name__ == "__main__":
+-    eval()
++    try:
++        eval()
++    except Exception as exc:
++        # Startup/import failures are also retained by torchrun's rank stderr.
++        output = next((sys.argv[i + 1] for i, value in enumerate(sys.argv[:-1])
++                       if value == '--output_path'), None)
++        if output:
++            atomic_json(Path(output) / f"rank_{os.environ.get('RANK', '0')}_error.json",
++                        {'status': 'technical_error', 'scope': 'rank_process',
++                         'error_type': error_type(exc), 'error_message': str(exc),
++                         'traceback': traceback.format_exc(), 'timestamp': utc_now()})
++        raise

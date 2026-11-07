@@ -2,7 +2,23 @@
   "StreamVLN": {
     "url": "https://github.com/InternRobotics/StreamVLN.git",
     "commit": "e48f6ff7e9201d93aae003e8f64b04c00cec13bc",
-    "patch": "patches/streamvln.patch"
+    "patch": "patches/streamvln.patch",
+    "previous_patches": [
+      "patches/previous/streamvln.v1.patch",
+      "patches/previous/streamvln.v2.patch",
+      "patches/previous/streamvln.v3.patch",
+      "patches/previous/streamvln.v4.patch",
+      "patches/previous/streamvln.v5.patch",
+      "patches/previous/streamvln.v6.patch",
+      "patches/previous/streamvln.v7.patch",
+      "patches/previous/streamvln.v8.patch",
+      "patches/previous/streamvln.v9.patch",
+      "patches/previous/streamvln.v10.patch",
+      "patches/previous/streamvln.v11.patch",
+      "patches/previous/streamvln.v12.patch",
+      "patches/previous/streamvln.v13.patch",
+      "patches/previous/streamvln.v14.patch"
+    ]
   },
   "habitat-lab": {
     "url": "https://github.com/facebookresearch/habitat-lab.git",

@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Create a directory for each report, containing at least an outline, section drafts, and records of figure and table sources. Start with the [example navigation baseline outline](navigation_baseline/outline.md) to organize the argument.
+Create a directory for each report, containing at least an outline, section drafts, and records of figure and table sources. Start with the [example navigation baseline outline](navigation_baseline/outline.md) to organize the argument. The [memory retrieval survey](memory_retrieval/README.md) records the literature lineage and candidate gaps behind the JEPA visual memory and goal verification proposal.
 
 Suggested structure:
 

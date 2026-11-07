@@ -7,6 +7,8 @@ from pathlib import Path
 import sys
 from collections import Counter, defaultdict
 from eval_support import atomic_json, load_manifest, read_records, valid_completed
+import memory_probe
+import prompt_arms
 
 
 def metric_summary(rows):
@@ -80,6 +82,21 @@ def summarize(run_dir):
         'ready_for_full_claim': len(completed) == expected and not conflicts and not errors and not incomplete and not problems,
     }
     summary['full_val_unseen_complete'] = summary['ready_for_full_claim'] and expected == 1839
+    # Runs created before the memory probe carry no memory_mode: upstream uniform.
+    memory_mode = metadata.get('identity', {}).get('parameters', {}).get('memory_mode', memory_probe.DEFAULT_MODE)
+    spec = memory_probe.mode_spec(memory_mode)
+    summary['memory_probe'] = {'mode': memory_mode, 'protocol': spec['protocol'],
+                               'diagnostic_intervention': memory_probe.is_diagnostic(memory_mode),
+                               'uses_reference_path': spec['uses_reference_path'],
+                               'description': spec['description']}
+    if memory_probe.is_diagnostic(memory_mode):
+        summary['author_reference']['comparison'] = ('not comparable: diagnostic memory intervention; '
+                                                     'compare paired with the uniform baseline run instead')
+    prompt_arm = metadata.get('identity', {}).get('parameters', {}).get('prompt_arm', prompt_arms.DEFAULT_ARM)
+    summary['prompt_arm'] = prompt_arms.arm_spec(prompt_arm)
+    if prompt_arm != prompt_arms.DEFAULT_ARM:
+        summary['author_reference']['comparison'] = ('not comparable: text arm (ADR 0002); '
+                                                     'compare paired with the uniform baseline run instead')
     summary['rank_process_error_reports'] = [json.loads(path.read_text()) for path in sorted(run.glob('rank_*_error.json'))]
     atomic_json(run / 'summary.json', summary)
     with (run / 'episodes.jsonl').open('w') as stream:

@@ -11,6 +11,10 @@ This page summarizes progress that can be described publicly. Historical deploym
 | `grid` + `scripted` | Completed two-dimensional action diagnostics using JSON examples and manually constructed R2R-format samples | Three-dimensional navigation, language understanding, or StreamVLN performance |
 | LangMap public pilot and project adapter | Standalone checks covered 226 starts/goals; project backend CPU integration tests, H200 four-task action diagnostic and six-task distance audit completed with no technical errors | Official scoring equivalence, the cause of annotation precomputed-distance differences, or model improvements; see [runtime record](worklogs/2026-10-15-langmap-runtime.md) |
 | Formal R2R-CE baseline | Completed all 1,839 v1-3 / val_unseen episodes; SR 56.28%, failure rate 43.72%, SPL 0.5005; 100% coverage, no technical exceptions, and independent CPU scoring and trajectory audits passed | Bit-for-bit reproduction of the authors' run state, or navigation gains from a new method |
+| Madar H200 replication and G1 controls | M1 SR 56.39% is equivalent to the 4090 baseline within ±2 pp; all eight memory modes and the reminder arm were completed, reproducing the memory ladder | Generalisation beyond this checkpoint, hardware pair and 11-house split |
+| STOP verifier and JEPA evidence | JEPA-retrieved keyframes produced SR 56.33% (ΔSR −0.05 pp [−0.22, +0.11]); the tested verifier did not improve the full split | JEPA usefulness for planning, representation learning, or another verifier design |
+| Final control system | Probe gate + collision recovery + mirror ensemble reached SR 59.87% (+3.48 pp [1.58, 5.28]) against M1 under the paired protocol | Unbiased transfer to untouched houses or other models |
+| DAgger + LoRA comparison | One R2R-train round produced DL-N SR 59.43% (+3.05 pp) and DL-F SR 62.26% (+5.87 pp) | Multi-seed training variance and robustness to malformed action chunks |
 | Future method comparisons | A fixed full baseline is available; modules can be implemented on separate development data and controlled comparisons can be designed | Claims of outperforming the baseline without comparison under the same protocol, or claims that dual-GPU training resources have been validated |
 
 ## Completed Public-Scene Diagnostics
@@ -41,8 +45,7 @@ The full run had 1,035 successful and 804 failed episodes, and took approximatel
 per-episode records, exit codes, and independent audit results are preserved. The eight accepted demonstration videos come from the fixed 20-episode stage;
 their case proportions do not represent full-benchmark performance. Public diagnostics, framework tests, and scores reported by the authors must continue to be labeled separately.
 
-The current environment supports frozen-model inference and controlled navigation experiments. Only val_unseen annotations and the 11 required scenes are available.
-Training trajectories, JEPA modules, and training GPU memory requirements have not yet been validated; data preparation and resource measurements will depend on the specific research plan.
+The current environment supports frozen-model inference, controlled navigation experiments, and one completed DAgger+LoRA run on Madar. The JEPA stop-verifier result is a measured null under its tested design. Only val_unseen annotations and the 11 required scenes are available; independent evaluation, multi-seed training and broader JEPA uses remain unvalidated.
 
 ## MP3D Access Progress
 
