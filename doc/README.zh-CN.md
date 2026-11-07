@@ -13,6 +13,9 @@
 | 复现课程报告的最终系统，或查找报告任一部分的代码 | [复现指南](reproduce_final_system.zh-CN.md) |
 | 做 10 分钟的课程汇报 | [幻灯片](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx)（PowerPoint，15 页，含英文讲稿：正文、参考文献和三页备用） |
 | 在集群上运行 CVPR 记忆研究的作业 | [CVPR 操作手册](cvpr_memory_runbook.zh-CN.md) |
+| 了解整个项目的进展（课程报告、HPC 结果、CVPR 研究） | [11 月 7 日的进度页](overview/2026-11-07_project_progress.html)（中英双语 HTML；下载后用浏览器打开） |
+| 在自己的账号下重复 CVPR 研究的补充运行（第 9b 步） | [CVPR 脚本](../integrations/streamvln/cvpr/README.zh-CN.md) |
+| 查看 Claude 会话遵循的决定和约定 | [Claude 的工作记忆，11 月 7 日的快照](claude_memory/README.zh-CN.md) |
 | 系统展示项目并交互查看失败案例 | [双语 HTML 全景](dashboard/README.zh-CN.md) |
 | 理解全部 804 个失败及后续实验 | [全量失败分析](experiments/2026-09-17_failure_analysis.zh-CN.md) |
 | 比较主流基线方法及版本 | [基线背景](experiments/2026-09-17_baseline_context.zh-CN.md) |

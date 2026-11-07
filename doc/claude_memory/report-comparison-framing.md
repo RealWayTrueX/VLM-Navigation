@@ -1,0 +1,13 @@
+# report-comparison-framing
+
+*feedback note* · In the report, the fair test of the method is against changes of the same base model; other agents' SR is context only
+
+Comparing our absolute SR with agents on other base models is not a fair test of our method (user, 2026-11-02: "没有公平性"). Lead with changes of the same model on the same episodes (Table 2's first group), and keep other agents as labelled context rather than removing them, since the course asks for comparisons with the literature.
+
+**Why:** those agents differ in base model and training scale, so their numbers say how strong the system is, not how good the method is. Checking the fair comparison also exposed ReInsVLN's full result on frozen StreamVLN (+8.48, 55.79 to 64.27), larger than our +5.87, which the report had left out (only its reminder, +5.17, was cited).
+
+**How to apply:** when claiming an advantage, name the comparison set and check it for the strongest same-base result first; never claim "highest among such changes" without ReInsVLN. It has no public code or reminder text and no CIs; our wording of the reminder gained +0.38. See [vlm-navigation-hpc-branch](vlm-navigation-hpc-branch.md).
+
+Second correction, 2026-11-03, after I added a measured LightNav-0 row and "5.44 above our final system" to the report and the talk: "我们既然提升的，为什么要和LightNav-0进行比较，这两个的基模都不一样啊，然后你在报道中还说我们比他差，这不有问题吗？？". Rule now: in the report, the talk and README summaries, never set our system against an agent on another base model, in either direction: no "behind", no "ahead of every method", no difference in points, no measured run of another team's model, no chart that puts ours among them. Published numbers of other agents stay only as labelled context in Table 2 and one neutral sentence, because the course asks for comparisons with the literature. Runs like LN-R stay in the experiment records as route evidence. Before adding any comparison to a deliverable, check it against this rule.
+
+Third instruction, 2026-11-03: "不要再混乱的把很多结果放在一起比较了，除非你已经SOTA了". Applied to report and talk: the table of published results (old Table 2) is gone; Section 4.3 is now "Comparison with the published baseline" (StreamVLN's reported numbers against our run, then our final system, and one sentence that agents on other base models are not ranked against). ReInsVLN keeps only its related-work description and the Appendix B citation of the reminder idea we tested; its +8.48 is no longer shown. Internal variants we did not adopt (second rounds) stay in Appendix D, not in the main component table. Rule: until the system is SOTA, deliverables compare only with our own baseline on the same episodes (Overleaf 2e13cff).

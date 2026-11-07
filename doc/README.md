@@ -13,6 +13,9 @@ The original filenames are the canonical English versions. Each team document or
 | Reproduce the course report's final system, or find the code of any part of the report | [Reproduction guide](reproduce_final_system.md) |
 | Give the 10-minute course presentation | [Slides](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx) (PowerPoint, 15 slides with English speaker notes: the talk, references and three backup slides) |
 | Run the cluster jobs of the CVPR memory study | [CVPR runbook](cvpr_memory_runbook.md) |
+| Catch up on the whole project (course report, HPC results, CVPR study) | [Progress page of 7 November](overview/2026-11-07_project_progress.html) (bilingual HTML; download it and open it in a browser) |
+| Repeat the CVPR study's follow-up run (step 9b) on your own account | [CVPR scripts](../integrations/streamvln/cvpr/README.md) |
+| See the decisions and conventions the Claude sessions worked by | [Claude's working memory, snapshot of 7 November](claude_memory/README.md) |
 | Present the project and explore failure cases interactively | [Bilingual HTML atlas](dashboard/README.md) |
 | Understand all 804 failures and next experiments | [Full failure analysis](experiments/2026-09-17_failure_analysis.md) |
 | Compare representative baseline methods and versions | [Baseline context](experiments/2026-09-17_baseline_context.md) |
