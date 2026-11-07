@@ -11,7 +11,7 @@ English | [简体中文](2026-11-03_streamvln_memory_additions.zh-CN.md)
 - Review status: draft
 - Background: the CVPR 2027 draft leaves two points open in its own text. (1) True-route pick (`oracle`) changed SR by −0.98 on the H200, but its frames coincide with the standard frames in 5.4 of 8 slots on average, and the draft announces "a variant that must pick different frames". (2) Its title claims a hidden stop signal: deleting the memory leaves 1,003 episodes that came within 3 m of the goal and then walked to the step limit. The SV2 record's probe reads from layer 28 whether the agent stands within 3 m (held-out house AUROC 0.83–0.95 on the standard run); whether that state survives without the memory block is not known
 - Maintenance: protocol below written before any run of this record. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; code in place (patch v15); runs not started
+- Status: complete (2026-11-07). The three runs and the analyses were made by the collaborator; `MA-U` equals HPC-M1 in every episode. Results and conclusions below
 
 ## Question and protocol fixed in advance
 
@@ -38,12 +38,38 @@ The StreamVLN runtime as in [the reproduction guide](../reproduce_final_system.m
 | Time (2026-11-03) | Step | Record |
 | --- | --- | --- |
 | 21:20 | Patch v15 written: one branch in the evaluator's memory selection, regenerated from upstream `e48f6ff` with v14 applied (the regenerated v14 equals the stored one byte for byte); 297 unit tests pass | `integrations/streamvln/patches/streamvln.patch`, `patches/previous/streamvln.v14.patch` |
+| 2026-11-03 to 11-04 | The collaborator built the runtime in his own folders (runbook, step 7) and passed the 20-episode check. `cvpr_uniform` (3 h 51 min) and `cvpr_oracle_distinct` (3 h 53 min) completed on one H200 each: 1,839 episodes each, no technical error. `cvpr_none` (two H200, three ranks each) ended after 8 h with 920 of the 1,839 episodes | collaborator's job list |
+| 2026-11-04 to 11-05 | The disk quota of the collaborator's project folder filled twice (technical failure); he moved the runs' write folders to his home folder. Two `--resume` jobs of `cvpr_none` ended after about 2 minutes, with no episode left for the three ranks that worked (cause: next row) | collaborator's log |
 | 2026-11-06 | Technical failure in the collaborator's first `cvpr_none` run (two GPUs, six ranks): the launcher gave the three ranks on the second GPU EGL device 1, but each rank sees only its own GPU, as device 0, so they failed at their first episode and the run stopped at the 920 episodes of the other three. The device enters the run's fingerprint, so the run could not be resumed with the right one; it was started again from the beginning under the same run id with `--sim-gpu-ids 0,0`, the partial output kept under another name. The launcher now gives every procs rank device 0 and refuses any other; 304 unit tests pass | collaborator's report; `integrations/streamvln/scripts/run_eval.sh`, `tests/test_benchmark_pipeline.py` |
+| 2026-11-06 to 11-07 | `cvpr_none` run again from the start with `--sim-gpu-ids 0,0`: complete in 8 h 17 min on two H200, 1,839 episodes, no technical error. The collaborator ran the analyses of step 9 and returned the aggregates and the per-episode results of `cvpr_uniform` | `doc/analysis/cvpr_streamvln_additions.json`, `cvpr_probe_memory_transfer.json`, `cvpr_probe_uniform_l28.json` |
+| 2026-11-07 | Checks fixed in advance: `cvpr_uniform` equals HPC-M1 in all 1,839 episodes (same actions, outcome, SPL, final distance and seed); `cvpr_none` equals HPC-M3 in every aggregate and in both paired intervals; neither probe run has a prefix mismatch with `cvpr_uniform`; every run holds 1,839 episodes. The mean overlap of `oracle_distinct` with the uniform frames is not among the returned aggregates (see the limitations) | `doc/analysis/cvpr_uniform_vs_m1.json` |
 
 ## Results
 
-None yet.
+Every run holds all 1,839 val-unseen episodes; each condition is paired with `cvpr_uniform` (`MA-U`), which equals HPC-M1 episode by episode. Percentages and percentage points.
+
+| Condition | SR | SPL | ΔSR [episode CI] | House CI | Gained / lost | McNemar p | Never stop | SR among stoppers | Forced-stop SR |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `uniform` (MA-U) | 56.39 | 50.14 | | | | | 4.79 | 59.22 | 56.55 |
+| `oracle_distinct` (MA-OD) | 54.98 | 48.61 | −1.41 [−2.99, +0.22] | [−2.85, +0.07] | 102 / 128 | 0.099 | 4.79 | 57.74 | 55.25 |
+| `none` (MA-R) | 12.23 | 6.73 | −44.15 [−46.66, −41.60] | [−48.60, −40.52] | 59 / 871 | 3.6 × 10⁻¹⁸⁶ | 74.93 | 48.81 | 26.54 |
+
+Probe transfer (layer 28; the calls of each house scored by the probe fitted on the other ten houses of `uniform`):
+
+| Endpoint | `uniform` | `none` |
+| --- | --- | --- |
+| Decision calls (within 3 m of the goal) | 40,475 (5,250) | 195,382 (37,157) |
+| AUROC of "within 3 m", all calls | 0.901 | 0.536 |
+| AUROC per house | 0.83–0.95 | 0.39–0.57 |
+| Mean probe score within / beyond 3 m | 0.449 / 0.079 | 0.043 / 0.025 |
+| Episodes that reached the step limit after a call within 3 m | 3 | 1,002 |
+| Their calls within 3 m scored above 0.5 | 18 of 341 (5.3%) | 359 of 31,829 (1.1%) |
+| AUROC of correct against wrong stops, at the executed STOP | 0.715 (1,751 stops) | 0.611 (461 stops) |
 
 ## Evidence, conclusions and limitations
 
-None yet.
+- **Question 1: choosing other route-matching frames offers no headroom.** `oracle_distinct` changes SR by −1.41 points ([−2.99, +0.22]; houses [−2.85, +0.07]; 102 episodes gained, 128 lost; p = 0.099), with the same never-stopped rate as `uniform` (4.79%). The whole episode interval lies below +1 point, as predicted for no headroom. With `oracle` (−0.98 [−2.61, +0.65]), neither way of choosing the agent's own frames by the true route raises SR.
+- **Question 2: the arrival state depends on the memory block.** Under `none` the probes' AUROC falls from 0.901 to 0.536, by 0.365 (the rule fixed in advance: more than 0.05), and they score 1.1% of the calls within 3 m of the episodes that walked to the step limit above 0.5 (a surviving state needed more than half). By the rule fixed in advance, deleting the memory does not merely keep an arrival state from turning into STOP: the state that the probe reads is gone as well. The mean score within 3 m under `none` (0.043) is lower than the mean score beyond 3 m under `uniform` (0.079), as if every call were far from the goal; this fits the reading that without the block the model takes each segment for the start of an episode.
+- **Checks.** A runtime built independently under another account reproduces HPC-M1 in every episode and HPC-M3 in every aggregate and interval, so the new runs pair with the earlier H200 ladder as well as with `MA-U`. No prefix mismatch, and no technical error in the final runs.
+- **Limitations.** The probes were fitted under `uniform`. Without the memory block the input differs, and arrival could be encoded in another direction that a transferred probe misses; a probe fitted on the calls of `none` would tell. The mean overlap of `oracle_distinct` with the uniform frames (`oracle_uniform_overlap_mean` in its analysis report) was not returned: it is 0 by construction (`memory_probe.distinct_oracle_indices` and its unit tests), and the measured value is to be requested from the collaborator. One run per condition. The probe's labels use the goal position, so it is a diagnostic only.
+- **Cost.** 3.8 GPU-hours for `uniform`, 3.9 for `oracle_distinct`, 16.6 for the complete `none` (two GPUs), and 16.2 lost in the first `none` attempt and its resumes.
