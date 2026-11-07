@@ -88,4 +88,6 @@ Specified after the results above were known, so it is exploratory. It adds no r
 
 **Cost.** One CPU job, under an hour.
 
-**Status.** Specified; not run.
+**Where it runs (decided 2026-11-07, before any of its results).** Under our own account rather than the collaborator's: the hidden states of `MA-R` stay in his folders, which we do not read. So `none` is run again with layer-28 hidden states (released checkpoint, checkout `VLM-Navigation-v14`, 27 parts of about 68 episodes, one H200 and three processes each); it must equal HPC-M3 episode by episode, as `MA-R` does. The standard condition uses the SV2 probe runs `probe_m1_a/b/c`, whose actions equal HPC-M1 in all 1,839 episodes; its probes are refitted from them by the same recipe, so its AUROC is computed again on our side rather than taken from `MA-U`. Chain and analysis code: a `git archive` export of `d8e9ba7`.
+
+**Status.** Running since 2026-11-07 11:25 (27 jobs submitted).
