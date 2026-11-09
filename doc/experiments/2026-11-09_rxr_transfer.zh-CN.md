@@ -1,0 +1,44 @@
+# 实验：微调后的导航器及其模块在 RxR-CE 上的表现（未动用过的第二个基准）
+
+[English](2026-11-09_rxr_transfer.md) | 简体中文
+
+## 身份与状态
+
+- 作者：fangming（执行与记录：Claude）
+- 日期：2026-11-09 起（Asia/Dubai）
+- 实验编号：`RX-B`（原版 StreamVLN）、`RX-N`（单独的 DL5 导航器，即课程报告的最终系统）、`RX-F`（DL5 导航器加三个模块，设置同 DL5-F）
+- 类别：`comparison`（在 R2R-CE 上开发的方法的泛化）
+- 评审状态：草稿
+- 背景：本项目的每个模块和每个微调变体都是在 R2R-CE val-unseen 上选出来的，所以那里的提升偏乐观（各记录的注意事项）。RxR-CE val-unseen 用的是同样 11 个未见过的房子，但指令和路线不同、长得多，而且至今没有任何决定用到它。StreamVLN 的 README 报告原版检查点在 RxR-CE 上 SR 54.4，但没写明具体设置，所以本记录只比较在这里、同一批 episode 上跑的系统。
+- 维护：方案写于 2026-11-09，早于任何 RxR 运行。每完成一步，在运行日志里加一行。中英文版本保持同步。
+- 状态：方案已确定；尚未开始运行
+
+## 事先确定的问题与方案
+
+**问题。** (1) 只在 R2R-CE 训练集上做了三轮 DAgger 微调的导航器，在 RxR-CE val-unseen 上还有提升吗？(2) 三个模块在那里还能带来额外提升吗？
+
+**Episode。** VLN-CE `RxR_VLNCE_v0` val-unseen 的 guide 标注（StreamVLN README 链接的数据包），只取英文指令（en-US 和 en-IN）：11,006 个 episode 中的 3,669 个，分布在 11 个 val-unseen 房子里。只取英文，是因为微调用的是英文 R2R 指令，镜像集成交换的也是英文的 left 和 right。`integrations/streamvln/scripts/prepare_rxr.py` 把它们转成 StreamVLN 的 Habitat 读取器能读的 R2R 格式（只保留指令文本），并从 R2R 配置派生 `configs/vln_rxr_en.yaml`，只改数据路径：传感器（640 × 480，视场角 79°）、动作（前进 0.25 m，转 15°）、500 步上限和 3 m 成功半径都不变。StreamVLN 自己的 RxR 训练轨迹就是用这套配置采集的。
+
+**系统。** `RX-B`：原版检查点。`RX-N`：合并后的 DL5 模型。`RX-F`：DL5 模型加探针停止门（探针只在 R2R val-seen 上拟合，`probe_gate_l28_dl5_seen.npz` 及其 τ；N 16、R 1、高阈值 0.9）、碰撞恢复（escape，K 4）和镜像集成，与 DL5-F 完全相同。三者都从一个新检出（`VLM-Navigation-rxr`，补丁 v15；它与 v14 的唯一区别是一个这些运行用不到的记忆分支）和它自己的运行根目录运行；episode 种子照旧由 episode 编号决定；每个分片一块 H200、三个进程，排除故障节点。
+
+**终点。** 主要：`RX-N` 对 `RX-B`，以及 `RX-F` 对 `RX-N`，各自在全部 3,669 个 episode 上的 ΔSR。次要：`RX-F` 对 `RX-B`；SPL、OSR、终点距离、从不停止的比例；停止门的拒绝次数和碰撞恢复的脱困次数。按 episode 配对；bootstrap 重采样 2,000 次（种子 20261028），分别按 episode 和按 11 个房子；精确 McNemar 检验；以模型输出格式错误结束的 episode 算失败。
+
+**规则。** episode 置信区间下界大于 0 且 p < 0.05 为提升；上界小于 0 且 p < 0.05 为下降；否则为无明显差别。
+
+**事先的预期。** `RX-N` 对 `RX-B`：不确定。DAgger 的纠正教会的是通用的纠错能力，可能迁移过去（0 到 +5 个点）；但只用短的 R2R 指令训练，也可能削弱原版模型从 RxR 学到的东西，所以也可能下降。`RX-F` 对 `RX-N`：0 到 +3 个点；RxR 路线更长，碰撞恢复可能更重要。
+
+**注意事项。** 只有英文指令；每个系统只跑一次；RxR 官方的 nDTW 不作为终点；500 步上限可能截断长路线，对每个系统都一样。
+
+**流程。** 先做文件预检，再用 `RX-B` 的第一个分片做试跑，测每个 episode 的耗时；试跑只用来确定分片大小，它的结果算作 `RX-B` 的一部分。然后把三个系统的所有分片作为一小时的作业提交，作业提前结束就续跑。
+
+**事先估计的开销。** 试跑后再估计；RxR 路线约为 R2R 的两倍长，所以每个导航器的完整运行大约 15 到 20 GPU 小时，`RX-F` 再多三分之一（每次决策调用两次模型）。
+
+## 可复现的设置
+
+代码：`integrations/streamvln/scripts/prepare_rxr.py`（转换、配置、清单；`tests/test_rxr_support.py`）和 `eval_support.py`，后者接受数据集 `RxR_VLNCE_v0_en`，有它自己的标注目录和配置。运行根目录 `vln-runtime-rxr`（环境、权重和数据与其他运行根目录共享）。
+
+## 运行日志
+
+| 时间（2026-11-09） | 步骤 | 记录 |
+| --- | --- | --- |
+| 15:45 | 下载 `RxR_VLNCE_v0.zip`（363,554,335 字节）并解压 val-seen 和 val-unseen 文件；val-unseen 共 11,006 个 episode（hi-IN 3,669、te-IN 3,668、en-IN 2,446、en-US 1,223），分布在 11 个 val-unseen 房子里 | 集群文件夹 `rxr/` |

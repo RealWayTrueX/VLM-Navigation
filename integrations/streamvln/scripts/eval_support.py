@@ -27,6 +27,10 @@ import mirror_ensemble  # noqa: E402
 
 SCHEMA_VERSION = 1
 DATASET = 'R2R_VLNCE_v1-3'
+# RxR-CE val-unseen with English instructions (RxR record), converted to the R2R format by prepare_rxr.py.
+RXR_DATASET = 'RxR_VLNCE_v0_en'
+# Each dataset's annotation folder under data/datasets and its controlled Habitat config.
+DATASET_FILES = {DATASET: ('r2r', 'configs/vln_r2r.yaml'), RXR_DATASET: ('rxr_en', 'configs/vln_rxr_en.yaml')}
 # val_seen serves only the stop verifier's development episodes (SV record); results use val_unseen.
 SPLITS = ('val_unseen', 'val_seen')
 REQUIRED_METRICS = ('success', 'spl', 'oracle_success', 'distance_to_goal')
@@ -82,17 +86,18 @@ def scene_grouped_keys(keys):
     return sorted(keys, key=lambda key: json.loads(key)[2])
 
 
-def annotation_path(root, split):
-    return Path(root) / f'data/datasets/r2r/{split}/{split}.json.gz'
+def annotation_path(root, split, dataset=DATASET):
+    return Path(root) / f'data/datasets/{DATASET_FILES[dataset][0]}/{split}/{split}.json.gz'
 
 
 def load_manifest(path):
     value = json.loads(Path(path).read_text())
     if isinstance(value, list):
         value = {'dataset': DATASET, 'split': 'val_unseen', 'episodes': value}
-    if value.get('dataset') != DATASET or value.get('split') not in SPLITS:
+    if (value.get('dataset') not in DATASET_FILES or value.get('split') not in SPLITS
+            or (value['dataset'] == RXR_DATASET and value['split'] != 'val_unseen')):
         raise ValueError('This baseline requires dataset R2R_VLNCE_v1-3 and split val_unseen '
-                         '(val_seen for stop-verifier development)')
+                         '(val_seen for stop-verifier development), or RxR_VLNCE_v0_en and split val_unseen')
     rows = value['episodes']
     if not isinstance(rows, list):
         raise ValueError('Manifest episodes must be a list')
@@ -220,7 +225,7 @@ def preflight(args):
     problems = []
     config = Path(args.config).resolve()
     model = Path(args.model).resolve()
-    annotation = annotation_path(root, manifest['split'])
+    annotation = annotation_path(root, manifest['split'], manifest['dataset'])
     scenes_root = root / 'data/scene_datasets'
     missing_scenes = []
     for scene in sorted({canonical_scene(row['scene_id']) for row in manifest['episodes']}):
@@ -244,11 +249,12 @@ def preflight(args):
             data = json.load(stream)
         if manifest.get('annotation_sha256') and manifest['annotation_sha256'] != sha256_file(annotation):
             problems.append('Annotation SHA256 differs from the fixed manifest provenance')
-        available = {episode_key(row, DATASET, manifest['split']) for row in data['episodes']}
+        available = {episode_key(row, manifest['dataset'], manifest['split']) for row in data['episodes']}
         if set(keys) - available:
             problems.append('Manifest includes keys absent from the actual annotation')
-    if config != (root / 'configs/vln_r2r.yaml').resolve():
-        problems.append('Only the controlled configs/vln_r2r.yaml is accepted by this baseline wrapper')
+    controlled = DATASET_FILES[manifest['dataset']][1]
+    if config != (root / controlled).resolve():
+        problems.append(f'Only the controlled {controlled} is accepted for {manifest["dataset"]} by this baseline wrapper')
     if not config.is_file():
         problems.append(f'Missing derived Habitat config: {config}')
     if not model.is_dir():
@@ -398,7 +404,7 @@ def prepare_run(args):
             (root / 'docs/model_integrity.json').read_text()))
             if (root / 'docs/model_integrity.json').is_file() else None,
         'config_sha256': sha256_file(args.config), 'manifest_sha256': sha256_file(args.manifest),
-        'annotation_sha256': sha256_file(annotation_path(root, manifest['split'])),
+        'annotation_sha256': sha256_file(annotation_path(root, manifest['split'], manifest['dataset'])),
         'model': file_inventory(args.model),
         'scene_files': [
             dict(path=str(path.resolve()), bytes=path.stat().st_size,

@@ -1,0 +1,44 @@
+# Experiment: the fine-tuned navigator and its modules on RxR-CE (untouched second benchmark)
+
+English | [简体中文](2026-11-09_rxr_transfer.zh-CN.md)
+
+## Identity and status
+
+- Author: fangming (execution and record: Claude)
+- Date: from 2026-11-09 (Asia/Dubai)
+- Experiment IDs: `RX-B` (released StreamVLN), `RX-N` (the DL5 navigator alone, the course report's final system), `RX-F` (the DL5 navigator with the three modules, DL5-F's settings)
+- Category: `comparison` (generalization of methods developed on R2R-CE)
+- Review status: draft
+- Background: every module and every fine-tuning variant of this project was chosen on R2R-CE val-unseen, which makes the gains there optimistic (the records' caveats). RxR-CE val-unseen uses the same 11 unseen houses but different, much longer instructions and routes, and no decision has used it. StreamVLN's README reports SR 54.4 on RxR-CE for the released checkpoint; its exact setting is not stated, so this record compares only systems run here on the same episodes.
+- Maintenance: protocol written on 2026-11-09 before any RxR run. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
+- Status: protocol fixed; runs not started
+
+## Question and protocol fixed in advance
+
+**Questions.** (1) Does the navigator fine-tuned with three DAgger rounds on R2R-CE train only keep its gain on RxR-CE val-unseen? (2) Do the three modules add to it there?
+
+**Episodes.** The guide annotations of VLN-CE's `RxR_VLNCE_v0` val-unseen (the archive StreamVLN's README links), English instructions only (en-US and en-IN): 3,669 of the 11,006 episodes, in the 11 val-unseen houses. English only, because the fine-tuning used English R2R instructions and the mirror ensemble swaps the English words left and right. `integrations/streamvln/scripts/prepare_rxr.py` converts them to the R2R format that StreamVLN's Habitat reader loads (instruction text only) and derives `configs/vln_rxr_en.yaml` from the R2R config by changing only the data path: same sensors (640 × 480, hfov 79°), actions (forward 0.25 m, turns of 15°), 500-step limit and 3 m success radius. StreamVLN's own RxR training trajectories were collected with that config.
+
+**Systems.** `RX-B`: the released checkpoint. `RX-N`: the merged DL5 model. `RX-F`: the DL5 model with the probe stop gate (the probe fitted on R2R val-seen only, `probe_gate_l28_dl5_seen.npz`, its τ; N 16, R 1, high threshold 0.9), collision recovery (escape, K 4) and the mirror ensemble, exactly as DL5-F. All three run from one new checkout (`VLM-Navigation-rxr`, patch v15, whose only change from v14 is a memory branch that these runs do not use) with its own runtime root; episode seeds follow from the episode keys as before; one H200 and three processes per part, faulty nodes excluded.
+
+**Endpoints.** Primary: `RX-N` against `RX-B`, and `RX-F` against `RX-N`, each ΔSR over all 3,669 episodes. Secondary: `RX-F` against `RX-B`; SPL, OSR, final distance, the share of episodes that never stop; the gate's rejections and the recovery's escapes. Paired by episode; bootstrap with 2,000 resamples (seed 20261028) over episodes and over the 11 houses; exact McNemar test; an episode that ends with a malformed model output counts as a failure.
+
+**Rule.** An improvement if the episode CI's lower bound is above 0 and p < 0.05; a loss if the upper bound is below 0 and p < 0.05; otherwise no clear difference.
+
+**Expectations, stated in advance.** `RX-N` against `RX-B`: uncertain. The DAgger corrections teach general recovery and could carry over (0 to +5 points), but training on short R2R instructions only could also erode what the released model learned from RxR, so a loss is possible. `RX-F` against `RX-N`: 0 to +3 points; collision recovery may matter more on RxR's longer routes.
+
+**Caveats.** English instructions only; one run per system; RxR's official nDTW is not an endpoint; the 500-step limit may cut long routes short, the same for every system.
+
+**Procedure.** A file preflight and a pilot of the first part of `RX-B` measure the time per episode; only the part size is set from the pilot, and its outcomes count as part of `RX-B`. Then all parts of the three systems are submitted as one-hour jobs, resumed if a job ends early.
+
+**Cost, stated in advance.** Estimated after the pilot; RxR routes are about twice as long as R2R's, so roughly 15 to 20 GPU-hours per navigator run and a third more for `RX-F` (two model calls per decision).
+
+## Reproducible setup
+
+Code: `integrations/streamvln/scripts/prepare_rxr.py` (conversion, config, manifest; `tests/test_rxr_support.py`) and `eval_support.py`, which accepts the dataset `RxR_VLNCE_v0_en` with its own annotation folder and config. Runtime root `vln-runtime-rxr` (env, weights and data shared with the other runtime roots).
+
+## Run log
+
+| Time (2026-11-09) | Step | Record |
+| --- | --- | --- |
+| 15:45 | `RxR_VLNCE_v0.zip` downloaded (363,554,335 bytes) and its val-seen and val-unseen files extracted; val-unseen holds 11,006 episodes (hi-IN 3,669, te-IN 3,668, en-IN 2,446, en-US 1,223) in the 11 val-unseen houses | cluster folder `rxr/` |
