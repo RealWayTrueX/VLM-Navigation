@@ -76,6 +76,11 @@ class WriteAndLoad(unittest.TestCase):
             self.assertEqual(json.loads(keys[0])[:4], ['RxR_VLNCE_v0_en', 'val_unseen', 'mp3d/2azQ1b91cZZ/2azQ1b91cZZ.glb', '1'])
             available = {eval_support.episode_key(row, manifest['dataset'], 'val_unseen') for row in data['episodes']}
             self.assertEqual(set(keys), available)
+            us, _ = eval_support.load_manifest(root / 'configs/manifests/rxr_en-US.json')
+            india, _ = eval_support.load_manifest(root / 'configs/manifests/rxr_en-IN.json')
+            self.assertEqual([e['episode_id'] for e in us['episodes']], ['1'])
+            self.assertEqual([e['episode_id'] for e in india['episodes']], ['5'])
+            self.assertEqual(us['annotation_sha256'], manifest['annotation_sha256'])
             subprocess.run(command, check=True, capture_output=True, text=True)  # identical outputs: accepted
             (root / 'configs/vln_r2r.yaml').write_text(R2R_CONFIG.replace('/data/', '/other/'))
             self.assertNotEqual(subprocess.run(command, capture_output=True, text=True).returncode, 0)

@@ -33,9 +33,11 @@
 
 **事先估计的开销。** 试跑后再估计；RxR 路线约为 R2R 的两倍长，所以每个导航器的完整运行大约 15 到 20 GPU 小时，`RX-F` 再多三分之一（每次决策调用两次模型）。
 
+**2026-11-09 16:10 修订，早于任何运行。** 上面的开销估计偏低：R2R 的分片在一块 H200、三个进程上每小时约跑 110 个 episode（记忆记录的第 9b 步：1,839 个 episode 用了 17.0 GPU 小时），而 RxR 的路线约长一倍。现在确定的规则：试跑用 1,223 个 en-US episode 分成 31 片后的第一片，跑 `RX-B`。如果按试跑的速度，全部 3,669 个英文 episode 跑完三个系统不超过 130 GPU 小时（`RX-F` 按 4/3 计），就全部运行；否则每个系统都只跑 1,223 个 en-US episode，终点也只在它们上计算。两种情况下试跑的 episode 都算作 `RX-B` 的一部分。`prepare_rxr.py` 也会写出 en-US 和 en-IN 的清单。
+
 ## 可复现的设置
 
-代码：`integrations/streamvln/scripts/prepare_rxr.py`（转换、配置、清单；`tests/test_rxr_support.py`）和 `eval_support.py`，后者接受数据集 `RxR_VLNCE_v0_en`，有它自己的标注目录和配置。运行根目录 `vln-runtime-rxr`（环境、权重和数据与其他运行根目录共享）。
+代码：`integrations/streamvln/scripts/prepare_rxr.py`（转换、配置、各清单；`tests/test_rxr_support.py`）和 `eval_support.py`，后者接受数据集 `RxR_VLNCE_v0_en`，有它自己的标注目录和配置。运行根目录 `vln-runtime-rxr`（环境、权重和数据与其他运行根目录共享）。
 
 ## 运行日志
 

@@ -6,6 +6,7 @@ episodes whose instruction language is en-US or en-IN, and writes, never changin
   data/datasets/rxr_en/val_unseen/val_unseen.json.gz  R2RVLN-v1 format: instruction text only, an empty vocabulary
   configs/vln_rxr_en.yaml                             configs/vln_r2r.yaml with only the data path changed
   configs/manifests/rxr_en_full.json                  every converted episode, for eval_support.py
+  configs/manifests/rxr_en-US.json, rxr_en-IN.json    the same episodes, by instruction language
 Scenes, sensors, actions, step limit and success radius stay those of the R2R config: StreamVLN's own RxR training
 trajectories were collected with that config.
 
@@ -91,6 +92,11 @@ def main():
                 'annotation_sha256': hashlib.sha256(annotation).hexdigest(),
                 'episodes': [{'scene_id': row['scene_id'], 'episode_id': str(row['episode_id'])} for row in episodes]}
     write_once(root / 'configs/manifests/rxr_en_full.json', (json.dumps(manifest, indent=2) + '\n').encode())
+    language = {str(e['episode_id']): e['instruction']['language']
+                for e in json.load(gzip.open(source, 'rt', encoding='utf-8'))['episodes']}
+    for code in LANGUAGES:
+        part = dict(manifest, languages=[code], episodes=[row for row in manifest['episodes'] if language[row['episode_id']] == code])
+        write_once(root / f'configs/manifests/rxr_{code}.json', (json.dumps(part, indent=2) + '\n').encode())
     print(json.dumps({'episodes': len(episodes), 'scenes': len({row['scene_id'] for row in episodes}),
                       'annotation_sha256': manifest['annotation_sha256']}))
 

@@ -33,9 +33,11 @@ English | [简体中文](2026-11-09_rxr_transfer.zh-CN.md)
 
 **Cost, stated in advance.** Estimated after the pilot; RxR routes are about twice as long as R2R's, so roughly 15 to 20 GPU-hours per navigator run and a third more for `RX-F` (two model calls per decision).
 
+**Amended 2026-11-09 16:10, before any run.** The cost estimate above was too low: R2R parts run at about 110 episodes per H200-hour with three processes (step 9b of the memory record: 1,839 episodes in 17.0 GPU-hours), and RxR routes are about twice as long. Rule fixed now: the pilot runs the first of 31 parts of the 1,223 en-US episodes for `RX-B`. If, at the pilot's speed, all 3,669 English episodes would need at most 130 GPU-hours for the three systems (`RX-F` counted at 4/3), all of them run; otherwise only the 1,223 en-US episodes run, for every system, and the endpoints are computed over them. Either way the pilot's episodes count as part of `RX-B`. `prepare_rxr.py` also writes the en-US and en-IN manifests.
+
 ## Reproducible setup
 
-Code: `integrations/streamvln/scripts/prepare_rxr.py` (conversion, config, manifest; `tests/test_rxr_support.py`) and `eval_support.py`, which accepts the dataset `RxR_VLNCE_v0_en` with its own annotation folder and config. Runtime root `vln-runtime-rxr` (env, weights and data shared with the other runtime roots).
+Code: `integrations/streamvln/scripts/prepare_rxr.py` (conversion, config, manifests; `tests/test_rxr_support.py`) and `eval_support.py`, which accepts the dataset `RxR_VLNCE_v0_en` with its own annotation folder and config. Runtime root `vln-runtime-rxr` (env, weights and data shared with the other runtime roots).
 
 ## Run log
 
