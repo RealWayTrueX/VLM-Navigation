@@ -24,8 +24,8 @@ SPLIT = 'val_unseen'
 LANGUAGES = ('en-US', 'en-IN')
 EPISODE_FIELDS = ('episode_id', 'trajectory_id', 'scene_id', 'start_position', 'start_rotation', 'info', 'goals',
                   'reference_path')
-R2R_DATA_PATH = 'data_path: data/datasets/r2r/{split}/{split}.json.gz'
-RXR_DATA_PATH = 'data_path: data/datasets/rxr_en/{split}/{split}.json.gz'
+R2R_TAIL = 'datasets/r2r/{split}/{split}.json.gz'
+RXR_TAIL = 'datasets/rxr_en/{split}/{split}.json.gz'
 
 
 def convert(episodes):
@@ -45,9 +45,14 @@ def convert(episodes):
 
 
 def rxr_config(r2r_config):
-    if r2r_config.count(R2R_DATA_PATH) != 1:
-        raise ValueError(f'Expected exactly one "{R2R_DATA_PATH}" in the R2R config')
-    return r2r_config.replace(R2R_DATA_PATH, RXR_DATA_PATH)
+    """The R2R config with only its data path changed (relative as upstream, or absolute as in a runtime root)."""
+    lines = r2r_config.split('\n')
+    hits = [i for i, line in enumerate(lines) if line.strip().startswith('data_path:') and line.rstrip().endswith(R2R_TAIL)]
+    if len(hits) != 1:
+        raise ValueError(f'Expected exactly one data_path ending in {R2R_TAIL} in the R2R config')
+    line = lines[hits[0]].rstrip()
+    lines[hits[0]] = line[:-len(R2R_TAIL)] + RXR_TAIL
+    return '\n'.join(lines)
 
 
 def gzip_bytes(value):

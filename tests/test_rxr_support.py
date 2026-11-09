@@ -45,6 +45,8 @@ class Convert(unittest.TestCase):
     def test_config_changes_only_the_data_path(self):
         config = prepare_rxr.rxr_config(R2R_CONFIG)
         self.assertEqual(config, R2R_CONFIG.replace('datasets/r2r/', 'datasets/rxr_en/'))
+        absolute = R2R_CONFIG.replace('data_path: data/', 'data_path: /runtime/data/')
+        self.assertEqual(prepare_rxr.rxr_config(absolute), absolute.replace('datasets/r2r/', 'datasets/rxr_en/'))
         with self.assertRaises(ValueError):
             prepare_rxr.rxr_config(R2R_CONFIG.replace('data_path', 'path'))
 
