@@ -87,6 +87,7 @@ def main():
     write_once(root / f'data/datasets/rxr_en/{SPLIT}/{SPLIT}.json.gz', annotation)
     write_once(root / 'configs/vln_rxr_en.yaml', rxr_config((root / 'configs/vln_r2r.yaml').read_text()).encode())
     manifest = {'dataset': DATASET, 'split': SPLIT, 'languages': list(LANGUAGES),
+                'selection': 'RxR-CE val-unseen guide annotations with English instructions (en-US, en-IN)',
                 'source': f'RxR_VLNCE_v0/{SPLIT}/{SPLIT}_guide.json.gz',
                 'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
                 'annotation_sha256': hashlib.sha256(annotation).hexdigest(),
@@ -95,7 +96,8 @@ def main():
     language = {str(e['episode_id']): e['instruction']['language']
                 for e in json.load(gzip.open(source, 'rt', encoding='utf-8'))['episodes']}
     for code in LANGUAGES:
-        part = dict(manifest, languages=[code], episodes=[row for row in manifest['episodes'] if language[row['episode_id']] == code])
+        part = dict(manifest, languages=[code], selection=f'RxR-CE val-unseen guide annotations with {code} instructions',
+                    episodes=[row for row in manifest['episodes'] if language[row['episode_id']] == code])
         write_once(root / f'configs/manifests/rxr_{code}.json', (json.dumps(part, indent=2) + '\n').encode())
     print(json.dumps({'episodes': len(episodes), 'scenes': len({row['scene_id'] for row in episodes}),
                       'annotation_sha256': manifest['annotation_sha256']}))
