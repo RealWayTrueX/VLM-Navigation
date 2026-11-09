@@ -11,7 +11,7 @@ English | [简体中文](2026-11-09_rxr_transfer.zh-CN.md)
 - Review status: draft
 - Background: every module and every fine-tuning variant of this project was chosen on R2R-CE val-unseen, which makes the gains there optimistic (the records' caveats). RxR-CE val-unseen uses the same 11 unseen houses but different, much longer instructions and routes, and no decision has used it. StreamVLN's README reports SR 54.4 on RxR-CE for the released checkpoint; its exact setting is not stated, so this record compares only systems run here on the same episodes.
 - Maintenance: protocol written on 2026-11-09 before any RxR run. Each completed step adds one row to the run log. The Chinese and English versions are kept in sync.
-- Status: protocol fixed; runs not started
+- Status: protocol fixed; en-US parts of all three systems queued (2026-11-09 16:09)
 
 ## Question and protocol fixed in advance
 
@@ -44,3 +44,6 @@ Code: `integrations/streamvln/scripts/prepare_rxr.py` (conversion, config, manif
 | Time (2026-11-09) | Step | Record |
 | --- | --- | --- |
 | 15:45 | `RxR_VLNCE_v0.zip` downloaded (363,554,335 bytes) and its val-seen and val-unseen files extracted; val-unseen holds 11,006 episodes (hi-IN 3,669, te-IN 3,668, en-IN 2,446, en-US 1,223) in the 11 val-unseen houses | cluster folder `rxr/` |
+| 15:56 | Checkout `VLM-Navigation-rxr` (now at b1a349c) and runtime `vln-runtime-rxr` set up: data, environments and weights linked to the shared runtime, StreamVLN copied from the clean e48f6ff clone with patch v15 applied, `bootstrap_legacy.py --check-only` passed. `prepare_rxr.py` wrote the 3,669 English episodes (en-US 1,223, en-IN 2,446; annotation sha256 `24e925a8…`) and `configs/vln_rxr_en.yaml`, which differs from the R2R config only in its data path | runtime `vln-runtime-rxr` |
+| 16:01 | Manifests rewritten with their selection field (b1a349c); en-US split into 31 parts of 39–40 episodes (`rxr_us_p01`–`p31`, 1,223 distinct); file preflight of part 1 passed (39 episodes); pilot `rxb_us01` submitted (job 1563887: one H200, 3 CPUs, 1 h) | `rxr/preflight_rxb_us01.log` |
+| 16:09 | Chain `rxr/tmp/rx_chain.sh` started under nohup. Preflights of RX-N and RX-F passed (RX-F with the modules but not the gate, which cannot be checked on the login node, as for DL5-F); probe sha256 prefix `68353e6b692702c7`. 92 more en-US parts submitted (RX-B 30, RX-N 31, RX-F 31; RX-F with 1 h 20 min): the en-US parts run for every system under either branch of the subset rule, so they did not wait for the pilot. The chain cancels every RxR job if the first finished part of any system has no completed episode, applies the subset rule when the pilot ends, resumes incomplete parts (two rounds at most), then runs the three comparisons | `rxr/logs/rx_chain.log` |

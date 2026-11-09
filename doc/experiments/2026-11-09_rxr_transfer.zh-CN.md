@@ -11,7 +11,7 @@
 - 评审状态：草稿
 - 背景：本项目的每个模块和每个微调变体都是在 R2R-CE val-unseen 上选出来的，所以那里的提升偏乐观（各记录的注意事项）。RxR-CE val-unseen 用的是同样 11 个未见过的房子，但指令和路线不同、长得多，而且至今没有任何决定用到它。StreamVLN 的 README 报告原版检查点在 RxR-CE 上 SR 54.4，但没写明具体设置，所以本记录只比较在这里、同一批 episode 上跑的系统。
 - 维护：方案写于 2026-11-09，早于任何 RxR 运行。每完成一步，在运行日志里加一行。中英文版本保持同步。
-- 状态：方案已确定；尚未开始运行
+- 状态：方案已确定；三个系统的 en-US 分片已全部排队（2026-11-09 16:09）
 
 ## 事先确定的问题与方案
 
@@ -44,3 +44,6 @@
 | 时间（2026-11-09） | 步骤 | 记录 |
 | --- | --- | --- |
 | 15:45 | 下载 `RxR_VLNCE_v0.zip`（363,554,335 字节）并解压 val-seen 和 val-unseen 文件；val-unseen 共 11,006 个 episode（hi-IN 3,669、te-IN 3,668、en-IN 2,446、en-US 1,223），分布在 11 个 val-unseen 房子里 | 集群文件夹 `rxr/` |
+| 15:56 | 建好检出 `VLM-Navigation-rxr`（现为 b1a349c）和运行根目录 `vln-runtime-rxr`：数据、环境和权重链接到共享运行根目录；StreamVLN 从干净的 e48f6ff 克隆复制并打上补丁 v15，`bootstrap_legacy.py --check-only` 通过。`prepare_rxr.py` 写出 3,669 个英文 episode（en-US 1,223、en-IN 2,446；标注 sha256 `24e925a8…`）和 `configs/vln_rxr_en.yaml`，后者与 R2R 配置只差数据路径 | 运行根目录 `vln-runtime-rxr` |
+| 16:01 | 清单加上 selection 字段后重写（b1a349c）；en-US 切成 31 个分片，每片 39–40 个 episode（`rxr_us_p01`–`p31`，共 1,223 个不重复）；第 1 片的文件预检通过（39 个 episode）；提交试跑 `rxb_us01`（作业 1563887：一块 H200、3 个 CPU、1 小时） | `rxr/preflight_rxb_us01.log` |
+| 16:09 | 用 nohup 启动串联脚本 `rxr/tmp/rx_chain.sh`。RX-N 和 RX-F 的预检通过（RX-F 带模块但不带停止门，停止门在登录节点上无法检查，与 DL5-F 相同）；探针 sha256 前缀 `68353e6b692702c7`。又提交 92 个 en-US 分片（RX-B 30 个、RX-N 31 个、RX-F 31 个；RX-F 时限 1 小时 20 分）：无论子集规则走哪一支，en-US 分片每个系统都要跑，所以不等试跑。若任一系统第一个结束的分片没有完成任何 episode，脚本取消全部 RxR 作业；试跑结束后按子集规则决定；未完成的分片续跑（最多两轮）；最后做三组比较 | `rxr/logs/rx_chain.log` |
