@@ -61,6 +61,13 @@ REVIEWED_VIDEOS = {
         (239255, '0f624efa4797d3c38c46397946e261b79156b0a3b8893074ddaae0ec1dc9c75d'),
         (244379, '7efb1480562f876beeb31ee9e12d5810304a66a307ba9b50cbd0458a36fb1325'),
     ],
+    # Final system on R2R-CE, side by side (reviewed 2026-11-10: full decode, contact sheet).
+    'doc/demos/2026-11-10_r2r_final_system/01_QUCTc6BB5sX_ep97_baseline_vs_finetuned_vs_modules.mp4': (2721115, 'fb2d64b71f328232f25417e784107d93831cd34367caaf562aee7f9c3c63cdd7'),
+    'doc/demos/2026-11-10_r2r_final_system/02_QUCTc6BB5sX_ep149_baseline_vs_finetuned_vs_modules.mp4': (9029068, '22e43574a2293f4992e6f48cced9a83417e1e909bfab02f12ccbb756c55363a1'),
+    'doc/demos/2026-11-10_r2r_final_system/03_2azQ1b91cZZ_ep158_baseline_vs_finetuned_vs_modules.mp4': (2881386, '40830c2c6441cdf967dae6eee5094eb4e81f0eaa193038e7876c689670a92ffa'),
+    'doc/demos/2026-11-10_r2r_final_system/04_QUCTc6BB5sX_ep209_baseline_vs_finetuned_vs_modules.mp4': (4626980, 'e4202c2ef211c6972351e94290a8bf84fbeecc8e07537643bf9ac90c5f8963a1'),
+    'doc/demos/2026-11-10_r2r_final_system/05_zsNo4HB9uLZ_ep14_baseline_vs_finetuned_vs_modules.mp4': (2226826, '5c5754cb62c9fc579ee4c4dcd29ca196c77b4976081403a531e1af9aac9801d9'),
+    'doc/demos/2026-11-10_r2r_final_system/06_QUCTc6BB5sX_ep51_baseline_vs_finetuned_vs_modules.mp4': (9506343, '5eec6b72a32c54c297b7c891b77e08dfe3d1a14d6fe588477198eb977ee5b841'),
 }
 
 
