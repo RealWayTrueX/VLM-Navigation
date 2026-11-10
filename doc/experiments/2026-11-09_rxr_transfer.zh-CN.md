@@ -11,7 +11,7 @@
 - 评审状态：草稿
 - 背景：本项目的每个模块和每个微调变体都是在 R2R-CE val-unseen 上选出来的，所以那里的提升偏乐观（各记录的注意事项）。RxR-CE val-unseen 用的是同样 11 个未见过的房子，但指令和路线不同、长得多，而且至今没有任何决定用到它。StreamVLN 的 README 报告原版检查点在 RxR-CE 上 SR 54.4，但没写明具体设置，所以本记录只比较在这里、同一批 episode 上跑的系统。
 - 维护：方案写于 2026-11-09，早于任何 RxR 运行。每完成一步，在运行日志里加一行。中英文版本保持同步。
-- 状态：方案已确定；三个系统的 en-US 分片已全部排队（2026-11-09 16:09）
+- 状态：方案已确定；三个系统的 en-US 分片正在运行（第三次提交，2026-11-10 22:35；前两次都在任何 episode 之前因技术错误停止）
 
 ## 事先确定的问题与方案
 
@@ -35,9 +35,11 @@
 
 **2026-11-09 16:10 修订，早于任何运行。** 上面的开销估计偏低：R2R 的分片在一块 H200、三个进程上每小时约跑 110 个 episode（记忆记录的第 9b 步：1,839 个 episode 用了 17.0 GPU 小时），而 RxR 的路线约长一倍。现在确定的规则：试跑用 1,223 个 en-US episode 分成 31 片后的第一片，跑 `RX-B`。如果按试跑的速度，全部 3,669 个英文 episode 跑完三个系统不超过 130 GPU 小时（`RX-F` 按 4/3 计），就全部运行；否则每个系统都只跑 1,223 个 en-US episode，终点也只在它们上计算。两种情况下试跑的 episode 都算作 `RX-B` 的一部分。`prepare_rxr.py` 也会写出 en-US 和 en-IN 的清单。
 
+**演示视频，2026-11-10 在任何结果之前加入（只作展示，不是终点）。** 比较完成后，挑 6 个 en-US episode，每个系统用 `--save-video` 再跑一遍（运行 `rxdemo_b`、`rxdemo_n`、`rxdemo_f`），用 `scripts/compose_probe_videos.py` 拼成左中右三栏（`RX-B` | `RX-N` | `RX-F`），放进 `doc/demos/`，附中英文 README 和记录大小与 SHA-256 的清单；每个视频入库前完整解码一遍，并用缩略图逐个检查。按主运行的配对结果挑选：`RX-B` 失败而 `RX-N` 成功的 3 个，`RX-N` 失败而 `RX-F` 成功的 1 个，`RX-B` 成功而 `RX-N` 失败的 1 个，三者都失败的 1 个；每组里取两个被比较系统的动作最早出现分歧的 episode（最后一组比较 `RX-B` 和 `RX-N`），相同时取 episode 编号较小者。再跑一遍是新的运行：如果结果和主运行不同，视频展示的是新运行，README 会写明。
+
 ## 可复现的设置
 
-代码：`integrations/streamvln/scripts/prepare_rxr.py`（转换、配置、各清单；`tests/test_rxr_support.py`）和 `eval_support.py`，后者接受数据集 `RxR_VLNCE_v0_en`，有它自己的标注目录和配置。运行根目录 `vln-runtime-rxr`（环境、权重和数据与其他运行根目录共享）。
+代码：`integrations/streamvln/scripts/prepare_rxr.py`（转换、配置、各清单；`tests/test_rxr_support.py`）和 `eval_support.py`，后者接受数据集 `RxR_VLNCE_v0_en`，有它自己的标注目录和配置。评测器使用补丁 v16（`integrations/streamvln/patches/streamvln.patch`），它按清单的数据集确定启动时要求的标注文件。运行根目录 `vln-runtime-rxr`（环境、权重、数据和 Hugging Face 缓存与其他运行根目录共享）。
 
 ## 运行日志
 
@@ -47,3 +49,7 @@
 | 15:56 | 建好检出 `VLM-Navigation-rxr`（现为 b1a349c）和运行根目录 `vln-runtime-rxr`：数据、环境和权重链接到共享运行根目录；StreamVLN 从干净的 e48f6ff 克隆复制并打上补丁 v15，`bootstrap_legacy.py --check-only` 通过。`prepare_rxr.py` 写出 3,669 个英文 episode（en-US 1,223、en-IN 2,446；标注 sha256 `24e925a8…`）和 `configs/vln_rxr_en.yaml`，后者与 R2R 配置只差数据路径 | 运行根目录 `vln-runtime-rxr` |
 | 16:01 | 清单加上 selection 字段后重写（b1a349c）；en-US 切成 31 个分片，每片 39–40 个 episode（`rxr_us_p01`–`p31`，共 1,223 个不重复）；第 1 片的文件预检通过（39 个 episode）；提交试跑 `rxb_us01`（作业 1563887：一块 H200、3 个 CPU、1 小时） | `rxr/preflight_rxb_us01.log` |
 | 16:09 | 用 nohup 启动串联脚本 `rxr/tmp/rx_chain.sh`。RX-N 和 RX-F 的预检通过（RX-F 带模块但不带停止门，停止门在登录节点上无法检查，与 DL5-F 相同）；探针 sha256 前缀 `68353e6b692702c7`。又提交 92 个 en-US 分片（RX-B 30 个、RX-N 31 个、RX-F 31 个；RX-F 时限 1 小时 20 分）：无论子集规则走哪一支，en-US 分片每个系统都要跑，所以不等试跑。若任一系统第一个结束的分片没有完成任何 episode，脚本取消全部 RxR 作业；试跑结束后按子集规则决定；未完成的分片续跑（最多两轮）；最后做三组比较 | `rxr/logs/rx_chain.log` |
+| 11-10 13:26–13:29 | 试跑 `rxb_us01`（作业 1563887）和另外 3 个 `RX-B` 分片启动后一分钟内停止，没有跑任何 episode：每个进程都报 "Derived config points to unexpected annotations"，因为评测器补丁（v15）在启动时要求 R2R 的标注文件，而文件预检不执行这项检查。串联脚本按设计取消了尚未启动的 89 个作业 | `rxr/logs/rx_chain.log`；输出移到 `outputs/failed_v15_1110` |
+| 11-10 22:20–22:31 | 补丁 v16（e3f4c56）：要求的文件改为按清单的数据集确定；对 R2R 仍是原来的文件。使用前的检查：v16 能打到上游 e48f6ff 上，与 v15 只差这一处；在登录节点上，启动检查对 RxR 配置通过，对 R2R 也照旧通过；Habitat 能读入全部 3,669 个转换后的 episode，清单里的 episode 都能找到，按脚本走几步能渲染并给出全部指标（Mesa llvmpipe，不加载模型）。运行根目录从 v15 升级到 v16（`bootstrap_legacy.py --check-only` 通过）；启动第 2 版串联脚本 | `rxr/tmp/v16/`；`rxr/logs/rx_chain2.log` |
+| 11-10 22:31–22:35 | 第 2 版的前 12 个 `RX-B` 分片在加载模型时停止：运行根目录的 Hugging Face 缓存里没有视觉编码器（SigLIP），因为新运行根目录的 `cache/huggingface` 是个空文件夹，而不是其他运行根目录那样指向共享缓存的链接（计算节点不能联网）。手动停止脚本并取消全部 RxR 作业；缓存改为链接；两个导航器的分词器、配置和视觉编码器在登录节点上都能离线读取 | 输出移到 `outputs/failed_cache_1110` |
+| 11-10 22:35 | 第 3 版串联脚本（`rx_chain3.sh`，提交前还会离线检查模型文件）提交了全部 93 个 en-US 分片（试跑 `rxb_us01`：作业 1568697）。几分钟内就有 RxR episode 完成（前 3 个 `RX-B` 分片共 18 个，没有非法回复） | `rxr/logs/rx_chain3.log` |
