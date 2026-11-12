@@ -1,0 +1,344 @@
+{
+ "collection": "RxR-CE val-unseen (English): baseline, final system and final system with modules, side by side",
+ "generated_from": "rxdemo_b vs rxdemo_n vs rxdemo_f (re-runs of RX-B, RX-N and RX-F with --save-video)",
+ "selection": "Main runs on the 1,190 valid en-US val-unseen episodes, paired: three baseline-fail/final-success, one final-fail/modules-success, one baseline-success/final-fail, one all-fail; within a group the earliest first action difference between the two systems compared (baseline and final for all-fail), ties by episode id. Rule fixed on 2026-11-10 before any result, in doc/experiments/2026-11-09_rxr_transfer.md.",
+ "group_sizes": {
+  "B fails, N succeeds": 214,
+  "N fails, F succeeds": 145,
+  "B succeeds, N fails": 183,
+  "all three fail": 192
+ },
+ "rerun_check": "all 18 re-runs reproduce the main run exactly: actions, success, step count and final distance",
+ "items": [
+  {
+   "file": "01_oLBMNvg9in8_ep484_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "B fails, N succeeds",
+   "scene": "oLBMNvg9in8",
+   "episode_id": "484",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "rxdemo_b",
+    "rxdemo_n",
+    "rxdemo_f"
+   ],
+   "source_frame_counts": [
+    28,
+    53,
+    53
+   ],
+   "main_runs": {
+    "baseline (RX-B)": {
+     "success": 0.0,
+     "steps": 27,
+     "ne": 3.57,
+     "termination": "stop"
+    },
+    "final system (RX-N)": {
+     "success": 1.0,
+     "steps": 52,
+     "ne": 0.35,
+     "termination": "stop"
+    },
+    "with modules (RX-F)": {
+     "success": 1.0,
+     "steps": 52,
+     "ne": 0.35,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 2910,
+   "height": 584,
+   "frames": 53,
+   "duration_seconds": 8.8,
+   "bytes": 2439660,
+   "sha256": "5ea8f9ca68a5c6e6b551219e3011ad6d98a0005d58c665523298424fb42d9442",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "02_TbHJrupSAjP_ep487_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "B fails, N succeeds",
+   "scene": "TbHJrupSAjP",
+   "episode_id": "487",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "rxdemo_b",
+    "rxdemo_n",
+    "rxdemo_f"
+   ],
+   "source_frame_counts": [
+    92,
+    125,
+    501
+   ],
+   "main_runs": {
+    "baseline (RX-B)": {
+     "success": 0.0,
+     "steps": 91,
+     "ne": 12.45,
+     "termination": "stop"
+    },
+    "final system (RX-N)": {
+     "success": 1.0,
+     "steps": 124,
+     "ne": 1.2,
+     "termination": "stop"
+    },
+    "with modules (RX-F)": {
+     "success": 0.0,
+     "steps": 500,
+     "ne": 8.88,
+     "termination": "max_episode_steps"
+    }
+   },
+   "codec": "h264",
+   "width": 2952,
+   "height": 584,
+   "frames": 501,
+   "duration_seconds": 83.5,
+   "bytes": 7455231,
+   "sha256": "488bd5e47db5a9f6fc8b10e663187c031dbdc207f895433fc9f3b34da6cbee7a",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "03_2azQ1b91cZZ_ep1809_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "B fails, N succeeds",
+   "scene": "2azQ1b91cZZ",
+   "episode_id": "1809",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "rxdemo_b",
+    "rxdemo_n",
+    "rxdemo_f"
+   ],
+   "source_frame_counts": [
+    104,
+    239,
+    116
+   ],
+   "main_runs": {
+    "baseline (RX-B)": {
+     "success": 0.0,
+     "steps": 103,
+     "ne": 4.04,
+     "termination": "stop"
+    },
+    "final system (RX-N)": {
+     "success": 1.0,
+     "steps": 238,
+     "ne": 0.42,
+     "termination": "stop"
+    },
+    "with modules (RX-F)": {
+     "success": 1.0,
+     "steps": 115,
+     "ne": 0.43,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3594,
+   "height": 584,
+   "frames": 239,
+   "duration_seconds": 39.8,
+   "bytes": 6333080,
+   "sha256": "eb27745847fedcb98ca93d53383914fe6fc058b14f2c888b3cef78c0034c793a",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "04_QUCTc6BB5sX_ep187_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "N fails, F succeeds",
+   "scene": "QUCTc6BB5sX",
+   "episode_id": "187",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "rxdemo_b",
+    "rxdemo_n",
+    "rxdemo_f"
+   ],
+   "source_frame_counts": [
+    82,
+    121,
+    141
+   ],
+   "main_runs": {
+    "baseline (RX-B)": {
+     "success": 0.0,
+     "steps": 81,
+     "ne": 7.54,
+     "termination": "stop"
+    },
+    "final system (RX-N)": {
+     "success": 0.0,
+     "steps": 120,
+     "ne": 10.25,
+     "termination": "stop"
+    },
+    "with modules (RX-F)": {
+     "success": 1.0,
+     "steps": 140,
+     "ne": 1.4,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3396,
+   "height": 584,
+   "frames": 141,
+   "duration_seconds": 23.5,
+   "bytes": 4614542,
+   "sha256": "308ceb9ef2010f9aa1dd0fde0f1ac9a47258282029f5f2511b5460f8a32cb4f4",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "05_Z6MFQCViBuw_ep28_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "B succeeds, N fails",
+   "scene": "Z6MFQCViBuw",
+   "episode_id": "28",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "rxdemo_b",
+    "rxdemo_n",
+    "rxdemo_f"
+   ],
+   "source_frame_counts": [
+    113,
+    139,
+    100
+   ],
+   "main_runs": {
+    "baseline (RX-B)": {
+     "success": 1.0,
+     "steps": 112,
+     "ne": 0.82,
+     "termination": "stop"
+    },
+    "final system (RX-N)": {
+     "success": 0.0,
+     "steps": 138,
+     "ne": 10.76,
+     "termination": "stop"
+    },
+    "with modules (RX-F)": {
+     "success": 0.0,
+     "steps": 99,
+     "ne": 10.6,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3396,
+   "height": 584,
+   "frames": 139,
+   "duration_seconds": 23.2,
+   "bytes": 4440182,
+   "sha256": "0928398193e81531891e5773c04b38c5a2bf1fd229ec1f5b57957407c5700156",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "06_TbHJrupSAjP_ep72_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "all three fail",
+   "scene": "TbHJrupSAjP",
+   "episode_id": "72",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "rxdemo_b",
+    "rxdemo_n",
+    "rxdemo_f"
+   ],
+   "source_frame_counts": [
+    501,
+    501,
+    501
+   ],
+   "main_runs": {
+    "baseline (RX-B)": {
+     "success": 0.0,
+     "steps": 500,
+     "ne": 5.32,
+     "termination": "max_episode_steps"
+    },
+    "final system (RX-N)": {
+     "success": 0.0,
+     "steps": 500,
+     "ne": 9.12,
+     "termination": "max_episode_steps"
+    },
+    "with modules (RX-F)": {
+     "success": 0.0,
+     "steps": 500,
+     "ne": 6.37,
+     "termination": "max_episode_steps"
+    }
+   },
+   "codec": "h264",
+   "width": 2952,
+   "height": 584,
+   "frames": 501,
+   "duration_seconds": 83.5,
+   "bytes": 16997402,
+   "sha256": "cf0eb89385ee5ff3a5794e69946ff29c3fa5805922fd8e155bc56acc1ae24c09",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  }
+ ]
+}

@@ -68,6 +68,12 @@ REVIEWED_VIDEOS = {
     'doc/demos/2026-11-10_r2r_final_system/04_QUCTc6BB5sX_ep209_baseline_vs_finetuned_vs_modules.mp4': (4626980, 'e4202c2ef211c6972351e94290a8bf84fbeecc8e07537643bf9ac90c5f8963a1'),
     'doc/demos/2026-11-10_r2r_final_system/05_zsNo4HB9uLZ_ep14_baseline_vs_finetuned_vs_modules.mp4': (2226826, '5c5754cb62c9fc579ee4c4dcd29ca196c77b4976081403a531e1af9aac9801d9'),
     'doc/demos/2026-11-10_r2r_final_system/06_QUCTc6BB5sX_ep51_baseline_vs_finetuned_vs_modules.mp4': (9506343, '5eec6b72a32c54c297b7c891b77e08dfe3d1a14d6fe588477198eb977ee5b841'),
+    'doc/demos/2026-11-12_rxr_transfer/01_oLBMNvg9in8_ep484_baseline_vs_finetuned_vs_modules.mp4': (2439660, '5ea8f9ca68a5c6e6b551219e3011ad6d98a0005d58c665523298424fb42d9442'),
+    'doc/demos/2026-11-12_rxr_transfer/02_TbHJrupSAjP_ep487_baseline_vs_finetuned_vs_modules.mp4': (7455231, '488bd5e47db5a9f6fc8b10e663187c031dbdc207f895433fc9f3b34da6cbee7a'),
+    'doc/demos/2026-11-12_rxr_transfer/03_2azQ1b91cZZ_ep1809_baseline_vs_finetuned_vs_modules.mp4': (6333080, 'eb27745847fedcb98ca93d53383914fe6fc058b14f2c888b3cef78c0034c793a'),
+    'doc/demos/2026-11-12_rxr_transfer/04_QUCTc6BB5sX_ep187_baseline_vs_finetuned_vs_modules.mp4': (4614542, '308ceb9ef2010f9aa1dd0fde0f1ac9a47258282029f5f2511b5460f8a32cb4f4'),
+    'doc/demos/2026-11-12_rxr_transfer/05_Z6MFQCViBuw_ep28_baseline_vs_finetuned_vs_modules.mp4': (4440182, '0928398193e81531891e5773c04b38c5a2bf1fd229ec1f5b57957407c5700156'),
+    'doc/demos/2026-11-12_rxr_transfer/06_TbHJrupSAjP_ep72_baseline_vs_finetuned_vs_modules.mp4': (16997402, 'cf0eb89385ee5ff3a5794e69946ff29c3fa5805922fd8e155bc56acc1ae24c09'),
 }
 
 
