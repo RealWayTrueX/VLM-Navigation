@@ -13,8 +13,9 @@
 | 探针停止门控（第 3.4 节，附录 B） | `integrations/streamvln/scripts/stop_gate.py`、`scripts/probe_geometry.py`、`scripts/probe_lookback.py`、`scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.zh-CN.md`、`2026-11-03_dl5_final_system.zh-CN.md`（用 val-seen 拟合的探针） |
 | 碰撞恢复（第 3.5 节） | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
 | 镜像集成（第 3.6 节） | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
-| 提案的验证器（第 3.7、4.5 节，补充材料 S1） | `integrations/streamvln/scripts/verifier_server.py`、`verifier_prompts.py`、`verifier_protocol.py`、`scripts/submit_verifier_slurm.sh`、`scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.zh-CN.md` |
-| 指令提醒（第 4.2 节，补充材料 S1） | `scripts/analyze_text_arm.py` 和 `run_eval.sh` 的 `--prompt-arm` 选项 | `2026-10-27_hpc_madar_streamvln.zh-CN.md`（M4） |
+| 提案的验证器（第 3.7、4.6 节，补充材料 S1） | `integrations/streamvln/scripts/verifier_server.py`、`verifier_prompts.py`、`verifier_protocol.py`、`scripts/submit_verifier_slurm.sh`、`scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.zh-CN.md` |
+| 迁移到 RxR-CE（第 4.5 节，表 4） | `integrations/streamvln/scripts/prepare_rxr.py`、`scripts/compare_systems.py`（`--within` 选项） | `2026-11-09_rxr_transfer.zh-CN.md` |
+| 指令提醒（补充材料 S1） | `scripts/analyze_text_arm.py` 和 `run_eval.sh` 的 `--prompt-arm` 选项 | `2026-10-27_hpc_madar_streamvln.zh-CN.md`（M4） |
 | 所有比较的统计 | `scripts/compare_systems.py`、`scripts/analyze_probe_gate.py` | |
 | 记忆实验（补充材料 S2） | `scripts/analyze_memory_probe.py` 和 `run_eval.sh` 的 `--memory-mode` 选项 | `2026-10-10_g1_memory_probe.zh-CN.md`、`2026-10-27_hpc_madar_streamvln.zh-CN.md` |
 | 失败分析（补充材料 S3） | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.zh-CN.md`、`2026-09-17_failure_case_review.zh-CN.md` |

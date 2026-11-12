@@ -13,8 +13,9 @@ This page is for anyone who wants to check the course report against the code. I
 | Probe stop gate (Section 3.4, Appendix B) | `integrations/streamvln/scripts/stop_gate.py`, `scripts/probe_geometry.py`, `scripts/probe_lookback.py`, `scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.md`, `2026-11-03_dl5_final_system.md` (the probe fitted on val-seen) |
 | Collision recovery (Section 3.5) | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.md` |
 | Mirror ensemble (Section 3.6) | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.md` |
-| The proposal's verifier (Sections 3.7 and 4.5, Supplement S1) | `integrations/streamvln/scripts/verifier_server.py`, `verifier_prompts.py`, `verifier_protocol.py`, `scripts/submit_verifier_slurm.sh`, `scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.md` |
-| Instruction reminder (Section 4.2, Supplement S1) | `scripts/analyze_text_arm.py` and the `--prompt-arm` option of `run_eval.sh` | `2026-10-27_hpc_madar_streamvln.md` (M4) |
+| The proposal's verifier (Sections 3.7 and 4.6, Supplement S1) | `integrations/streamvln/scripts/verifier_server.py`, `verifier_prompts.py`, `verifier_protocol.py`, `scripts/submit_verifier_slurm.sh`, `scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.md` |
+| Transfer to RxR-CE (Section 4.5, Table 4) | `integrations/streamvln/scripts/prepare_rxr.py`, `scripts/compare_systems.py` (the `--within` option) | `2026-11-09_rxr_transfer.md` |
+| Instruction reminder (Supplement S1) | `scripts/analyze_text_arm.py` and the `--prompt-arm` option of `run_eval.sh` | `2026-10-27_hpc_madar_streamvln.md` (M4) |
 | Statistics of every comparison | `scripts/compare_systems.py`, `scripts/analyze_probe_gate.py` | |
 | Memory study (Supplement S2) | `scripts/analyze_memory_probe.py` and the `--memory-mode` option of `run_eval.sh` | `2026-10-10_g1_memory_probe.md`, `2026-10-27_hpc_madar_streamvln.md` |
 | Failure analysis (Supplement S3) | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.md`, `2026-09-17_failure_case_review.md` |
