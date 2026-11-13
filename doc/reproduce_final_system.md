@@ -2,24 +2,25 @@
 
 English | [简体中文](reproduce_final_system.zh-CN.md)
 
-This page is for anyone who wants to check the course report against the code. It says where each part of the report and of its supplement (Sections S1–S4, the parts outside the final system) lives in this repository and gives the commands that produce the final system, the navigator fine-tuned in three rounds, and that system with the three modules. Everything is on the branch `hpc-madar`.
+This page is for anyone who wants to check the course report against the code. It says where each part of the report and of its supplement (Sections S1–S4, the parts outside the final system, and S5–S6, the development records of the modules and of the fine-tuning) lives in this repository and gives the commands that produce the final system, the navigator fine-tuned in three rounds, and that system with the three modules. Everything is on the branch `hpc-madar`.
 
 ## Where each part of the report lives
 
 | Part of the report | Code | Experiment record (`doc/experiments/`) |
 | --- | --- | --- |
 | Baseline and GPU cluster (Section 4.1, Appendix A) | `integrations/streamvln/`, `scripts/run_legacy.sh`, `scripts/submit_legacy_slurm.sh` | `2026-09-16_r2r_baseline.md`, `2026-10-27_hpc_madar_streamvln.md` |
-| Fine-tuning, three rounds (Section 3.3, Appendix C) | `integrations/streamvln/training/` (third round: `adaptive_dagger.py`), `scripts/submit_dl.sh`, `integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.md`, `2026-11-01_dagger_round2.md`, `2026-11-02_dagger_continue.md`, `2026-11-02_dagger_further.md`, `2026-11-02_dagger_relabel.md` |
-| Probe stop gate (Section 3.4, Appendix B) | `integrations/streamvln/scripts/stop_gate.py`, `scripts/probe_geometry.py`, `scripts/probe_lookback.py`, `scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.md`, `2026-11-03_dl5_final_system.md` (the probe fitted on val-seen) |
-| Collision recovery (Section 3.5) | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.md` |
-| Mirror ensemble (Section 3.6) | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.md` |
-| The proposal's verifier (Sections 3.7 and 4.6, Supplement S1) | `integrations/streamvln/scripts/verifier_server.py`, `verifier_prompts.py`, `verifier_protocol.py`, `scripts/submit_verifier_slurm.sh`, `scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.md` |
-| Transfer to RxR-CE (Section 4.5, Table 4) | `integrations/streamvln/scripts/prepare_rxr.py`, `scripts/compare_systems.py` (the `--within` option) | `2026-11-09_rxr_transfer.md` |
+| Fine-tuning, three rounds (Section 3.3, Appendix B, Supplement S6) | `integrations/streamvln/training/` (third round: `adaptive_dagger.py`), `scripts/submit_dl.sh`, `integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.md`, `2026-11-01_dagger_round2.md`, `2026-11-02_dagger_continue.md`, `2026-11-02_dagger_further.md`, `2026-11-02_dagger_relabel.md` |
+| Probe stop gate (Section 3.4, Appendices B and C, Supplement S5) | `integrations/streamvln/scripts/stop_gate.py`, `scripts/probe_geometry.py`, `scripts/probe_lookback.py`, `scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.md`, `2026-11-03_dl5_final_system.md` (the probe fitted on val-seen) |
+| Collision recovery (Section 3.4, Supplement S5) | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.md` |
+| Mirror ensemble (Section 3.4, Supplement S5) | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.md` |
+| The proposal's verifier (Sections 3.2 and 4.6, Supplement S1) | `integrations/streamvln/scripts/verifier_server.py`, `verifier_prompts.py`, `verifier_protocol.py`, `scripts/submit_verifier_slurm.sh`, `scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.md` |
+| Transfer to RxR-CE (Section 4.5, Table 1) | `integrations/streamvln/scripts/prepare_rxr.py`, `scripts/compare_systems.py` (the `--within` option) | `2026-11-09_rxr_transfer.md` |
 | Instruction reminder (Supplement S1) | `scripts/analyze_text_arm.py` and the `--prompt-arm` option of `run_eval.sh` | `2026-10-27_hpc_madar_streamvln.md` (M4) |
 | Statistics of every comparison | `scripts/compare_systems.py`, `scripts/analyze_probe_gate.py` | |
 | Memory study (Supplement S2) | `scripts/analyze_memory_probe.py` and the `--memory-mode` option of `run_eval.sh` | `2026-10-10_g1_memory_probe.md`, `2026-10-27_hpc_madar_streamvln.md` |
 | Failure analysis (Supplement S3) | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.md`, `2026-09-17_failure_case_review.md` |
 | LangMap (Supplement S4) | `integrations/langmap/` | `2026-10-15_langmap_public_acceptance.md` |
+| Figures 1 and 3 (overview, one episode) | The writing project's `figure/src/`: `make_episode_assets.py`, `fig_overview.tex`, `fig_episode.tex` | Camera frames, floor plan and routes read from video 01 of `doc/demos/2026-11-10_r2r_final_system/` (episode QUCTc6BB5sX/97) |
 
 The evaluator's changes to StreamVLN are one patch, `integrations/streamvln/patches/streamvln.patch`, applied to the upstream commit pinned in `integrations/streamvln/upstream.lock.json`. Each record states what ran, in what order and with what result, including what failed.
 
@@ -83,7 +84,7 @@ bash scripts/submit_dl.sh --time 02:00:00 --name dagger_1 -- dagger 24 1 2 3   #
 bash scripts/submit_dl.sh --time 09:00:00 --name train -- train 500 16 24
 ```
 
-The third round's drives take about 44 GPU-hours and its training about 7.5.
+The third round's drives take under 16 GPU-hours (eight jobs, each within its 2-hour limit) and its training about 7.5.
 
 ## Step 4: the final system
 

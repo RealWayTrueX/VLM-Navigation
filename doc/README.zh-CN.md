@@ -11,7 +11,7 @@
 | 要做的事 | 从这里开始 |
 | --- | --- |
 | 复现课程报告的最终系统，或查找报告任一部分的代码 | [复现指南](reproduce_final_system.zh-CN.md) |
-| 做 10 分钟的课程汇报 | [幻灯片](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx)（PowerPoint，15 页，含英文讲稿：正文、参考文献和三页备用） |
+| 做 10 分钟的课程汇报 | [幻灯片](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx)（PowerPoint，16 页，含英文讲稿：正文 11 页，以报告的图为主并嵌入一段演示视频；另有四页备用和参考文献） |
 | 在集群上运行 CVPR 记忆研究的作业 | [CVPR 操作手册](cvpr_memory_runbook.zh-CN.md) |
 | 了解整个项目的进展（课程报告、HPC 结果、CVPR 研究） | [11 月 7 日的进度页](overview/2026-11-07_project_progress.html)（中英双语 HTML；下载后用浏览器打开） |
 | 在自己的账号下重复 CVPR 研究的补充运行（第 9b 步） | [CVPR 脚本](../integrations/streamvln/cvpr/README.zh-CN.md) |
