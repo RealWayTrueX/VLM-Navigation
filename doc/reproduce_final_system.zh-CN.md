@@ -20,7 +20,7 @@
 | 记忆实验（补充材料 S2） | `scripts/analyze_memory_probe.py` 和 `run_eval.sh` 的 `--memory-mode` 选项 | `2026-10-10_g1_memory_probe.zh-CN.md`、`2026-10-27_hpc_madar_streamvln.zh-CN.md` |
 | 失败分析（补充材料 S3） | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.zh-CN.md`、`2026-09-17_failure_case_review.zh-CN.md` |
 | LangMap（补充材料 S4） | `integrations/langmap/` | `2026-10-15_langmap_public_acceptance.zh-CN.md` |
-| 图 1 和图 3（总览、一个回合） | 写作项目的 `figure/src/`：`make_episode_assets.py`、`fig_overview.tex`、`fig_episode.tex` | 相机画面、平面图和路线取自 `doc/demos/2026-11-10_r2r_final_system/` 的 01 号视频（回合 QUCTc6BB5sX/97） |
+| 图 1 和图 2（总览、一个回合） | 写作项目的 `figure/src/`：`make_episode_assets.py`、`fig_overview.tex`、`fig_episode.tex` | 相机画面、平面图和路线取自 `doc/demos/2026-11-10_r2r_final_system/` 的 01 号视频（回合 QUCTc6BB5sX/97） |
 
 评测程序对 StreamVLN 的修改是一个补丁，`integrations/streamvln/patches/streamvln.patch`，打在 `integrations/streamvln/upstream.lock.json` 固定的上游提交上。每份记录都写明运行了什么、按什么顺序、结果如何，包括失败的部分。
 

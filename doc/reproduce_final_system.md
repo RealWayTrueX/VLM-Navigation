@@ -20,7 +20,7 @@ This page is for anyone who wants to check the course report against the code. I
 | Memory study (Supplement S2) | `scripts/analyze_memory_probe.py` and the `--memory-mode` option of `run_eval.sh` | `2026-10-10_g1_memory_probe.md`, `2026-10-27_hpc_madar_streamvln.md` |
 | Failure analysis (Supplement S3) | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.md`, `2026-09-17_failure_case_review.md` |
 | LangMap (Supplement S4) | `integrations/langmap/` | `2026-10-15_langmap_public_acceptance.md` |
-| Figures 1 and 3 (overview, one episode) | The writing project's `figure/src/`: `make_episode_assets.py`, `fig_overview.tex`, `fig_episode.tex` | Camera frames, floor plan and routes read from video 01 of `doc/demos/2026-11-10_r2r_final_system/` (episode QUCTc6BB5sX/97) |
+| Figures 1 and 2 (overview, one episode) | The writing project's `figure/src/`: `make_episode_assets.py`, `fig_overview.tex`, `fig_episode.tex` | Camera frames, floor plan and routes read from video 01 of `doc/demos/2026-11-10_r2r_final_system/` (episode QUCTc6BB5sX/97) |
 
 The evaluator's changes to StreamVLN are one patch, `integrations/streamvln/patches/streamvln.patch`, applied to the upstream commit pinned in `integrations/streamvln/upstream.lock.json`. Each record states what ran, in what order and with what result, including what failed.
 
