@@ -11,7 +11,7 @@ The original filenames are the canonical English versions. Each team document or
 | Task | Start here |
 | --- | --- |
 | Reproduce the course report's final system, or find the code of any part of the report | [Reproduction guide](reproduce_final_system.md) |
-| Give the 10-minute course presentation | [Slides](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx) (PowerPoint, 16 slides with English speaker notes: the 11 slides of the talk, built on the report's figures with one embedded demo video, then four backup slides and the references) |
+| Give the 10-minute course presentation | [Slides](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx) (PowerPoint, 21 slides with English speaker notes: the 12 slides of the talk, which explain step by step how the verifier built from the proposal failed and how we got to the final system (the explanatory slides of the 9 November progress report, corrected and brought up to date), with the report's figures and one embedded demo video; then eight backup slides and the references) |
 | Run the cluster jobs of the CVPR memory study | [CVPR runbook](cvpr_memory_runbook.md) |
 | Catch up on the whole project (course report, HPC results, CVPR study) | [Progress page of 7 November](overview/2026-11-07_project_progress.html) (bilingual HTML; download it and open it in a browser) |
 | Repeat the CVPR study's follow-up run (step 9b) on your own account | [CVPR scripts](../integrations/streamvln/cvpr/README.md) |

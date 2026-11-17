@@ -55,14 +55,16 @@ REVIEWED_VIDEOS = {
     'doc/demos/2026-10-11_g1_memory_probe_20/05_zsNo4HB9uLZ_ep367_uniform_vs_none_vs_foreign.mp4': (2269040, '2aba9af366bb116762f5fa237b2afcb9607cc29ecdba2318229d77306ba94159'),
     'doc/demos/2026-10-11_g1_memory_probe_20/06_zsNo4HB9uLZ_ep53_uniform_vs_none_vs_foreign.mp4': (6809039, '1f8c1a5b221bd91d5b0b35bd8dfbd9d36bcdede08b2c83a37598290565045a6a'),
     # The course presentation: no machine paths, accounts or private data in its slides or notes. Reviewed
-    # 2026-11-03, again 2026-11-04 after its update to the three-round final system, and 2026-11-13 after its
-    # redesign around the report's figures; that version embeds video 01 of doc/demos/2026-11-10_r2r_final_system
+    # 2026-11-03, again 2026-11-04 after its update to the three-round final system, 2026-11-13 after its
+    # redesign around the report's figures, and 2026-11-17 after it took over the explanatory slides of the
+    # 9 November progress report; the last two versions embed video 01 of doc/demos/2026-11-10_r2r_final_system
     # unchanged (compared byte for byte).
     'doc/presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx': [
         (238875, 'f07f51279b468645b8e746611cbac781ba54dd277b44fb2c89b59ff78543b7b5'),
         (239255, '0f624efa4797d3c38c46397946e261b79156b0a3b8893074ddaae0ec1dc9c75d'),
         (244379, '7efb1480562f876beeb31ee9e12d5810304a66a307ba9b50cbd0458a36fb1325'),
         (6073441, 'f1086e425b855c0c5d93b08f859c75a8671d7daaae371a24b79b444361d63905'),
+        (6622808, 'e950013e54f45d2d7ac000407268cb57084de472682370906c96cb830debb565'),
     ],
     # Final system on R2R-CE, side by side (reviewed 2026-11-10: full decode, contact sheet).
     'doc/demos/2026-11-10_r2r_final_system/01_QUCTc6BB5sX_ep97_baseline_vs_finetuned_vs_modules.mp4': (2721115, 'fb2d64b71f328232f25417e784107d93831cd34367caaf562aee7f9c3c63cdd7'),
