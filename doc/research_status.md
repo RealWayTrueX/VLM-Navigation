@@ -13,8 +13,9 @@ This page summarizes progress that can be described publicly. Historical deploym
 | Formal R2R-CE baseline | Completed all 1,839 v1-3 / val_unseen episodes; SR 56.28%, failure rate 43.72%, SPL 0.5005; 100% coverage, no technical exceptions, and independent CPU scoring and trajectory audits passed | Bit-for-bit reproduction of the authors' run state, or navigation gains from a new method |
 | Madar H200 replication and G1 controls | M1 SR 56.39% is equivalent to the 4090 baseline within ±2 pp; all eight memory modes and the reminder arm were completed, reproducing the memory ladder | Generalisation beyond this checkpoint, hardware pair and 11-house split |
 | STOP verifier and JEPA evidence | JEPA-retrieved keyframes produced SR 56.33% (ΔSR −0.05 pp [−0.22, +0.11]); the tested verifier did not improve the full split | JEPA usefulness for planning, representation learning, or another verifier design |
-| Final control system | Probe gate + collision recovery + mirror ensemble reached SR 59.87% (+3.48 pp [1.58, 5.28]) against M1 under the paired protocol | Unbiased transfer to untouched houses or other models |
-| DAgger + LoRA comparison | One R2R-train round produced DL-N SR 59.43% (+3.05 pp) and DL-F SR 62.26% (+5.87 pp) | Multi-seed training variance and robustness to malformed action chunks |
+| Run-time modules | Probe gate + collision recovery + mirror ensemble on the released navigator reached SR 59.87% (+3.48 pp [1.58, 5.28]) against M1 under the paired protocol | Unbiased transfer to untouched houses or other models |
+| DAgger + LoRA and the final system | Three R2R-train rounds: 59.43% (DL-N), 60.96% (DL3-N), 64.98% (DL5-N, +8.59 pp [5.98, 11.04] against M1). DL5-N alone is the course report's final system; with the three modules it reaches 67.05%, +2.07 pp [0.00, 4.03] over DL5-N, which does not pass the rule fixed in advance ([record](experiments/2026-11-03_dl5_final_system.md)) | Multi-seed training variance; which of round 3's three changes causes its gain; gains free of the val_unseen choices |
+| RxR-CE transfer | On 3,570 English val_unseen episodes, no choice of ours having used RxR-CE: released 57.31%, DL5-N 58.66% (+1.34 pp [−0.50, 3.25]), with the modules 59.80% ([record](experiments/2026-11-09_rxr_transfer.md)) | A clear gain on longer instructions; other languages |
 | Future method comparisons | A fixed full baseline is available; modules can be implemented on separate development data and controlled comparisons can be designed | Claims of outperforming the baseline without comparison under the same protocol, or claims that dual-GPU training resources have been validated |
 
 ## Completed Public-Scene Diagnostics
@@ -45,7 +46,7 @@ The full run had 1,035 successful and 804 failed episodes, and took approximatel
 per-episode records, exit codes, and independent audit results are preserved. The eight accepted demonstration videos come from the fixed 20-episode stage;
 their case proportions do not represent full-benchmark performance. Public diagnostics, framework tests, and scores reported by the authors must continue to be labeled separately.
 
-The current environment supports frozen-model inference, controlled navigation experiments, and one completed DAgger+LoRA run on Madar. The JEPA stop-verifier result is a measured null under its tested design. Only val_unseen annotations and the 11 required scenes are available; independent evaluation, multi-seed training and broader JEPA uses remain unvalidated.
+The current environment supports frozen-model inference, controlled navigation experiments, and three completed DAgger+LoRA rounds on Madar. The JEPA stop-verifier result is a measured null under its tested design. Only val_unseen annotations and the 11 required scenes are available; independent evaluation, multi-seed training and broader JEPA uses remain unvalidated.
 
 ## MP3D Access Progress
 

@@ -13,7 +13,7 @@
 | 复现课程报告的最终系统，或查找报告任一部分的代码 | [复现指南](reproduce_final_system.zh-CN.md) |
 | 做 10 分钟的课程汇报 | [幻灯片](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx)（PowerPoint，21 页，含英文讲稿：正文 12 页，一步步讲清按提案搭建的验证器为什么不行、我们怎么走到最终系统（沿用 11 月 9 日进度汇报的讲解页，已按最终报告更正和补充），配报告的图和一段演示视频；另有八页备用和参考文献） |
 | 在集群上运行 CVPR 记忆研究的作业 | [CVPR 操作手册](cvpr_memory_runbook.zh-CN.md) |
-| 了解整个项目的进展（课程报告、HPC 结果、CVPR 研究） | [11 月 7 日的进度页](overview/2026-11-07_project_progress.html)（中英双语 HTML；下载后用浏览器打开） |
+| 了解整个项目的进展（课程报告、HPC 结果、CVPR 研究） | [11 月 17 日的进度页](overview/2026-11-17_project_progress.html)（中英双语 HTML；下载后用浏览器打开）：从提案到最终系统的 13 步全流程、报告里每个说法的来源、两篇论文的现状。[11 月 7 日的版本](overview/2026-11-07_project_progress.html)原样保留 |
 | 在自己的账号下重复 CVPR 研究的补充运行（第 9b 步） | [CVPR 脚本](../integrations/streamvln/cvpr/README.zh-CN.md) |
 | 查看 Claude 会话遵循的决定和约定 | [Claude 的工作记忆，11 月 7 日的快照](claude_memory/README.zh-CN.md) |
 | 系统展示项目并交互查看失败案例 | [双语 HTML 全景](dashboard/README.zh-CN.md) |
