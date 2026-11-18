@@ -4,7 +4,8 @@ permissions:
   contents: read
 jobs:
   core:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which no longer ships Python 3.9 for setup-python.
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python-version: ['3.9', '3.12']
