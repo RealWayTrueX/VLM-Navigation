@@ -11,9 +11,9 @@ The original filenames are the canonical English versions. Each team document or
 | Task | Start here |
 | --- | --- |
 | Reproduce the course report's final system, or find the code of any part of the report | [Reproduction guide](reproduce_final_system.md) |
-| Give the 10-minute course presentation | [Slides](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx) (PowerPoint, 15 slides with English speaker notes: the talk, references and three backup slides) |
+| Give the 10-minute course presentation | [Slides](presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx) (PowerPoint, 21 slides with English speaker notes: the 12 slides of the talk, which explain step by step how the verifier built from the proposal failed and how we got to the final system (the explanatory slides of the 9 November progress report, corrected and brought up to date), with the report's figures and one embedded demo video; then eight backup slides and the references) |
 | Run the cluster jobs of the CVPR memory study | [CVPR runbook](cvpr_memory_runbook.md) |
-| Catch up on the whole project (course report, HPC results, CVPR study) | [Progress page of 7 November](overview/2026-11-07_project_progress.html) (bilingual HTML; download it and open it in a browser) |
+| Catch up on the whole project (course report, HPC results, CVPR study) | [Progress page of 17 November](overview/2026-11-17_project_progress.html) (bilingual HTML; download it and open it in a browser): the whole path from the proposal to the final system in 13 steps, where each claim of the report comes from, and the state of both papers. The [page of 7 November](overview/2026-11-07_project_progress.html) is kept as it was |
 | Repeat the CVPR study's follow-up run (step 9b) on your own account | [CVPR scripts](../integrations/streamvln/cvpr/README.md) |
 | See the decisions and conventions the Claude sessions worked by | [Claude's working memory, snapshot of 7 November](claude_memory/README.md) |
 | Present the project and explore failure cases interactively | [Bilingual HTML atlas](dashboard/README.md) |
@@ -25,7 +25,7 @@ The original filenames are the canonical English versions. Each team document or
 | Review available evidence and unfinished work | [Research status](research_status.md) |
 | Review real R2R baseline progress | [Measured baseline results](experiments/2026-09-16_r2r_baseline.md) |
 | Align LangMap integration and HPC acceptance progress | [LangMap experiment record](experiments/2026-10-15_langmap_public_acceptance.md) |
-| View accepted navigation recordings and individual results | [8 research demonstrations](demos/2026-09-16/README.md) |
+| View accepted navigation recordings and individual results | [8 research demonstrations](demos/2026-09-16/README.md); [final system on R2R-CE, 6 side-by-side videos](demos/2026-11-10_r2r_final_system/README.md); [on RxR-CE, 6 more](demos/2026-11-12_rxr_transfer/README.md) |
 | Review the interface decomposition and tests | [Modular migration acceptance](experiments/modular_migration.md) |
 | Claim or hand over tasks | [Workstreams](workstreams/README.md) |
 | Design experiments and record results | [Experiment directory and template](experiments/README.md) |

@@ -231,6 +231,52 @@ class ComparisonVideos(unittest.TestCase):
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
                 compose_main(argv)
 
+    def test_column_titles_draw_a_header_and_tags_name_the_columns(self):
+        import subprocess
+        from compose_probe_videos import FONT, HEADER, main as compose_main, video_path
+        filters = subprocess.run(['ffmpeg', '-hide_banner', '-filters'], capture_output=True, text=True).stdout
+        if ' drawtext ' not in filters or not FONT.exists():
+            self.skipTest('drawtext and the DejaVu font are optional')
+        with tempfile.TemporaryDirectory(prefix='probe_videos_') as directory:
+            root = Path(directory)
+            key = episode_key(EPISODES[1])
+            runs = []
+            for name in ('base', 'tuned'):
+                run = root / name
+                (run / 'videos').mkdir(parents=True)
+                atomic_json(run / 'run_metadata.json', {'identity': {'parameters': {'memory_mode': 'uniform'}}})
+                subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i',
+                                'testsrc=size=80x60:rate=6', '-frames:v', '6', '-pix_fmt', 'yuv420p',
+                                str(video_path(run, key))], check=True)
+                runs.append(run)
+            argv = ['--baseline-run', str(runs[0]), '--probe-run', str(runs[1]), '--episode-key', key,
+                    '--height', '60', '--column-title', 'Baseline: released', '--column-title', 'Fine-tuned, 3 rounds']
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                compose_main(argv + ['--output-dir', str(root / 'bad'), '--column-tag', 'base'])
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(compose_main(argv + ['--output-dir', str(root / 'out'), '--column-tag', 'base',
+                                                      '--column-tag', 'tuned']), 0)
+            item = json.loads((root / 'out' / 'manifest.json').read_text())[0]
+            self.assertEqual(item['columns_left_to_right'], ['base', 'tuned'])
+            self.assertEqual(item['column_titles'], ['Baseline: released', 'Fine-tuned, 3 rounds'])
+            self.assertTrue(item['file'].endswith('_base_vs_tuned.mp4'))
+            height = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                                              'stream=height', '-of', 'csv=p=0', str(root / 'out' / item['file'])],
+                                             text=True)
+            self.assertEqual(int(height), 60 + HEADER)
+
+
+class ComparisonVideoGraph(unittest.TestCase):
+    def test_titles_add_a_header_bar_above_each_column_only_when_given(self):
+        from compose_probe_videos import HEADER, filter_graph
+        plain = filter_graph(2, 60)
+        self.assertNotIn('drawtext', plain)
+        self.assertTrue(plain.endswith('[v0][v1]hstack=inputs=2[out]'))
+        titled = filter_graph(2, 60, ['/t/a.txt', '/t/b.txt'], font='/f.ttf')
+        self.assertEqual(titled.count('drawtext'), 2)
+        self.assertIn(f'pad=iw:ih+{HEADER}:0:{HEADER}', titled)
+        self.assertIn("textfile='/t/b.txt'", titled)
+
 
 if __name__ == '__main__':
     unittest.main()

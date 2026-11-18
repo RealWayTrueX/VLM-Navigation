@@ -2,23 +2,25 @@
 
 [English](reproduce_final_system.md) | 简体中文
 
-本页面向想把课程报告和代码对照检查的读者。它说明报告及其补充材料（S1–S4 节，即最终系统之外的部分）的每一部分在本仓库的什么位置，并给出生成最终系统（三轮微调的导航器）以及它加三个模块的命令。所有内容都在 `hpc-madar` 分支上。
+本页面向想把课程报告和代码对照检查的读者。它说明报告及其补充材料（S1–S4 节，即最终系统之外的部分；S5–S6 节，即模块和微调的完整开发记录）的每一部分在本仓库的什么位置，并给出生成最终系统（三轮微调的导航器）以及它加三个模块的命令。所有内容都在 `hpc-madar` 分支上。
 
 ## 报告各部分对应的位置
 
 | 报告内容 | 代码 | 实验记录（`doc/experiments/`） |
 | --- | --- | --- |
 | 基线与 GPU 集群（第 4.1 节，附录 A） | `integrations/streamvln/`、`scripts/run_legacy.sh`、`scripts/submit_legacy_slurm.sh` | `2026-09-16_r2r_baseline.zh-CN.md`、`2026-10-27_hpc_madar_streamvln.zh-CN.md` |
-| 微调，三轮（第 3.3 节，附录 C） | `integrations/streamvln/training/`（第三轮：`adaptive_dagger.py`）、`scripts/submit_dl.sh`、`integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.zh-CN.md`、`2026-11-01_dagger_round2.zh-CN.md`、`2026-11-02_dagger_continue.zh-CN.md`、`2026-11-02_dagger_further.zh-CN.md`、`2026-11-02_dagger_relabel.zh-CN.md` |
-| 探针停止门控（第 3.4 节，附录 B） | `integrations/streamvln/scripts/stop_gate.py`、`scripts/probe_geometry.py`、`scripts/probe_lookback.py`、`scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.zh-CN.md`、`2026-11-03_dl5_final_system.zh-CN.md`（用 val-seen 拟合的探针） |
-| 碰撞恢复（第 3.5 节） | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
-| 镜像集成（第 3.6 节） | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
-| 提案的验证器（第 3.7、4.5 节，补充材料 S1） | `integrations/streamvln/scripts/verifier_server.py`、`verifier_prompts.py`、`verifier_protocol.py`、`scripts/submit_verifier_slurm.sh`、`scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.zh-CN.md` |
-| 指令提醒（第 4.2 节，补充材料 S1） | `scripts/analyze_text_arm.py` 和 `run_eval.sh` 的 `--prompt-arm` 选项 | `2026-10-27_hpc_madar_streamvln.zh-CN.md`（M4） |
+| 微调，三轮（第 3.3 节，附录 B，补充材料 S6） | `integrations/streamvln/training/`（第三轮：`adaptive_dagger.py`）、`scripts/submit_dl.sh`、`integrations/streamvln/slurm/dl_task.sbatch` | `2026-10-31_dagger_lora.zh-CN.md`、`2026-11-01_dagger_round2.zh-CN.md`、`2026-11-02_dagger_continue.zh-CN.md`、`2026-11-02_dagger_further.zh-CN.md`、`2026-11-02_dagger_relabel.zh-CN.md` |
+| 探针停止门控（第 3.4 节，附录 B、C，补充材料 S5） | `integrations/streamvln/scripts/stop_gate.py`、`scripts/probe_geometry.py`、`scripts/probe_lookback.py`、`scripts/export_probe_gate.py` | `2026-10-29_lookback_stopping.zh-CN.md`、`2026-11-03_dl5_final_system.zh-CN.md`（用 val-seen 拟合的探针） |
+| 碰撞恢复（第 3.4 节，补充材料 S5） | `integrations/streamvln/scripts/collision_recovery.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
+| 镜像集成（第 3.4 节，补充材料 S5） | `integrations/streamvln/scripts/mirror_ensemble.py` | `2026-10-29_lookback_stopping.zh-CN.md` |
+| 提案的验证器（第 3.2、4.6 节，补充材料 S1） | `integrations/streamvln/scripts/verifier_server.py`、`verifier_prompts.py`、`verifier_protocol.py`、`scripts/submit_verifier_slurm.sh`、`scripts/analyze_stop_verifier.py` | `2026-10-28_stop_verifier.zh-CN.md` |
+| 迁移到 RxR-CE（第 4.5 节，表 1） | `integrations/streamvln/scripts/prepare_rxr.py`、`scripts/compare_systems.py`（`--within` 选项） | `2026-11-09_rxr_transfer.zh-CN.md` |
+| 指令提醒（补充材料 S1） | `scripts/analyze_text_arm.py` 和 `run_eval.sh` 的 `--prompt-arm` 选项 | `2026-10-27_hpc_madar_streamvln.zh-CN.md`（M4） |
 | 所有比较的统计 | `scripts/compare_systems.py`、`scripts/analyze_probe_gate.py` | |
 | 记忆实验（补充材料 S2） | `scripts/analyze_memory_probe.py` 和 `run_eval.sh` 的 `--memory-mode` 选项 | `2026-10-10_g1_memory_probe.zh-CN.md`、`2026-10-27_hpc_madar_streamvln.zh-CN.md` |
 | 失败分析（补充材料 S3） | `scripts/analyze_r2r_failures.py` | `2026-09-17_failure_analysis.zh-CN.md`、`2026-09-17_failure_case_review.zh-CN.md` |
 | LangMap（补充材料 S4） | `integrations/langmap/` | `2026-10-15_langmap_public_acceptance.zh-CN.md` |
+| 图 1 和图 2（总览、一个回合） | 写作项目的 `figure/src/`：`make_episode_assets.py`、`fig_overview.tex`、`fig_episode.tex` | 相机画面、平面图和路线取自 `doc/demos/2026-11-10_r2r_final_system/` 的 01 号视频（回合 QUCTc6BB5sX/97） |
 
 评测程序对 StreamVLN 的修改是一个补丁，`integrations/streamvln/patches/streamvln.patch`，打在 `integrations/streamvln/upstream.lock.json` 固定的上游提交上。每份记录都写明运行了什么、按什么顺序、结果如何，包括失败的部分。
 
@@ -82,7 +84,7 @@ bash scripts/submit_dl.sh --time 02:00:00 --name dagger_1 -- dagger 24 1 2 3   #
 bash scripts/submit_dl.sh --time 09:00:00 --name train -- train 500 16 24
 ```
 
-第三轮的轨迹约需 44 GPU 小时，训练约 7.5 GPU 小时。
+第三轮的轨迹不到 16 GPU 小时（8 个作业，每个都在 2 小时时限内完成），训练约 7.5 GPU 小时。
 
 ## 第 4 步：最终系统
 

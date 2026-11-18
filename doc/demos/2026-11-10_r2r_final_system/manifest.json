@@ -1,0 +1,338 @@
+{
+ "collection": "R2R-CE val-unseen: baseline, final system and final system with modules, side by side",
+ "generated_from": "r2rdemo_b vs r2rdemo_n vs r2rdemo_f (re-runs of M1, DL5-N and DL5-F with --save-video)",
+ "selection": "Main runs on all 1,839 val-unseen episodes, paired: three baseline-fail/final-success, one final-fail/modules-success, one baseline-success/final-fail, one all-fail; within a group the earliest first action difference between the two systems compared (baseline and final for all-fail), ties by episode id. Rule of doc/experiments/2026-11-09_rxr_transfer.md.",
+ "rerun_check": "all 18 re-runs reproduce the main run exactly: actions, success, step count and final distance",
+ "items": [
+  {
+   "file": "01_QUCTc6BB5sX_ep97_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "B fails, N succeeds",
+   "scene": "QUCTc6BB5sX",
+   "episode_id": "97",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "r2rdemo_b",
+    "r2rdemo_n",
+    "r2rdemo_f"
+   ],
+   "source_frame_counts": [
+    57,
+    53,
+    61
+   ],
+   "main_runs": {
+    "baseline (M1)": {
+     "success": 0.0,
+     "steps": 56,
+     "ne": 13.5,
+     "termination": "stop"
+    },
+    "final system (DL5-N)": {
+     "success": 1.0,
+     "steps": 52,
+     "ne": 0.38,
+     "termination": "stop"
+    },
+    "with modules (DL5-F)": {
+     "success": 1.0,
+     "steps": 60,
+     "ne": 0.25,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3396,
+   "height": 584,
+   "frames": 61,
+   "duration_seconds": 10.2,
+   "bytes": 2721115,
+   "sha256": "fb2d64b71f328232f25417e784107d93831cd34367caaf562aee7f9c3c63cdd7",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "02_QUCTc6BB5sX_ep149_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "B fails, N succeeds",
+   "scene": "QUCTc6BB5sX",
+   "episode_id": "149",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "r2rdemo_b",
+    "r2rdemo_n",
+    "r2rdemo_f"
+   ],
+   "source_frame_counts": [
+    501,
+    59,
+    459
+   ],
+   "main_runs": {
+    "baseline (M1)": {
+     "success": 0.0,
+     "steps": 500,
+     "ne": 7.75,
+     "termination": "max_episode_steps"
+    },
+    "final system (DL5-N)": {
+     "success": 1.0,
+     "steps": 58,
+     "ne": 0.34,
+     "termination": "stop"
+    },
+    "with modules (DL5-F)": {
+     "success": 1.0,
+     "steps": 458,
+     "ne": 0.38,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3396,
+   "height": 584,
+   "frames": 501,
+   "duration_seconds": 83.5,
+   "bytes": 9029068,
+   "sha256": "22e43574a2293f4992e6f48cced9a83417e1e909bfab02f12ccbb756c55363a1",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "03_2azQ1b91cZZ_ep158_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "B fails, N succeeds",
+   "scene": "2azQ1b91cZZ",
+   "episode_id": "158",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "r2rdemo_b",
+    "r2rdemo_n",
+    "r2rdemo_f"
+   ],
+   "source_frame_counts": [
+    69,
+    42,
+    54
+   ],
+   "main_runs": {
+    "baseline (M1)": {
+     "success": 0.0,
+     "steps": 68,
+     "ne": 7.87,
+     "termination": "stop"
+    },
+    "final system (DL5-N)": {
+     "success": 1.0,
+     "steps": 41,
+     "ne": 0.41,
+     "termination": "stop"
+    },
+    "with modules (DL5-F)": {
+     "success": 1.0,
+     "steps": 53,
+     "ne": 2.78,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3594,
+   "height": 584,
+   "frames": 69,
+   "duration_seconds": 11.5,
+   "bytes": 2881386,
+   "sha256": "40830c2c6441cdf967dae6eee5094eb4e81f0eaa193038e7876c689670a92ffa",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "04_QUCTc6BB5sX_ep209_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "N fails, F succeeds",
+   "scene": "QUCTc6BB5sX",
+   "episode_id": "209",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "r2rdemo_b",
+    "r2rdemo_n",
+    "r2rdemo_f"
+   ],
+   "source_frame_counts": [
+    501,
+    101,
+    93
+   ],
+   "main_runs": {
+    "baseline (M1)": {
+     "success": 0.0,
+     "steps": 500,
+     "ne": 11.41,
+     "termination": "max_episode_steps"
+    },
+    "final system (DL5-N)": {
+     "success": 0.0,
+     "steps": 100,
+     "ne": 4.07,
+     "termination": "stop"
+    },
+    "with modules (DL5-F)": {
+     "success": 1.0,
+     "steps": 92,
+     "ne": 1.6,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3396,
+   "height": 584,
+   "frames": 501,
+   "duration_seconds": 83.5,
+   "bytes": 4626980,
+   "sha256": "e4202c2ef211c6972351e94290a8bf84fbeecc8e07537643bf9ac90c5f8963a1",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "05_zsNo4HB9uLZ_ep14_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "B succeeds, N fails",
+   "scene": "zsNo4HB9uLZ",
+   "episode_id": "14",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "r2rdemo_b",
+    "r2rdemo_n",
+    "r2rdemo_f"
+   ],
+   "source_frame_counts": [
+    80,
+    62,
+    66
+   ],
+   "main_runs": {
+    "baseline (M1)": {
+     "success": 1.0,
+     "steps": 79,
+     "ne": 0.47,
+     "termination": "stop"
+    },
+    "final system (DL5-N)": {
+     "success": 0.0,
+     "steps": 61,
+     "ne": 9.34,
+     "termination": "stop"
+    },
+    "with modules (DL5-F)": {
+     "success": 0.0,
+     "steps": 65,
+     "ne": 9.46,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3594,
+   "height": 584,
+   "frames": 80,
+   "duration_seconds": 13.3,
+   "bytes": 2226826,
+   "sha256": "5c5754cb62c9fc579ee4c4dcd29ca196c77b4976081403a531e1af9aac9801d9",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  },
+  {
+   "file": "06_QUCTc6BB5sX_ep51_baseline_vs_finetuned_vs_modules.mp4",
+   "group": "all three fail",
+   "scene": "QUCTc6BB5sX",
+   "episode_id": "51",
+   "columns_left_to_right": [
+    "baseline",
+    "finetuned",
+    "modules"
+   ],
+   "column_titles": [
+    "Baseline: released StreamVLN",
+    "Final system: fine-tuned, 3 DAgger rounds",
+    "Final system + 3 modules"
+   ],
+   "source_runs": [
+    "r2rdemo_b",
+    "r2rdemo_n",
+    "r2rdemo_f"
+   ],
+   "source_frame_counts": [
+    501,
+    501,
+    239
+   ],
+   "main_runs": {
+    "baseline (M1)": {
+     "success": 0.0,
+     "steps": 500,
+     "ne": 7.42,
+     "termination": "max_episode_steps"
+    },
+    "final system (DL5-N)": {
+     "success": 0.0,
+     "steps": 500,
+     "ne": 7.38,
+     "termination": "max_episode_steps"
+    },
+    "with modules (DL5-F)": {
+     "success": 0.0,
+     "steps": 238,
+     "ne": 13.83,
+     "termination": "stop"
+    }
+   },
+   "codec": "h264",
+   "width": 3396,
+   "height": 584,
+   "frames": 501,
+   "duration_seconds": 83.5,
+   "bytes": 9506343,
+   "sha256": "5eec6b72a32c54c297b7c891b77e08dfe3d1a14d6fe588477198eb977ee5b841",
+   "review": "first, middle and last frames reviewed in a contact sheet; full-file decode passed",
+   "note": "scaled to a common height; shorter recordings hold their last frame"
+  }
+ ]
+}

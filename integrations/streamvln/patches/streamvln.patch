@@ -1,8 +1,8 @@
 diff --git a/streamvln/streamvln_eval.py b/streamvln/streamvln_eval.py
-index d0e8499..7fee48d 100644
+index d0e8499..38e9c36 100644
 --- a/streamvln/streamvln_eval.py
 +++ b/streamvln/streamvln_eval.py
-@@ -8,6 +8,25 @@ import copy
+@@ -8,6 +8,26 @@ import copy
  import json
  import random
  import argparse
@@ -16,7 +16,8 @@ index d0e8499..7fee48d 100644
 +import textwrap
 +
 +from eval_support import (append_jsonl, atomic_json, completed_keys, episode_key,
-+                          stable_seed, load_manifest, valid_completed, error_type, utc_now, fingerprint, scene_grouped_keys)
++                          stable_seed, load_manifest, valid_completed, error_type, utc_now, fingerprint, scene_grouped_keys,
++                          annotation_path)
 +from eval_support import gate_settings as recorded_gate_settings
 +import memory_probe
 +import prompt_arms
@@ -28,7 +29,7 @@ index d0e8499..7fee48d 100644
  import itertools
  import quaternion
  import transformers
-@@ -52,7 +71,7 @@ class VLNEvaluator:
+@@ -52,7 +72,7 @@ class VLNEvaluator:
          args: argparse.Namespace = None,
      ):
          self.args = args
@@ -37,7 +38,7 @@ index d0e8499..7fee48d 100644
          self.split = split
          self.env_num = env_num
          self.save_video = args.save_video
-@@ -66,6 +85,7 @@ class VLNEvaluator:
+@@ -66,6 +86,7 @@ class VLNEvaluator:
          with habitat.config.read_write(self.config):
              # self.config.habitat.task.measurements.success.success_distance=3.0
              self.config.habitat.dataset.split = self.split
@@ -45,7 +46,7 @@ index d0e8499..7fee48d 100644
              self.config.habitat.task.measurements.update(
                  {
                      "top_down_map": TopDownMapMeasurementConfig(
-@@ -184,200 +204,794 @@ class VLNEvaluator:
+@@ -184,200 +205,794 @@ class VLNEvaluator:
          )
          return transformation_matrix
  
@@ -1027,7 +1028,7 @@ index d0e8499..7fee48d 100644
  
      def parse_actions(self, output):
          action_patterns = '|'.join(re.escape(action) for action in self.actions2idx)
-@@ -501,6 +1115,36 @@ def eval():
+@@ -501,6 +1116,36 @@ def eval():
      parser.add_argument("--model_max_length", type=int, default=4096,
                          help= "Maximum sequence length. Sequences will be right padded (and possibly truncated).")
      
@@ -1064,7 +1065,7 @@ index d0e8499..7fee48d 100644
      parser.add_argument('--world_size', default=1, type=int,
                          help='number of distributed processes')
      parser.add_argument('--rank', default=0, type=int,
-@@ -513,8 +1157,40 @@ def eval():
+@@ -513,8 +1158,41 @@ def eval():
                          help='device to use for training / testing')
      
      args = parser.parse_args()
@@ -1088,7 +1089,8 @@ index d0e8499..7fee48d 100644
 +    configured_data = Path(str(runtime_config.habitat.dataset.data_path).format(split=args.eval_split)).resolve()
 +    if args.eval_split not in ('val_unseen', 'val_seen'):  # val_seen: stop-verifier development only
 +        raise ValueError(f'Unsupported split {args.eval_split}')
-+    required_data = (root / f'data/datasets/r2r/{args.eval_split}/{args.eval_split}.json.gz').resolve()
++    # The manifest names the dataset (R2R or the RxR record's English episodes); the path is eval_support's.
++    required_data = annotation_path(root, args.eval_split, load_manifest(args.manifest)[0]['dataset']).resolve()
 +    if configured_data != required_data:
 +        raise ValueError(f'Derived config points to unexpected annotations: {configured_data}')
 +    if Path(runtime_config.habitat.dataset.scenes_dir).resolve() != (root / 'data/scene_datasets').resolve():
@@ -1105,7 +1107,7 @@ index d0e8499..7fee48d 100644
  
      tokenizer = transformers.AutoTokenizer.from_pretrained(args.model_path,
                                                          model_max_length=args.model_max_length,
-@@ -538,7 +1214,7 @@ def eval():
+@@ -538,7 +1216,7 @@ def eval():
  def evaluate(model, tokenizer, args):
      model.eval()
      
@@ -1114,7 +1116,7 @@ index d0e8499..7fee48d 100644
      model.reset(world_size)
      evaluator = VLNEvaluator(
          config_path=args.habitat_config_path,
-@@ -550,35 +1226,23 @@ def evaluate(model, tokenizer, args):
+@@ -550,35 +1228,23 @@ def evaluate(model, tokenizer, args):
          epoch=0,
          args=args
      )

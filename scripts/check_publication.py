@@ -55,12 +55,30 @@ REVIEWED_VIDEOS = {
     'doc/demos/2026-10-11_g1_memory_probe_20/05_zsNo4HB9uLZ_ep367_uniform_vs_none_vs_foreign.mp4': (2269040, '2aba9af366bb116762f5fa237b2afcb9607cc29ecdba2318229d77306ba94159'),
     'doc/demos/2026-10-11_g1_memory_probe_20/06_zsNo4HB9uLZ_ep53_uniform_vs_none_vs_foreign.mp4': (6809039, '1f8c1a5b221bd91d5b0b35bd8dfbd9d36bcdede08b2c83a37598290565045a6a'),
     # The course presentation: no machine paths, accounts or private data in its slides or notes. Reviewed
-    # 2026-11-03, and again 2026-11-04 after its update to the three-round final system.
+    # 2026-11-03, again 2026-11-04 after its update to the three-round final system, 2026-11-13 after its
+    # redesign around the report's figures, and 2026-11-17 after it took over the explanatory slides of the
+    # 9 November progress report; the last two versions embed video 01 of doc/demos/2026-11-10_r2r_final_system
+    # unchanged (compared byte for byte).
     'doc/presentation/From_Goal_Verification_to_Learning_from_Mistakes.pptx': [
         (238875, 'f07f51279b468645b8e746611cbac781ba54dd277b44fb2c89b59ff78543b7b5'),
         (239255, '0f624efa4797d3c38c46397946e261b79156b0a3b8893074ddaae0ec1dc9c75d'),
         (244379, '7efb1480562f876beeb31ee9e12d5810304a66a307ba9b50cbd0458a36fb1325'),
+        (6073441, 'f1086e425b855c0c5d93b08f859c75a8671d7daaae371a24b79b444361d63905'),
+        (6622808, 'e950013e54f45d2d7ac000407268cb57084de472682370906c96cb830debb565'),
     ],
+    # Final system on R2R-CE, side by side (reviewed 2026-11-10: full decode, contact sheet).
+    'doc/demos/2026-11-10_r2r_final_system/01_QUCTc6BB5sX_ep97_baseline_vs_finetuned_vs_modules.mp4': (2721115, 'fb2d64b71f328232f25417e784107d93831cd34367caaf562aee7f9c3c63cdd7'),
+    'doc/demos/2026-11-10_r2r_final_system/02_QUCTc6BB5sX_ep149_baseline_vs_finetuned_vs_modules.mp4': (9029068, '22e43574a2293f4992e6f48cced9a83417e1e909bfab02f12ccbb756c55363a1'),
+    'doc/demos/2026-11-10_r2r_final_system/03_2azQ1b91cZZ_ep158_baseline_vs_finetuned_vs_modules.mp4': (2881386, '40830c2c6441cdf967dae6eee5094eb4e81f0eaa193038e7876c689670a92ffa'),
+    'doc/demos/2026-11-10_r2r_final_system/04_QUCTc6BB5sX_ep209_baseline_vs_finetuned_vs_modules.mp4': (4626980, 'e4202c2ef211c6972351e94290a8bf84fbeecc8e07537643bf9ac90c5f8963a1'),
+    'doc/demos/2026-11-10_r2r_final_system/05_zsNo4HB9uLZ_ep14_baseline_vs_finetuned_vs_modules.mp4': (2226826, '5c5754cb62c9fc579ee4c4dcd29ca196c77b4976081403a531e1af9aac9801d9'),
+    'doc/demos/2026-11-10_r2r_final_system/06_QUCTc6BB5sX_ep51_baseline_vs_finetuned_vs_modules.mp4': (9506343, '5eec6b72a32c54c297b7c891b77e08dfe3d1a14d6fe588477198eb977ee5b841'),
+    'doc/demos/2026-11-12_rxr_transfer/01_oLBMNvg9in8_ep484_baseline_vs_finetuned_vs_modules.mp4': (2439660, '5ea8f9ca68a5c6e6b551219e3011ad6d98a0005d58c665523298424fb42d9442'),
+    'doc/demos/2026-11-12_rxr_transfer/02_TbHJrupSAjP_ep487_baseline_vs_finetuned_vs_modules.mp4': (7455231, '488bd5e47db5a9f6fc8b10e663187c031dbdc207f895433fc9f3b34da6cbee7a'),
+    'doc/demos/2026-11-12_rxr_transfer/03_2azQ1b91cZZ_ep1809_baseline_vs_finetuned_vs_modules.mp4': (6333080, 'eb27745847fedcb98ca93d53383914fe6fc058b14f2c888b3cef78c0034c793a'),
+    'doc/demos/2026-11-12_rxr_transfer/04_QUCTc6BB5sX_ep187_baseline_vs_finetuned_vs_modules.mp4': (4614542, '308ceb9ef2010f9aa1dd0fde0f1ac9a47258282029f5f2511b5460f8a32cb4f4'),
+    'doc/demos/2026-11-12_rxr_transfer/05_Z6MFQCViBuw_ep28_baseline_vs_finetuned_vs_modules.mp4': (4440182, '0928398193e81531891e5773c04b38c5a2bf1fd229ec1f5b57957407c5700156'),
+    'doc/demos/2026-11-12_rxr_transfer/06_TbHJrupSAjP_ep72_baseline_vs_finetuned_vs_modules.mp4': (16997402, 'cf0eb89385ee5ff3a5794e69946ff29c3fa5805922fd8e155bc56acc1ae24c09'),
 }
 
 

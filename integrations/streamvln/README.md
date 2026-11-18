@@ -159,7 +159,10 @@ world's prompts those of the evaluation without the ensemble: upstream names eac
 drawn from the random stream seeded per episode, and in v12 and v13 the mirrored call took a draw of its own, so
 from the second call on the usual world got other phrases. The mirrored call now takes the usual call's phrase
 and leaves the stream as it was. Patch v15 adds the memory mode `oracle_distinct` (CVPR memory study): as `oracle`, but
-no slot may hold a uniform frame, so the picked frames always differ from the standard ones; the other modes are unchanged.
+no slot may hold a uniform frame, so the picked frames always differ from the standard ones; the other modes are unchanged. Patch v16 takes
+the annotation file that the evaluator requires at start from the manifest's dataset (`eval_support.annotation_path`) instead
+of the R2R path written into v15, so that RxR-CE manifests run (RxR record); for R2R manifests the required file is the
+same as before, and nothing else changes.
 
 ## Text Arms (ADR 0002)
 
