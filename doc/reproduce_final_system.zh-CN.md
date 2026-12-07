@@ -2,7 +2,7 @@
 
 [English](reproduce_final_system.md) | 简体中文
 
-本页面向想把课程报告和代码对照检查的读者。它说明报告及其补充材料（S1–S4 节，即最终系统之外的部分；S5–S6 节，即模块和微调的完整开发记录）的每一部分在本仓库的什么位置，并给出生成最终系统（三轮微调的导航器）以及它加三个模块的命令。所有内容都在 `hpc-madar` 分支上。
+本页面向想把课程报告和代码对照检查的读者。它说明报告及其补充材料（S1–S4 节，即最终系统之外的部分；S5–S6 节，即模块和微调的完整开发记录）的每一部分在本仓库的什么位置，并给出生成最终系统（三轮微调的导航器）以及它加三个模块的命令。所有内容都在默认分支 `main` 上；工作分支 `hpc-madar` 的文件与它相同。
 
 ## 报告各部分对应的位置
 
@@ -146,12 +146,16 @@ python scripts/compare_systems.py --baseline-run "$O/baseline_full" \
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-在项目环境中，276 个测试通过，3 个跳过。在其他环境中，有两个测试模块需要 NumPy，跳过的测试也会更多。`integrations/streamvln/tests` 中的测试需要先激活环境（`source scripts/activate.sh`）。
+测试共 312 个。装有 NumPy 和 scikit-learn 时，309 个通过，3 个跳过（它们需要真实的 Habitat 运行环境，默认不启用）。没有 NumPy 或 scikit-learn 时，需要它们的测试也会跳过。`integrations/streamvln/tests` 中的测试需要先激活环境（`source scripts/activate.sh`）。
 
 ## 制作源代码包
 
-课程要提交的源代码包就是这个分支去掉演示视频（zip 约 2 MB；视频单独就有 104 MB）：
+课程要提交的源代码包包含代码、本指南、文档索引、实验记录（`doc/experiments/`）、测试和看板要读取的分析文件（`doc/analysis/`），以及最终系统的六个 R2R-CE 视频（`doc/demos/2026-11-10_r2r_final_system/`）：共 311 个文件，zip 约 31 MB，其中视频占 30 MB。其余文档和另外三组视频（144 MB）只在本仓库中。
 
 ```bash
-git archive --format=zip --prefix=VLM-Navigation/ -o VLM-Navigation-source.zip hpc-madar -- . ':(exclude)doc/demos'
+git archive --format=zip --prefix=VLM-Navigation/ -o VLM-Navigation-source.zip main -- \
+  .gitattributes .githooks .github .gitignore CONTRIBUTING.md README.md SECURITY.md THIRD_PARTY.md pyproject.toml \
+  configs examples integrations scripts src tests \
+  doc/README.md doc/README.zh-CN.md doc/reproduce_final_system.md doc/reproduce_final_system.zh-CN.md \
+  doc/experiments doc/analysis doc/demos/2026-11-10_r2r_final_system
 ```
