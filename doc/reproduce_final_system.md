@@ -2,7 +2,7 @@
 
 English | [简体中文](reproduce_final_system.zh-CN.md)
 
-This page is for anyone who wants to check the course report against the code. It says where each part of the report and of its supplement (Sections S1–S4, the parts outside the final system, and S5–S6, the development records of the modules and of the fine-tuning) lives in this repository and gives the commands that produce the final system, the navigator fine-tuned in three rounds, and that system with the three modules. Everything is on the branch `hpc-madar`.
+This page is for anyone who wants to check the course report against the code. It says where each part of the report and of its supplement (Sections S1–S4, the parts outside the final system, and S5–S6, the development records of the modules and of the fine-tuning) lives in this repository and gives the commands that produce the final system, the navigator fine-tuned in three rounds, and that system with the three modules. Everything is on the default branch `main`; the working branch `hpc-madar` holds the same files.
 
 ## Where each part of the report lives
 
@@ -146,12 +146,16 @@ The report's runs split the episodes into thirds and parts, so that each job fit
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-In the project's environment 276 tests pass and 3 are skipped. Elsewhere, two test modules need NumPy and more tests are skipped. The tests in `integrations/streamvln/tests` need an activated environment (`source scripts/activate.sh`).
+The suite has 312 tests. With NumPy and scikit-learn installed, 309 pass and 3 are skipped (they need a real Habitat runtime and are opt-in). Without NumPy or scikit-learn, the tests that need them are skipped as well. The tests in `integrations/streamvln/tests` need an activated environment (`source scripts/activate.sh`).
 
 ## Making the source package
 
-The course's source package is this branch without the demonstration videos (a zip of about 2 MB; the videos alone take 104 MB):
+The course's source package holds the code, this guide, the documentation index, the experiment records (`doc/experiments/`), the analysis files that the tests and the dashboard read (`doc/analysis/`) and the six R2R-CE videos of the final system (`doc/demos/2026-11-10_r2r_final_system/`): 311 files in a zip of about 31 MB, of which the videos take 30 MB. The other documents and the other three sets of videos (144 MB) are only in this repository.
 
 ```bash
-git archive --format=zip --prefix=VLM-Navigation/ -o VLM-Navigation-source.zip hpc-madar -- . ':(exclude)doc/demos'
+git archive --format=zip --prefix=VLM-Navigation/ -o VLM-Navigation-source.zip main -- \
+  .gitattributes .githooks .github .gitignore CONTRIBUTING.md README.md SECURITY.md THIRD_PARTY.md pyproject.toml \
+  configs examples integrations scripts src tests \
+  doc/README.md doc/README.zh-CN.md doc/reproduce_final_system.md doc/reproduce_final_system.zh-CN.md \
+  doc/experiments doc/analysis doc/demos/2026-11-10_r2r_final_system
 ```
